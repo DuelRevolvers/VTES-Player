@@ -1084,47 +1084,6 @@ body:has(#tut-veil) .hinted { position: relative; z-index: 902; pointer-events: 
 /* A list of saves or saved decks. */
 .seats { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 12px; }
 
-.deckpanel {
-  border: 1px solid var(--line); border-left: 3px solid var(--gold);
-  border-radius: 4px; padding: 12px 14px; margin: 2px 0 8px; background: var(--panel2);
-}
-/* A GRID, not a wrapped row (owner request). Every deck button is the
-   same width whatever its name is, so a set reads as a set of choices
-   rather than a ragged paragraph — and the play-style line underneath has
-   a predictable column to wrap in. */
-.preconset {
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: 6px; align-items: stretch; margin-bottom: 10px;
-}
-/* The set name spans the whole grid rather than taking a cell. */
-.preconset > .dim { grid-column: 1 / -1; font-size: 11px; }
-
-/* --- the Build tab's precon folds -------------------------------------- */
-
-/* Every section is collapsed until it is asked for. The summary IS the heading — `.sethead` already styles it —
-   so it only needs to look pressable. */
-.decksec { border-top: 1px solid var(--line); }
-.decksec:first-child { border-top: none; }
-.decksec > summary {
-  cursor: pointer; padding: 7px 2px; margin: 0; list-style: none;
-  display: flex; align-items: center; gap: 6px;
-}
-.decksec > summary::-webkit-details-marker { display: none; }
-.decksec > summary::before {
-  content: "▸"; color: var(--dim); font-size: 10px;
-  transition: transform .12s ease; display: inline-block;
-}
-.decksec[open] > summary::before { transform: rotate(90deg); }
-.decksec > summary:hover { color: var(--ink); }
-.decksec[open] > summary { color: var(--gold); }
-.decksec > *:not(summary) { margin-bottom: 10px; }
-.precon { font-size: 12px; padding: 6px 9px; height: 100%; }
-.pastebox {
-  width: 100%; background: var(--bg); color: var(--ink);
-  border: 1px solid var(--line); border-radius: 4px; padding: 8px;
-  font-family: ui-monospace, Consolas, monospace; font-size: 12px;
-}
-
 .supported { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 10px; }
 .supported summary { cursor: pointer; color: var(--gold); font-size: 12px; }
 
@@ -1257,44 +1216,6 @@ button.pile.opens:hover { border-color: var(--gold); color: var(--gold); }
 .minion.acting.actionable > .cardslot > .scanwrap {
   border-color: var(--accent);
 }
-
-/* --- deck library and leaderboard --------------------------------------- */
-
-.deckstore .lobbyrow { gap: 6px; }
-.deckstore button { padding: 3px 8px; font-size: 11px; }
-
-/* --- saved decks as tiles (owner request, 2026-11-28) -------------------- */
-
-/* The heading of a saved-deck list, with its Grid/List toggle beside it. */
-.dlhead { align-items: center; justify-content: space-between; margin-top: 10px; }
-.dlhead .sethead { margin: 0; }
-/* A tile is the deck's first vampire, with the deck's facts under it. The
-   picture keeps a card's proportions (KRCG scans are 358 by 500), so a
-   deck with no vampire yet holds its place instead of collapsing. */
-.decktiles {
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 14px; margin: 8px 0 16px;
-}
-.decktile { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.decktiles .dtpic {
-  padding: 0; aspect-ratio: 358 / 500; overflow: hidden;
-  background: var(--panel2); border: 1px solid var(--line); border-radius: 6px;
-  display: flex; align-items: center; justify-content: center;
-}
-.decktiles .dtpic:hover:not(:disabled) { background: var(--panel2); border-color: var(--gold); }
-.dtpic img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.dtblank { font-size: 11px; color: var(--dim); padding: 8px; text-align: center; }
-.dtname { font-weight: 600; font-size: 13px; color: var(--ink); overflow-wrap: anywhere; }
-.dtline { font-size: 11px; color: var(--dim); }
-.dtwarn { font-size: 11px; color: var(--blood); }
-.decktile.broken .dtpic img { opacity: .55; }
-.dtbtns { display: flex; gap: 4px; margin-top: 2px; }
-
-/* The Build tab's first row, and the Paste a deck box under it. */
-.dbstartbtns { margin-top: 0; margin-bottom: 12px; }
-.shell .dbstartbtns button.on { border-color: var(--gold); color: var(--gold); }
-.dbpaste { margin-bottom: 14px; }
-.dbpaste .pastebox { width: 100%; box-sizing: border-box; }
 
 /* The import fixer (Meia Lua 10.1): a pasted line that named no card is a
    box to edit, with the card names closest to it as buttons beside it. */
@@ -1577,30 +1498,6 @@ button.pile.opens:hover { border-color: var(--gold); color: var(--gold); }
 }
 .shell .card.menu .menubuttons { align-items: stretch; max-width: 320px; margin: 18px auto; }
 
-/* --- precon buttons carry a play-style line ----------------------------- */
-
-.preconset .precon {
-  display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
-  text-align: left; max-width: 100%;
-}
-.precon .pname { font-weight: 600; }
-/* The deck's set, beside its name: quieter and italic, because it is what
-   tells two "Malkavian" decks apart without being the thing you read
-   first. Wraps rather than truncating — a set name is short but the
-   buttons are narrow. */
-.precon .ptitle { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
-.precon .pset { font-size: 10px; font-style: italic; color: var(--dim); white-space: normal; }
-.precon:hover .pset { color: var(--ink); }
-.precon .pstyle { font-size: 11px; color: var(--dim); line-height: 1.35; white-space: normal; }
-.precon:hover .pstyle { color: var(--ink); }
-/* A half-built precon hand play can't deal yet (hand-play-design.md §11):
-   listed so it can be found, greyed so it can't be picked. A div, not a
-   disabled button, so its tooltip of reasons still shows. */
-.precon.blocked {
-  border: 1px dashed var(--line); border-radius: 4px; opacity: 0.6; cursor: help;
-}
-.precon.blocked:hover .pset, .precon.blocked:hover .pstyle { color: var(--dim); }
-
 /* --- moderation --------------------------------------------------------- */
 
 /* --- chat settings and emoji -------------------------------------------- */
@@ -1788,20 +1685,11 @@ button.pile.opens:hover { border-color: var(--gold); color: var(--gold); }
 
 /* --- the deck builder and its card search ------------------------------ */
 
-/* THE WIDTH OF THE WINDOW (owner request, 2026-11-28), less the shell's
-   own 20px each side. It was capped at 1180px, which left a wide screen
-   mostly empty around a grid of card scans that wanted the room. */
-.shell .card.deckbuilder { width: 100%; }
 /* A card header: the title, and whatever belongs in the corner beside
-   it. Shared by the Deck Builder and the Profile screen, whose Back
-   button moved up here (owner request, 2026-09-22). */
+   it, such as the Profile screen's Back button (owner request,
+   2026-09-22). */
 .cardhead { margin-top: 0; align-items: baseline; justify-content: space-between; }
 .cardhead h1 { margin: 0; flex: 1; }
-
-/* The reserved panel. It is disabled rather than absent so the shape of
-   the finished screen is visible now (docs/deck-builder-design.md §5). */
-.dbbuild .dbsoon { opacity: .5; }
-.dbbuild .row { align-items: center; }
 
 /* A pointer left where a feature used to be. Reads as a link, behaves as
    the button it is. */
@@ -1972,82 +1860,10 @@ button.pile.opens:hover { border-color: var(--gold); color: var(--gold); }
 
 /* --- the deck builder proper ------------------------------------------- */
 
-/* DECK LEFT, SEARCH RIGHT (owner's choice, 2026-09-22). The deck column
-   is fixed so the counts never move as results reflow beside them; the
-   search takes what is left. */
-.dbeditor {
-  display: grid; gap: 18px 4px; margin-top: 14px;
-  /* The deck column's width comes from the divider (§20.4); 420px until
-     it is dragged. */
-  grid-template-columns: var(--dbdeck-w, 420px) 10px minmax(0, 1fr);
-  align-items: stretch;
-}
-.dbeditor > .dbdeck, .dbeditor > .dbsearch { align-self: start; }
-/* The divider: a thin line in a wider grab area. */
-.dbsplit {
-  cursor: col-resize; touch-action: none; position: relative;
-  min-height: 120px;
-}
-.dbsplit::before {
-  content: ""; position: absolute; top: 0; bottom: 0; left: 4px; width: 2px;
-  background: var(--line); border-radius: 1px;
-}
-.dbsplit:hover::before, .dbsplit.dragging::before { background: var(--gold); }
-/* One column when there is not room for two — the deck first, because
-   the deck is the thing being built — and so no divider. */
-@media (max-width: 900px) {
-  .dbeditor { grid-template-columns: 1fr; }
-  .dbsplit { display: none; }
-}
-
-/* TWO SCROLLERS, SIDE BY SIDE (owner request, 2026-09-22). The deck on
-   the left and the search on the right each scroll on their own, so a
-   sixty-card deck in grid view can be read top to bottom without the
-   search results sliding away beside it. The column used to be sticky
-   over one page-length scroll, which only worked while the deck was
-   shorter than the window - grid view never is. */
-.dbdeck { max-height: calc(100vh - 124px); overflow-y: auto; padding-right: 6px; }
-.dbsearch { max-height: calc(100vh - 124px); overflow-y: auto; padding-right: 6px; container-type: inline-size; }
-/* Inside the editor the COLUMN scrolls, so the deck list must not be a
-   second, nested scroller inside it. */
-.dbeditor .dblist { max-height: none; overflow: visible; }
-.dbdeckhead { margin-top: 0; align-items: center; }
-.dbname { flex: 1; min-width: 120px; }
-
-/* --- is it legal? ------------------------------------------------------ */
-
-.dblegal {
-  background: var(--panel2); border: 1px solid var(--line);
-  border-radius: 6px; padding: 10px 12px; margin: 10px 0;
-}
-.dbmeters { display: flex; gap: 10px; flex-wrap: wrap; align-items: baseline; }
-.dbmeter { font-size: 12px; color: var(--dim); }
-.dbmeter b { font-size: 15px; font-variant-numeric: tabular-nums; }
-.dbmeter.ok b { color: var(--good); }
-.dbmeter.short b { color: var(--blood); }
-.dbverdict {
-  margin-left: auto; font-size: 11px; padding: 2px 8px;
-  border: 1px solid var(--line); border-radius: 3px; color: var(--dim);
-}
-.dbverdict.ok { color: var(--good); border-color: var(--good); }
-.dbverdict.warn { color: var(--gold); border-color: var(--gold); }
-.dbverdict.hand { color: var(--by-hand); border-color: var(--by-hand); }
-.dbverdict.short { color: var(--blood); border-color: var(--blood); }
-.dbissue { margin: 8px 0 0; }
-/* A CAUTION IS NOT AN ERROR. The rulebook's own word for a duplicated
-   unique is "CAUTION", and a tournament ban is not a rule of the game at
-   all — so neither is drawn in the colour that means "broken". */
-.dbcaution {
-  margin: 8px 0 0; color: var(--gold);
-  border-left: 2px solid var(--gold); padding-left: 8px;
-}
-.dbunplayable { margin-top: 8px; }
-.dbunplayable .note { margin: 4px 0 8px; }
-.dbunplayable button { margin-right: 6px; }
+/* The builder's columns, divider, and checks are in library.css. */
 
 /* --- the deck list ----------------------------------------------------- */
 
-.dblist { max-height: 60vh; overflow-y: auto; padding-right: 4px; }
 .dbempty { margin-top: 14px; }
 .dbsection {
   font-size: 11px; color: var(--gold); text-transform: uppercase;
@@ -2068,13 +1884,6 @@ button.pile.opens:hover { border-color: var(--gold); color: var(--gold); }
   font-size: 10px; font-weight: 600; color: var(--dim);
 }
 .shell .dbrow button.dbswap:hover, .shell .dkadd button.dbswap:hover { color: var(--gold); }
-.dbdesc { margin: 6px 0; }
-.dbdesc > summary { cursor: pointer; color: var(--dim); font-size: 12px; }
-.dbdesc[open] > summary { color: var(--ink); }
-.dbdesc textarea {
-  display: block; width: 100%; box-sizing: border-box; margin-top: 4px;
-  resize: vertical; font: inherit; font-size: 12px;
-}
 .dvdesc { white-space: pre-wrap; color: var(--ink); margin: 4px 0 10px; }
 .dbrow {
   display: flex; align-items: baseline; gap: 6px;
@@ -2117,21 +1926,6 @@ button.pile.opens:hover { border-color: var(--gold); color: var(--gold); }
 }
 /* Already in the deck — visible at a glance while scanning results. */
 .cscell.indeck > .cscard, .cscell.indeck > .csrow { border-color: var(--gold); }
-
-/* --- half decks -------------------------------------------------------- */
-
-/* A CONTROL, not a badge: being half a deck is something you declare,
-   because a starter and an unfinished deck look identical from outside. */
-.dbhalf {
-  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
-  margin: 10px 0 0; font-size: 12px; cursor: pointer;
-}
-.dbhalf > span:nth-of-type(1) { color: var(--ink); }
-.dbhalf.on > span:nth-of-type(1) { color: var(--gold); font-weight: 600; }
-.dbhalf .note { flex: 1 0 100%; margin: 0; }
-.shell .dbhalf input { width: auto; }
-/* Six of twelve is not a shortfall when six is the point. */
-.dbmeter.half b { color: var(--gold); }
 
 /* --- keeping the search to what the crypt can play --------------------- */
 
@@ -2235,17 +2029,6 @@ button.pile.opens:hover { border-color: var(--gold); color: var(--gold); }
 .dboffdisc .note { margin: 0 0 8px; }
 
 /* --- a deck's own cards, as scans ------------------------------------- */
-
-/* A deck name in My decks opens the deck. It reads as a link because it
-   is one, and it is the widest thing in the row so it is easy to hit. */
-.shell button.lname.deckopen {
-  background: none; border: none; padding: 0; text-align: left;
-  color: var(--ink); font: inherit; flex: 1;
-}
-.shell button.lname.deckopen:hover { background: none; color: var(--gold); }
-
-.dbdecktools { margin: 10px 0 0; justify-content: flex-end; }
-.dktoggle { display: flex; gap: 4px; }
 
 /* Smaller cells than the search grid: this is your own sixty cards, and
    the point is to take the deck in at a glance. */

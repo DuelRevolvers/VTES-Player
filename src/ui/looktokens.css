@@ -157,7 +157,6 @@
 :where(:root.look-elysium) button.opt:hover .pdetail,
 :where(:root.look-elysium) .askcard button.primary,
 :where(:root.look-elysium) .badge.out { color: var(--on-accent); }
-:root.look-elysium .precon:not(.blocked):hover :is(.pset, .pstyle) { color: var(--ink-btn, var(--on-accent)); }
 
 /* Fills that stay dark, under inherited text. The piles are repainted pale in
    looks.css, all but the contested one. */

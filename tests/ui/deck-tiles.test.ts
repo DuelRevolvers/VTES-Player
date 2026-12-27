@@ -20,6 +20,8 @@ import {
   loadDeckTileViews,
   saveDeckTileViews,
 } from "../../src/ui/decktiles.ts";
+import { supportedPrecons } from "../../src/ui/deckimport.ts";
+import { startBar, startMarkup } from "../../src/ui/libraryview.ts";
 
 const file = catalog as unknown as CatalogFile;
 const { byId, byName, byPrinted } = indexCatalog(file);
@@ -35,7 +37,8 @@ const read = (...p: string[]): string =>
   readFileSync(join(import.meta.dirname, "..", "..", ...p), "utf8");
 const shell = read("src", "ui", "shell.ts");
 const loop = read("src", "ui", "loop.ts");
-const css = read("src", "ui", "style.css");
+const css = read("src", "ui", "style.css") + read("src", "ui", "library.css");
+const view = read("src", "ui", "libraryview.ts");
 
 /** The slice of the source between two markers — the body of one method. */
 function section(src: string, from: string, to: string): string {
@@ -111,7 +114,7 @@ describe("a deck tile", () => {
     const facts = deckTileFacts(setCount(emptyDraft("t"), doll.id, 4), byId);
     expect(facts.top).toBeNull();
     expect(facts.library).toBe(4);
-    expect(shell).toContain(`"No vampires yet"`);
+    expect(view).toContain(`"No vampires yet"`);
   });
 
   it("is drawn from the catalogue's scan, through the card-folder switch", () => {
@@ -160,34 +163,35 @@ describe("the grid/list choice for saved decks", () => {
   });
 });
 
-describe("the Build tab's start screen (owner's order, 2026-11-28)", () => {
-  const start = section(shell, "private deckStart", "private pastePanel");
+describe("the Build tab's start screen (owner, 2026-12-27)", () => {
+  const precons = supportedPrecons().filter((p) => p.playable || p.halfDeck);
+  const start = startMarkup({
+    set: "all",
+    saved: 0,
+    savedMarkup: "",
+    savedToggle: "",
+    precons,
+    older: [],
+    error: "",
+  });
 
-  it("puts Start from scratch and Paste a deck first, then saved decks, then precons", () => {
+  it("lists saved decks first, then the ready-made sets, with the ways to start in the bar", () => {
     const at = (s: string): number => start.indexOf(s);
-    expect(at(`id="db-scratch"`)).toBeGreaterThan(-1);
-    expect(at(`id="db-paste"`)).toBeGreaterThan(at(`id="db-scratch"`));
-    expect(at(`this.savedDecksMarkup("build")`)).toBeGreaterThan(at(`id="db-paste"`));
-    expect(at("this.preconSetsMarkup(precons)")).toBeGreaterThan(
-      at(`this.savedDecksMarkup("build")`),
-    );
-    // The dropdowns are gone.
+    expect(at(`data-startset="mine"`)).toBeGreaterThan(-1);
+    expect(at(`data-startset="all"`)).toBeGreaterThan(at(`data-startset="mine"`));
+    expect(startBar()).toContain(`id="db-scratch"`);
+    expect(startBar()).toContain(`id="db-paste"`);
     expect(start).not.toContain(`id="db-precon"`);
     expect(start).not.toContain(`id="db-saved"`);
   });
 
-  it("draws its own precon folds, which seat nobody", () => {
-    expect((shell.match(/this\.preconSetsMarkup\(/g) ?? []).length).toBe(1);
+  it("draws precon tiles that seat nobody", () => {
+    expect((start.match(/class="dtile dbprecon"/g) ?? []).length).toBe(precons.length);
     // Builder buttons carry no seat, and the lobby binds only its own tiles.
-    const sets = section(shell, "private preconSetsMarkup", "private handPreconsMarkup");
-    expect(sets).toContain(`class="precon dbprecon"`);
-    expect(sets).not.toContain("data-pick");
-    expect(shell).not.toContain(`this.on(".precon`);
+    expect(start).not.toContain("data-pick");
     // A half-built precon is told apart from a registry one, so it is never
     // seated as one (hand-play-design.md §11).
     expect(shell).toContain(`el.dataset["pick"] === "hand"`);
-    // Its own folds, all shut until opened.
-    expect(sets).toContain("`build:set:${set}`");
   });
 
   it("opens a pasted list as a NEW, UNSAVED deck", () => {
@@ -233,8 +237,9 @@ describe("advanced search lists", () => {
 
 describe("the Deck Builder spans the window", () => {
   it("has no fixed cap on its width", () => {
-    expect(css).toContain(".shell .card.deckbuilder { width: 100%; }");
-    expect(css).not.toMatch(/\.card\.deckbuilder \{[^}]*1180px/);
+    expect(css).toContain(".fbody.lib {");
+    expect(css).not.toMatch(/\.fbody\.lib[^{]*\{[^}]*max-width/);
+    expect(css).not.toMatch(/\.card\.deckbuilder/);
   });
 });
 

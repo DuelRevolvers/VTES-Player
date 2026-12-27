@@ -14,6 +14,7 @@ import "./ui/handmenu.css";
 import "./ui/bars.css";
 import "./ui/frame.css";
 import "./ui/lobby.css";
+import "./ui/library.css";
 import "./ui/looktokens.css";
 import "./ui/looks.css";
 

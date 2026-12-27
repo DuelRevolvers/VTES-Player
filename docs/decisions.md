@@ -66,6 +66,7 @@ All of these are from 2026-12-24.
 - **Choices are a grouped grid, never one long line of buttons** (2026-12-23), because scrolling a small part of the bar felt bad. A long list opens over the table with a button. Clicking a card to open its own menu stays (`docs/table-bars-design.md` §2a).
 - **The main menu stays one centered, top-down list** (2026-12-24), with no categories. The owner turned down grouped tiles and a side menu, and wants it to stay about as it is while the other screens change (`docs/status/ui-refresh.md`, part 6).
 - **The lobby's Choose a deck window uses tabs and a list of sets** (approved 2026-12-25), in place of the collapsed sections the owner asked for earlier. One click still picks a deck.
+- **The Library matches the lobby** (approved 2026-12-27). **Start from scratch** and **Paste a deck** are in the bottom bar, not at the top as the owner asked on 2026-11-28, because the bar is always visible. The builder's deck column has tabs, so the card list starts near the top. **My decks** uses the small picture, and **Half deck** is under **Details** (`docs/deck-builder-design.md` §24).
 
 ## AI
 

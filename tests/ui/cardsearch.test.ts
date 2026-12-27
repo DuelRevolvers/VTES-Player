@@ -43,6 +43,7 @@ import {
   pageWindow,
   paginate,
   queryIsEmpty,
+  resultsFootMarkup,
   resultsMarkup,
   searchCards,
   SORTS_WITH_DIRECTION,
@@ -50,6 +51,7 @@ import {
   traitLine,
   type CardQuery,
 } from "../../src/ui/cardsearch.ts";
+import { readBar } from "../../src/ui/libraryview.ts";
 
 const file = catalog as unknown as CatalogFile;
 const cards = file.cards;
@@ -394,7 +396,8 @@ describe("what the screen says about a card", () => {
     const all = searchCards(cards, emptyQuery());
     const html = resultsMarkup(all, { view: "grid", selectedId: null, total: cards.length, page: 1, pageSize: DEFAULT_PAGE_SIZE });
     expect((html.match(/class="cscard/g) ?? []).length).toBe(DEFAULT_PAGE_SIZE);
-    expect(html).toContain(`Showing 1–${DEFAULT_PAGE_SIZE} of ${all.length}`);
+    const foot = resultsFootMarkup(all, { total: cards.length, page: 1, pageSize: DEFAULT_PAGE_SIZE });
+    expect(foot).toContain(`1–${DEFAULT_PAGE_SIZE} of ${all.length} matches`);
   });
 
   it("says how many were searched when nothing matched", () => {
@@ -465,7 +468,7 @@ describe("what the screen says about a card", () => {
     // dropdown would silently disagree with the paging it describes.
     const all = searchCards(cards, emptyQuery());
     const last = Math.ceil(all.length / 50);
-    const html = resultsMarkup(all, { view: "list", selectedId: null, total: cards.length, page: last, pageSize: 50 });
+    const html = resultsFootMarkup(all, { total: cards.length, page: last, pageSize: 50 });
     expect(html).toContain(`<option value="50" selected>`);
     expect(html).not.toContain(`<option value="30" selected>`);
   });
@@ -553,23 +556,20 @@ describe("paging", () => {
     expect(last).toMatch(new RegExp(`data-page="${pages - 1}">‹ Previous`));
   });
 
-  it("draws the pager above the results as well as below", () => {
+  it("draws one pager, in the foot that stays in view", () => {
+    // Owner, 2026-12-27: the page numbers stay at the bottom of the column,
+    // so the results no longer carry a second set above them.
     const html = resultsMarkup(all, { view: "grid", selectedId: null, total: cards.length, page: 2, pageSize: 30 });
-    const top = html.indexOf("cspager cspager-top");
-    const bottom = html.indexOf("cspager cspager-bottom");
-    const count = html.indexOf("cscount");
-    const grid = html.indexOf("csresults grid");
-    // Both present, the top one before the "Showing…" line, the bottom
-    // one after the cards.
-    expect(top).toBeGreaterThan(-1);
-    expect(top).toBeLessThan(count);
-    expect(bottom).toBeGreaterThan(grid);
+    expect(html).not.toContain("cspager");
+    const foot = resultsFootMarkup(all, { total: cards.length, page: 2, pageSize: 30 });
+    expect((foot.match(/cspager/g) ?? []).length).toBe(1);
+    expect(foot).toContain("csshown");
+    expect(foot).toContain(`id="cs-size"`);
   });
 
-  it("draws no pager at either end when there is one page", () => {
-    const one = all.slice(0, 5);
-    const html = resultsMarkup(one, { view: "list", selectedId: null, total: cards.length, page: 1, pageSize: 30 });
-    expect(html).not.toContain("cspager");
+  it("draws no pager when there is one page", () => {
+    const foot = resultsFootMarkup(all.slice(0, 5), { total: cards.length, page: 1, pageSize: 30 });
+    expect(foot).not.toContain("cspager");
   });
 });
 
@@ -660,10 +660,12 @@ describe("the deck builder screen", () => {
     expect(shell).toContain("private buildPanel");
     expect(shell).toContain("Build a deck");
     const start = section(shell, "private deckStart", "private pastePanel");
-    expect(start).toContain(`id="db-scratch"`);
-    expect(start).toContain(`id="db-paste"`);
+    expect(start).toContain("startBar()");
     expect(start).toContain(`this.savedDecksMarkup("build")`);
-    expect(start).toContain("this.preconSetsMarkup(precons)");
+    expect(start).toContain("precons: supportedPrecons()");
+    const view = readFileSync(join(import.meta.dirname, "..", "..", "src", "ui", "libraryview.ts"), "utf8");
+    expect(view).toContain(`"db-scratch"`);
+    expect(view).toContain(`"db-paste"`);
   });
 
   it("has three tabs, in the order the owner asked for", () => {
@@ -1016,10 +1018,9 @@ describe("the page does not jump to the top when you add a card", () => {
   // screen checks: the shell has no jsdom, and the failure is a property
   // of `paint` rather than of any pure function.
   const shell = readShell();
-  const css = readFileSync(
-    join(import.meta.dirname, "..", "..", "src", "ui", "style.css"),
-    "utf8",
-  );
+  const css = ["style.css", "library.css"]
+    .map((f) => readFileSync(join(import.meta.dirname, "..", "..", "src", "ui", f), "utf8"))
+    .join("\n");
 
   it("saves the scroll position before innerHTML and puts it back after", () => {
     // ORDER IS THE WHOLE THING: reading scrollTop after the assignment
@@ -1044,9 +1045,9 @@ describe("the page does not jump to the top when you add a card", () => {
     // 2026-09-22) — and the deck list inside the left one must NOT be a
     // second scroller nested in it, or grid view gets a scrollbar inside
     // a scrollbar.
-    expect(css).toMatch(/\.dbeditor \.dblist \{[^}]*max-height: none[^}]*overflow: visible/);
+    expect(css).toMatch(/\.lib \.dblist \{[^}]*max-height: none[^}]*overflow: visible/);
     expect(css).not.toMatch(/\.dbdeck \{[^}]*position: sticky/);
-    for (const sel of [".shell", ".dblist", ".dbdeck", ".dbsearch"]) {
+    for (const sel of [".shell", ".lscroll", ".lside", ".dbdeck", ".dbsearch"]) {
       expect(keepers).toContain(`"${sel}"`);
       // And the stylesheet really does make that element a scroller, so
       // the list cannot quietly name something that never scrolled.
@@ -1075,12 +1076,14 @@ describe("looking at a saved deck (owner request, 2026-09-22)", () => {
 
   it("gives the viewer an Edit button that goes through the builder's own path", () => {
     const viewer = section(shell, "private deckViewer", "private preconDraft");
-    expect(viewer).toContain("dv-edit");
+    // Edit is in the bottom bar.
+    expect(viewer).toContain("readBar(saved.name");
+    expect(readBar("A", "", 0, 0)).toContain(`id="dv-edit"`);
     expect(viewer).toContain("dv-back");
     // Same review the editor runs, so the two cannot disagree about the
     // same deck's legality.
     expect(viewer).toContain("reviewDraft(draft, byId)");
-    expect(viewer).toContain("this.legalityPanel(review)");
+    expect(viewer).toContain("this.legalityPanel(review, false, draft)");
     // And Edit reuses `openSavedDraft`, so the deck is bound to its saved
     // name and Save overwrites instead of duplicating.
     expect(shell).toMatch(/#dv-edit[\s\S]{0,600}this\.openSavedDraft\(/);
@@ -1136,8 +1139,9 @@ describe("renaming and deleting from the deck view (owner request)", () => {
 
   it("reuses the My decks handlers rather than adding a second pair", () => {
     const viewer = section(shell, "private deckViewer", "private preconDraft");
-    expect(viewer).toContain("deckrename");
-    expect(viewer).toContain("deckdelete");
+    expect(viewer).toContain("readBar(saved.name");
+    expect(readBar("A", "", 0, 0)).toContain("deckrename");
+    expect(readBar("A", "", 0, 0)).toContain("deckdelete");
     // ONE binding each, wired in `wire()` and serving both screens.
     expect((shell.match(/this\.on\("\.deckrename"/g) ?? []).length).toBe(1);
     expect((shell.match(/this\.on\("\.deckdelete"/g) ?? []).length).toBe(1);
@@ -1268,7 +1272,10 @@ describe("asking to save before closing a deck (owner request)", () => {
     // AWAITED: the overwrite question is an in-page box (dialog.ts) that
     // does not stop the code, so without the await the deck would close
     // before Overwrite or Cancel was chosen.
-    expect(shell).toMatch(/if \(await this\.saveDraft\(\)\) this\.closeDraft\(\);\s*else this\.paint\(\);/);
+    // A save that didn't go through also forgets the deck My decks asked for.
+    expect(shell).toMatch(
+      /if \(await this\.saveDraft\(\)\) this\.closeDraft\(\);\s*else \{(?:\s*\/\/.*)*\s*this\.pendingStart = null;\s*this\.paint\(\);\s*\}/,
+    );
     expect(shell).toContain("private async saveDraft(): Promise<boolean>");
   });
 

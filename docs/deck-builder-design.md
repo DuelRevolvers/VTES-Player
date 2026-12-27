@@ -296,9 +296,10 @@ current page, and an ellipsis for each gap. The first and last page are
 always one click away, which the test asserts at five different positions
 rather than at one.
 
-**The per-page dropdown and the pager live INSIDE the results block**, so
-typing replaces their nodes and takes their listeners with them. They are
-bound in `wireCardResults` for that reason — a handler bound to a node
+**The per-page dropdown and the pager are in a foot under the results**
+(`#cs-foot`, §24), and typing redraws the foot with the results, so it
+replaces their nodes and takes their listeners with them. They are bound
+in `wireCardResults` for that reason — a handler bound to a node
 that has since been thrown away is a control that silently stops working,
 and only after the person has typed, which is the hardest kind of bug to
 report.
@@ -866,11 +867,9 @@ scroll, which worked only while the deck was shorter than the window —
 and grid view never is, so scrolling to the bottom of the deck carried
 the search results away with it.
 
-`.dbdeck` and `.dbsearch` are now each their own scroller
-(`max-height: calc(100vh - 200px); overflow-y: auto`), and inside the
-editor `.dblist` is explicitly **not** a scroller
-(`max-height: none; overflow: visible`) — otherwise grid view would get a
-scrollbar inside a scrollbar. Both columns joined `SCROLL_KEEPERS`: every
+`.dbdeck` and `.dbsearch` are now each their own scroller, and inside the
+editor `.dblist` is explicitly **not** a scroller — otherwise grid view
+would get a scrollbar inside a scrollbar. Both columns joined `SCROLL_KEEPERS`: every
 paint rebuilds them, and a column left out would jump to the top on every
 **+**, which is the §11 bug again one level down.
 
@@ -1020,21 +1019,15 @@ otherwise. One pair of buttons (`#dl-grid`, `#dl-list`) writes the
 field of the tab that is showing; the test pins that one tab's toggle
 cannot write the other's.
 
-### Build a deck, top to bottom
+### Starting a deck
 
-1. **Start from scratch** and **Paste a deck**.
-2. The rule reminder (p. 14, p. 4).
-3. **Your decks**, tiles or rows. One click opens a deck in the editor.
-4. **Preconstructed decks**, one fold per set, every fold shut until it
-   is opened. One click opens a copy.
+§24 replaced this section's layout. One click still opens a deck: a saved
+one as itself, and a ready-made one as a copy.
 
-The dropdowns and their **Open it** buttons are gone.
-
-**The precon folds are the Build tab's own** (`preconSetsMarkup`). The
-lobby's **Choose a deck** window draws tiles instead
-(`src/ui/lobbyview.ts`). The two use different buttons, `.dbprecon` here
-and `.dtile[data-pick]` there, so a precon clicked in the builder never
-seats a deck.
+**The Build tab and the lobby's Choose a deck window share their tiles**
+(`tile` in `src/ui/lobbyview.ts`), but not their buttons: `.dbprecon`
+here and `.dtile[data-pick]` there, so a ready-made deck clicked in the
+builder never seats a deck.
 
 ### Paste a deck replaces My decks' paste box
 
@@ -1179,10 +1172,10 @@ mirror of the first: it hides crypt cards and never library cards.
 ### §20.4 A movable divider
 
 The line between the deck and the search can be dragged. The deck column
-is kept between 280 px and the width that leaves the search 340 px.
-Double-click resets it. The width is remembered under
-`vtes-deckbuilder-split`, so the backup file carries it. Below 900 px the
-editor is one column and there is no divider.
+is kept between 340 px, which its five tabs need on one line (§24), and
+the width that leaves the search 350 px. Double-click resets it. The width
+is remembered under `vtes-deckbuilder-split`, so the backup file carries
+it.
 
 ### §20.5 Discipline lines under CRYPT and LIBRARY
 
@@ -1346,20 +1339,19 @@ deck.
 
 In the builder's deck column:
 
-- The name box, then a collapsible **Description** box (a `<details>`
-  with a text area).
+- The **Description** box is on the **Details** tab (§24).
 - A **MAIN DECK** title over the existing crypt and library lists. Every
   row gains an **S** button that moves one copy to the sideboard.
 - A **SIDEBOARD** title under the main deck, laid out like it: crypt,
   then library by type, with the same − and + buttons, and an **M**
   button that moves one copy back. While it is empty, it says "Press S
   on a card to set it aside here."
-- The counts at the top stay main-deck only. The SIDEBOARD title shows
+- The counts in the bottom bar are main-deck only. The SIDEBOARD title shows
   its own count.
 - Cards added from the search still go to the main deck.
 
-In the My decks viewer (§14): the description under the deck name, read
-only, and the sideboard under the main deck. The tile (§18) is
+In the My decks viewer (§14): the description in the panel on the right,
+read only, and the sideboard under the main deck. The tile (§18) is
 unchanged.
 
 ### §21.5 What ignores the sideboard
@@ -1520,3 +1512,33 @@ now answers one question for the badge, the filter and the deck panel.
   `dealable` still means every table; `anyCardTable` means legal and
   dealt only at an Any card table, with its own verdict and a note
   listing the hand cards. **Remove them** removes only `unplayable`.
+
+---
+
+## §24 — The Library in the shared frame (approved 2026-12-27)
+
+`src/ui/libraryview.ts` draws the screens and their bottom bars, without
+the DOM. `shell.ts` gathers the data and wires the buttons.
+
+- **My decks:** tiles like the lobby's. The bar starts a deck three ways,
+  on the Build tab. If a deck there has unsaved changes, it asks first and
+  then goes on (`startFromMyDecks`). **Edit** in the viewer goes the same
+  way. Backing out, or a save that's refused or canceled, forgets where
+  you were going, or a later **Close** would open it.
+- **Reading a deck:** the cards are on the left. The description, checks,
+  and Disciplines are on the right, until a card is opened in their place.
+- **Starting a deck:** saved decks and every ready-made set are in a list
+  on the left. **Paste a deck** is a screen of its own. If a pasted list
+  has lines that name no card, the deck opens on **Checks**.
+- **Builder:** the counts, verdict, **Close**, and **Save** are in the bar.
+  The deck column's tabs are **Cards**, **Checks**, **Tips**, **Guide**, and
+  **Details**. The switches in the header remove **Tips** and **Guide**.
+- **Card search:** the search box and the page numbers stay in view.
+
+A saved deck opens under its name in the list, not the one in its text,
+because **Rename** changes only the list.
+
+**What a repaint keeps.** A scroller keeps its place only while it shows
+the same thing (`shownIn`), so another deck, tab, or page starts at the
+top. `savedFocus` puts back the focused box, its caret, and its size. A
+new focusable control needs an `id` for that, or its focus is lost.

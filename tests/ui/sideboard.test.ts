@@ -252,7 +252,8 @@ describe("nothing that judges a deck reads the sideboard (§21.5)", () => {
     expect(shell).toContain(`<div class="dbtitle">Sideboard`);
     expect(shell).toMatch(/class="dbswap dbtoside"[^>]*>S<\/button>/);
     expect(shell).toMatch(/class="dbswap dbtomain"[^>]*>M<\/button>/);
-    expect(shell).toMatch(/<details class="dbdesc"[\s\S]*?<summary>Description<\/summary>[\s\S]*?id="db-desc"/);
+    // The description is the deck column's Details tab (owner, 2026-12-27).
+    expect(shell).toMatch(/private descriptionBox[\s\S]*?<span>Description<\/span>[\s\S]*?id="db-desc"/);
     // In the viewer too, read only.
     expect(shell).toMatch(/private deckViewer[\s\S]*?class="dvdesc"/);
   });

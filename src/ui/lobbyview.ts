@@ -393,15 +393,17 @@ export interface DeckWindow {
   error: string;
 }
 
-function tile(o: {
+/** A ready-made or saved deck as a tile: Choose a deck's and the Library's. */
+export function tile(o: {
   name: string;
   size: string;
   style?: string;
   used?: boolean;
   data: string;
   title?: string;
+  cls?: string;
 }): string {
-  return `<button class="dtile${o.used ? " on" : ""}" ${o.data}${o.title ? ` title="${esc(o.title)}"` : ""}>
+  return `<button class="dtile${o.used ? " on" : ""}${o.cls ? ` ${o.cls}` : ""}" ${o.data}${o.title ? ` title="${esc(o.title)}"` : ""}>
     <span><b>${esc(o.name)}</b>${o.used ? "<em>In use</em>" : ""}</span><small>${esc(o.size)}</small>${
       o.style ? `<p>${esc(o.style)}</p>` : ""
     }</button>`;
@@ -410,7 +412,8 @@ function tile(o: {
 const pick = (kind: string, set: string, name: string): string =>
   `data-pick="${kind}" data-set="${esc(set)}" data-name="${esc(name)}"`;
 
-const filter = (data: string, label: string, n: number, on: boolean): string =>
+/** One entry in the set list on the left. */
+export const setFilter = (data: string, label: string, n: number, on: boolean): string =>
   `<button ${data} aria-pressed="${on}">${esc(label)}<i>${n}</i></button>`;
 
 function mineBody(w: DeckWindow): string {
@@ -432,8 +435,8 @@ function mineBody(w: DeckWindow): string {
 function preconBody(w: DeckWindow): string {
   const sets = deckSets(w.precons);
   const shown = sets.filter(([s]) => !w.set || s === w.set);
-  return `<nav class="dsets">${filter(`data-dwset=""`, "All sets", w.precons.length, !w.set)}${sets
-    .map(([s, n]) => filter(`data-dwset="${esc(s)}"`, s, n, w.set === s))
+  return `<nav class="dsets">${setFilter(`data-dwset=""`, "All sets", w.precons.length, !w.set)}${sets
+    .map(([s, n]) => setFilter(`data-dwset="${esc(s)}"`, s, n, w.set === s))
     .join("")}</nav>
     <div class="dscroll">${shown
       .map(
@@ -481,7 +484,7 @@ function olderBody(w: DeckWindow): string {
           }),
         )
         .join("");
-  return `<nav class="dsets">${filter(`data-older="ok"`, "Ready to deal", ok.length, !w.notYet)}${filter(
+  return `<nav class="dsets">${setFilter(`data-older="ok"`, "Ready to deal", ok.length, !w.notYet)}${setFilter(
     `data-older="no"`,
     "Not yet",
     blocked.length,

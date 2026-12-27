@@ -858,6 +858,34 @@ export function hiddenCounts(
   return { byStatus, byScope, byBoth, byVampires };
 }
 
+/**
+ * The bar under the results, which stays in view while they scroll: the
+ * count, the page numbers, and Per page. Empty when nothing matched.
+ */
+export function resultsFootMarkup(
+  results: CatalogCard[],
+  o: Pick<ResultsOptions, "total" | "page" | "pageSize">,
+): string {
+  if (results.length === 0) return "";
+  const p = paginate(results, o.page, o.pageSize);
+  // A narrow column drops the "out of" part (library.css).
+  const count =
+    p.pages === 1
+      ? `${p.total} of ${o.total} cards.`
+      : `${p.from}–${p.to} of ${p.total} matches<em>, out of ${o.total} cards</em>`;
+  return `
+    <div class="csfoot">
+      <span class="csshown">${count}</span>
+      ${pagerMarkup(p)}
+      <label class="cssize"><span>Per page</span>
+        <select id="cs-size">
+          ${PAGE_SIZES.map(
+            (n) => `<option value="${n}"${n === p.size ? " selected" : ""}>${n}</option>`,
+          ).join("")}
+        </select></label>
+    </div>`;
+}
+
 export function resultsMarkup(results: CatalogCard[], o: ResultsOptions): string {
   const { view, selectedId, total, page, pageSize } = o;
   const counts = o.counts ?? null;
@@ -894,41 +922,24 @@ export function resultsMarkup(results: CatalogCard[], o: ResultsOptions): string
     </p>`;
   }
   const p = paginate(results, page, pageSize);
-  const count =
-    p.pages === 1
-      ? `${p.total} of ${total} cards.`
-      : `Showing ${p.from}–${p.to} of ${p.total} matches, out of ${total} cards.`;
-  // The pager at the TOP as well as the bottom (owner request,
-  // 2026-09-25): at 100 a page the bottom one is a long scroll away.
   return `
-    ${pagerMarkup(p, "top")}
-    <div class="row cscount">
-      <p class="note dim csmore">${count}</p>
-      <label class="cssize"><span>Per page</span>
-        <select id="cs-size">
-          ${PAGE_SIZES.map(
-            (n) => `<option value="${n}"${n === p.size ? " selected" : ""}>${n}</option>`,
-          ).join("")}
-        </select></label>
-    </div>
     <div class="csresults ${view}">
       ${p.cards.map((c) => cardCell(c, view, c.id === selectedId, counts)).join("")}
-    </div>
-    ${pagerMarkup(p)}`;
+    </div>`;
 }
 
 /**
  * The pager. Nothing at all when there is only one page — a "1 of 1"
  * with two dead arrows is furniture, not information.
  */
-export function pagerMarkup(p: Page, where: "top" | "bottom" = "bottom"): string {
+export function pagerMarkup(p: Page): string {
   if (p.pages <= 1) return "";
   const step = (to: number, label: string, on: boolean): string =>
     `<button class="cspage${on ? "" : " off"}" data-page="${to}"${
       on ? "" : " disabled"
     }>${label}</button>`;
   return `
-    <div class="row cspager cspager-${where}">
+    <div class="row cspager">
       ${step(p.page - 1, "‹ Previous", p.page > 1)}
       ${pageWindow(p.page, p.pages)
         .map((n) =>
@@ -1210,13 +1221,23 @@ export function searchPanelMarkup(
   sorts: NormSorts = {},
   extra = "",
 ): string {
+  const one = (v: CardView, label: string): string =>
+    `<button id="cs-${v}" class="csview${view === v ? " on" : ""}" aria-pressed="${view === v}">${label}</button>`;
   return `
     <div class="row csbar">
       <input id="cs-q" class="csq" type="search" value="${esc(q.text)}"
-             placeholder="Search every card — name or text…" />
-      <button id="cs-grid" class="csview${view === "grid" ? " on" : ""}">Grid</button>
-      <button id="cs-list" class="csview${view === "list" ? " on" : ""}">List</button>
+             placeholder="Search every card — name or text…" aria-label="Search cards" />
+      <div class="seg">${one("grid", "Grid")}${one("list", "List")}</div>
       <button id="cs-judge" class="csview" title="Ask about cards and read their rulings">⚖ Judge</button>
     </div>
     ${filtersMarkup(q, f, advancedOpen, base, sorts, extra)}`;
+}
+
+/**
+ * The panel cut in two for the screen: the search box and the row under it
+ * stay in view, and the filters scroll with the results.
+ */
+export function splitSearchPanel(panel: string): { pinned: string; filters: string } {
+  const at = panel.indexOf(`<div class="csfilters">`);
+  return at < 0 ? { pinned: panel, filters: "" } : { pinned: panel.slice(0, at), filters: panel.slice(at) };
 }

@@ -90,18 +90,47 @@ import {
   facetsOf,
   hiddenCounts,
   PAGE_SIZES,
+  resultsFootMarkup,
   resultsMarkup,
   freezeSuggestions,
   searchCards,
   searchPanelMarkup,
+  splitSearchPanel,
   statusBadge,
   suggestionsKey,
   suggestionsShown,
   traitLine,
 } from "./cardsearch.ts";
 import { cardState } from "./cardstate.ts";
-import { MAX_LIBRARY, MIN_CRYPT, MIN_LIBRARY } from "./decks.ts";
 import { dropWaitOf } from "./dropseat.ts";
+import {
+  askBar,
+  builderBar,
+  checkCard,
+  deckColumn,
+  emptyDecks,
+  listHead,
+  mineBar,
+  pasteBar,
+  pasteMarkup,
+  readBar,
+  savedList,
+  startBar,
+  startMarkup,
+  verdictOf,
+  viewSeg,
+  type DeckSub,
+  type SavedView,
+} from "./libraryview.ts";
+
+/** One Library screen: the middle of the window, and its bottom bar. */
+interface LibraryPage {
+  /** Extra classes on the middle. */
+  cls: string;
+  main: string;
+  /** Empty when the screen has no next step. */
+  bar: string;
+}
 
 /**
  * The Deck Builder's three tabs, in the order the owner asked for them:
@@ -128,7 +157,8 @@ const SCROLL_KEEPERS = [
   ".lmain",
   ".dscroll",
   ".dsets",
-  ".dblist",
+  ".lscroll",
+  ".lside",
   ".dbdeck",
   ".dbsearch",
   "#cs-types",
@@ -179,7 +209,7 @@ import { Rejoiner } from "../net/rejoin.ts";
 import { addChat, chatLines, chatProblem, clearChat, MAX_CHAT_TEXT, onChat } from "./chat.ts";
 import { codeFromLink, isRoomCode, joinLink, newRoomCode, normaliseRoomCode } from "../net/room.ts";
 import type { PreconSummary } from "./deckimport.ts";
-import { importDeck, preconDeck, preconStyle, supportedPrecons } from "./deckimport.ts";
+import { importDeck, preconDeck, supportedPrecons } from "./deckimport.ts";
 import type { SavedDeck } from "./decklibrary.ts";
 import {
   deckSummary,
@@ -187,7 +217,6 @@ import {
   findDeck,
   findDeckLoosely,
   loadDecks,
-  MAX_DECK_NAME,
   renameDeck,
   replaceDeck,
   saveDeck,
@@ -239,7 +268,6 @@ import {
 } from "./newgame.ts";
 import {
   barMarkup,
-  blockedWhy,
   capital,
   deckWindowMarkup,
   guestBar,
@@ -353,12 +381,14 @@ type Screen =
  * carries it (backup-design.md).
  */
 const DECK_SPLIT_KEY = "vtes-deckbuilder-split";
-const DECK_SPLIT = { deckMin: 280, searchMin: 340 } as const;
+// The deck column's five tabs need 340px on one line.
+const DECK_SPLIT = { deckMin: 340, searchMin: 350 } as const;
 
 function loadDeckWidth(): number | null {
   try {
     const n = Number(localStorage.getItem(DECK_SPLIT_KEY));
-    return Number.isFinite(n) && n >= DECK_SPLIT.deckMin ? Math.round(n) : null;
+    // A width stored under the old 280px minimum is widened, not forgotten.
+    return Number.isFinite(n) && n >= 280 ? Math.max(DECK_SPLIT.deckMin, Math.round(n)) : null;
   } catch {
     return null;
   }
@@ -556,6 +586,14 @@ export class Shell {
    */
   private pasteOpen = false;
   private pasteText = "";
+  /** The builder's deck column: which tab is showing. */
+  private deckSub: DeckSub = "cards";
+  /** The list on the left of the start screen; null picks one. */
+  private startSet: string | null = null;
+  /** What My decks asked for while a deck with unsaved changes was open. */
+  private pendingStart: (() => void) | null = null;
+  /** What each scroller was showing at the last paint. */
+  private paintedViews = new Map<string, string>();
   /** Lines of a reopened deck that named no card. Shown, never dropped. */
   private draftUnreadable: string[] = [];
   /**
@@ -713,9 +751,31 @@ export class Shell {
     // removing the fourth copy of a card 200 rows down would otherwise
     // fling you back to the crypt.
     const scrolls = this.savedScroll();
+    const focus = this.screen === "deckbuilder" ? this.savedFocus() : null;
     this.root.innerHTML = `<div class="${cls}">${this.body()}</div>`;
     this.restoreScroll(scrolls);
     this.wire();
+    focus?.();
+  }
+
+  /**
+   * What a scroller is showing. A place is kept only while this stays the
+   * same, so opening another deck, tab or page of results starts at the top.
+   */
+  private shownIn(sel: string): string {
+    if (this.screen !== "deckbuilder") return this.screen;
+    switch (sel) {
+      case ".lscroll":
+        return `${this.deckTab}|${this.viewingDeck}|${this.pasteOpen}|${this.startSet}`;
+      case ".lside":
+        return `${this.viewingDeck}|${this.selectedCardId}`;
+      case ".dbdeck":
+        return this.deckSub;
+      case ".dbsearch":
+        return `${this.deckTab}|${this.cardPage}`;
+      default:
+        return "";
+    }
   }
 
   /** How far each scrolling panel is scrolled, before a repaint eats it. */
@@ -723,9 +783,43 @@ export class Shell {
     const out: Array<[string, number]> = [];
     for (const sel of SCROLL_KEEPERS) {
       const el = this.root.querySelector<HTMLElement>(sel);
-      if (el && el.scrollTop > 0) out.push([sel, el.scrollTop]);
+      const same = this.paintedViews.get(sel) === this.shownIn(sel);
+      this.paintedViews.set(sel, this.shownIn(sel));
+      if (el && el.scrollTop > 0 && same) out.push([sel, el.scrollTop]);
     }
     return out;
+  }
+
+  /**
+   * Where the keyboard is in the Library, so a repaint puts it back: the
+   * same box or button, the caret, and a text box the person has resized.
+   */
+  private savedFocus(): (() => void) | null {
+    const el = document.activeElement;
+    if (!(el instanceof HTMLElement) || !this.root.contains(el)) return null;
+    const sel = el.id
+      ? `#${el.id}`
+      : el.dataset["sub"]
+        ? `[data-sub="${el.dataset["sub"]}"]`
+        : el.dataset["startset"] !== undefined
+          ? `[data-startset="${CSS.escape(el.dataset["startset"])}"]`
+          : "";
+    if (!sel) return null;
+    const box = el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement ? el : null;
+    const caret: [number | null, number | null] = [box?.selectionStart ?? null, box?.selectionEnd ?? null];
+    const style = el.getAttribute("style");
+    const top = el.scrollTop;
+    return () => {
+      const again = this.root.querySelector<HTMLElement>(sel);
+      if (!again) return;
+      if (style !== null) again.setAttribute("style", style);
+      again.focus({ preventScroll: true });
+      again.scrollTop = top;
+      // A number or checkbox has no caret to set.
+      if (caret[0] !== null && (again instanceof HTMLInputElement || again instanceof HTMLTextAreaElement)) {
+        again.setSelectionRange(caret[0], caret[1]);
+      }
+    };
   }
 
   private restoreScroll(saved: Array<[string, number]>): void {
@@ -1578,31 +1672,24 @@ export class Shell {
    * where it can be looked at, changed and then saved — rather than saved
    * blind under a name. The lobby's deck picker keeps its own paste box.
    */
-  private deckLibrary(): string {
-    return `
-      <div class="supported deckstore">
-        <div class="row dlhead">
-          <div class="sethead">Your decks</div>
-          ${this.deckListToggle("decks")}
-        </div>
-        <p class="note">
-          Saved in this browser. Pick one from the deck panel when you
-          start or join a game. To add a deck, open <b>Build a deck</b>:
-          start from scratch, paste a list, or copy a precon.
-        </p>
-        ${this.savedDecksMarkup("decks")}
-        ${this.deckError ? `<p class="err">${esc(this.deckError)}</p>` : ""}
-      </div>`;
+  private deckLibrary(): LibraryPage {
+    const decks = loadDecks().length;
+    const head = listHead(
+      "Your decks",
+      "Saved in this browser. You choose one of them when you start or join a game.",
+      this.deckListToggle("decks"),
+    );
+    const error = this.deckError ? `<p class="err">${esc(this.deckError)}</p>` : "";
+    return {
+      cls: "",
+      main: `<div class="lscroll">${error}${decks ? head + this.savedDecksMarkup("decks") : emptyDecks()}</div>`,
+      bar: mineBar(decks, supportedPrecons().filter((p) => p.playable || p.halfDeck).length),
+    };
   }
 
   /** Tiles or rows, for the saved decks on one tab. */
   private deckListToggle(tab: DeckListTab): string {
-    const view = this.deckTileViews[tab];
-    return `
-      <span class="dktoggle">
-        <button id="dl-grid" class="csview${view === "grid" ? " on" : ""}">Grid</button>
-        <button id="dl-list" class="csview${view === "list" ? " on" : ""}">List</button>
-      </span>`;
+    return viewSeg("dl", this.deckTileViews[tab]);
   }
 
   /**
@@ -1615,58 +1702,41 @@ export class Shell {
    * managing the library.
    */
   private savedDecksMarkup(tab: DeckListTab): string {
-    const decks = loadDecks();
-    if (decks.length === 0) return `<p class="note dim">No saved decks yet.</p>`;
     const open = tab === "decks" ? "deckopen" : "dbopensaved";
     const openTitle =
       tab === "decks" ? "Look at the cards in this deck" : "Open this deck in the builder";
-    const manage = (d: SavedDeck): string =>
+    const manage = (name: string): string =>
       tab === "decks"
-        ? `<button class="deckrename" data-deck="${esc(d.name)}">Rename</button>
-           <button class="deckdelete danger" data-deck="${esc(d.name)}">Delete</button>`
+        ? `<button class="deckrename" data-deck="${esc(name)}">Rename</button>
+           <button class="deckdelete danger" data-deck="${esc(name)}">Delete</button>`
         : "";
-    if (this.deckTileViews[tab] === "list") {
-      return `<div class="seats">${decks
-        .map((d) => {
-          // Re-derived on every read, never stored: a deck saved today
-          // can stop being legal tomorrow as the pool moves.
-          const s = deckSummary(d.source);
-          return `<div class="lobbyrow">
-            <button class="lname ${open}" data-deck="${esc(d.name)}"
-                    title="${openTitle}">${esc(d.name)}</button>
-            <span class="ldeck ${s.ok ? "ready" : ""}">${esc(s.detail)}</span>
-            ${s.hash ? `<span class="dhash" title="deck fingerprint">${esc(s.hash)}</span>` : ""}
-            ${manage(d)}
-          </div>`;
-        })
-        .join("")}</div>`;
-    }
-    return `<div class="decktiles">${decks
-      .map((d) => {
-        const s = deckSummary(d.source);
-        // THE CARDS COME FROM THE CATALOGUE, which arrives a moment after
-        // the screen does. Until then a tile is its name and its summary;
-        // the repaint when the catalogue lands draws the rest.
-        const draft = this.savedDraft(d.source);
-        const facts = draft && this.catalogIndex ? deckTileFacts(draft, this.catalogIndex.byId) : null;
-        const counts = facts
-          ? `${facts.crypt} crypt · ${facts.library} library${facts.halfDeck ? " · half deck" : ""}`
-          : s.ok
-            ? s.detail
-            : "";
-        const pic = facts?.top
-          ? `<img loading="lazy" src="${esc(scanUrl(facts.top.image))}" alt="${esc(facts.top.name)}" />`
-          : `<span class="dtblank">${facts ? "No vampires yet" : ""}</span>`;
-        return `<div class="decktile${s.ok ? "" : " broken"}">
-          <button class="dtpic ${open}" data-deck="${esc(d.name)}" title="${openTitle}">${pic}</button>
-          <span class="dtname">${esc(d.name)}</span>
-          ${counts ? `<span class="dtline">${esc(counts)}</span>` : ""}
-          ${facts && facts.clans.length > 0 ? `<span class="dtline">${esc(facts.clans.join(" · "))}</span>` : ""}
-          ${s.ok ? "" : `<span class="dtwarn">${esc(s.detail)}</span>`}
-          ${tab === "decks" ? `<span class="dtbtns">${manage(d)}</span>` : ""}
-        </div>`;
-      })
-      .join("")}</div>`;
+    return savedList(this.savedViews(), this.deckTileViews[tab], open, openTitle, manage);
+  }
+
+  private savedViews(): SavedView[] {
+    return loadDecks().map((d: SavedDeck) => {
+      // Re-derived on every read, never stored: a deck saved today can stop
+      // being legal tomorrow as the pool moves.
+      const s = deckSummary(d.source);
+      // THE CARDS COME FROM THE CATALOGUE, which arrives a moment after the
+      // screen does. Until then a deck is its name and its summary; the
+      // repaint when the catalogue lands draws the rest.
+      const draft = this.savedDraft(d.source);
+      const facts = draft && this.catalogIndex ? deckTileFacts(draft, this.catalogIndex.byId) : null;
+      return {
+        name: d.name,
+        ok: s.ok,
+        detail: s.detail,
+        hash: s.hash ?? null,
+        facts: facts && {
+          crypt: facts.crypt,
+          library: facts.library,
+          halfDeck: facts.halfDeck,
+          clans: facts.clans,
+          pic: facts.top ? { src: scanUrl(facts.top.image), name: facts.top.name } : null,
+        },
+      };
+    });
   }
 
   /**
@@ -1684,25 +1754,15 @@ export class Shell {
   // --- deck builder --------------------------------------------------------
 
   /**
-   * THE DECK BUILDER (docs/deck-builder-design.md).
-   *
-   * One home for everything to do with decks, rather than three: your
-   * saved decks and the importer moved here off the Profile screen, the
-   * card search is new, and the building half has a section reserved for
-   * it and nothing in it yet.
-   *
-   * THE RESERVED SECTION IS DELIBERATE AND IT IS NOT A STUB. It says what
-   * will be there and what you can do instead today. A panel that says
-   * "coming soon" and nothing else is worse than no panel; a panel that
-   * points you at the importer is a working answer to the question that
-   * brought you here.
+   * THE LIBRARY (docs/deck-builder-design.md): your saved decks, the
+   * builder, and the card search. Its screens are drawn in `libraryview.ts`.
    */
   private deckBuilderScreen(): string {
     // ONE TAB IS DRAWN, not three hidden with CSS. The search tab is a
     // grid of up to a hundred card scans; building it and then setting
     // `display: none` on it would cost every one of those requests to
     // show somebody their deck list.
-    const body =
+    const page =
       this.deckTab === "decks"
         ? (this.viewingDeck ? this.deckViewer(this.viewingDeck) : this.deckLibrary())
         : this.deckTab === "build"
@@ -1730,11 +1790,14 @@ export class Shell {
           <span>Tutorial guide</span>
         </label>
       </header>
-      <main class="fbody"><div class="card deckbuilder"><div class="dbbody">${body}</div></div></main>
+      <main class="fbody lib${page.cls ? ` ${page.cls}` : ""}"${
+        this.deckWidth ? ` style="--dbdeck-w: ${this.deckWidth}px"` : ""
+      }>${page.main}</main>
+      ${page.bar}
       <!--
         THE SAME HOVER PREVIEW THE TABLE HAS (owner request, 2026-09-22) —
         same markup and same stylesheet, so a card looks the same wherever
-        you hover it. Outside the card on purpose: it is position: fixed,
+        you hover it. Outside the middle on purpose: it is position: fixed,
         and it must not be clipped by a scrolling column.
       -->
       <div id="zoom" class="zoom" hidden
@@ -1752,63 +1815,34 @@ export class Shell {
    * reviewed. Opening a precon before the cards have arrived would give
    * a deck with the right count of nothing.
    */
-  private buildPanel(): string {
+  private buildPanel(): LibraryPage {
     if (!this.catalog) {
-      return `<div class="supported dbbuild">
-        <p class="note dim">Loading the card list…</p>
-      </div>`;
+      return { cls: "", main: `<div class="lscroll"><p class="dhint first">Loading the card list…</p></div>`, bar: "" };
     }
     return this.draft ? this.deckEditor(this.draft) : this.deckStart();
   }
 
   /**
-   * Nothing open yet: the four ways in, in the owner's order
-   * (2026-11-28) — Start from scratch and Paste a deck at the very top,
-   * then your saved decks, then the precons.
-   *
-   * A saved deck or a precon opens with ONE CLICK on it; the dropdowns and
-   * their "Open it" buttons are gone. The precons are the lobby picker's
-   * own folds (`preconSetsMarkup`), every set shut until it is opened.
+   * Nothing open yet. The ways in: the bottom bar's Paste a deck and Start
+   * from scratch (owner, 2026-12-27), and a list on the left of your saved
+   * decks and every ready-made set. A deck opens with ONE CLICK on it.
    */
-  private deckStart(): string {
-    const precons = supportedPrecons().filter((p) => p.playable || p.halfDeck);
-    return `
-      <div class="supported dbbuild">
-        ${
-          this.scratchAsk
-            ? `<div class="dbask">
-          <p>Do you want the tutorial guide? It walks you through building a
-            deck in six steps, with a short lesson and the tips for each.</p>
-          <div class="row">
-            <button id="db-scratchguide" class="primary">Yes, guide me</button>
-            <button id="db-scratchplain">No, just start</button>
-          </div>
-          <p class="note dim">The Tutorial guide switch at the top stops this question.</p>
-        </div>`
-            : `<div class="row dbstartbtns">
-          <button id="db-scratch" class="primary">Start from scratch</button>
-          <button id="db-paste"${this.pasteOpen ? ` class="on"` : ""}>Paste a deck</button>
-        </div>`
-        }
-        ${this.pasteOpen ? this.pastePanel() : ""}
-        ${this.draftError ? `<p class="err">${esc(this.draftError)}</p>` : ""}
-        <p class="note">
-          A legal deck is <b>at least 12 crypt cards</b> and
-          <b>between 60 and 90 library cards</b> (p. 14). Your crypt may use
-          one group or two consecutive ones (p. 4). There is
-          <b>no limit on copies</b> of any one card.
-        </p>
-
-        <div class="row dlhead">
-          <div class="sethead">Your decks</div>
-          ${this.deckListToggle("build")}
-        </div>
-        ${this.savedDecksMarkup("build")}
-
-        <div class="sethead">Preconstructed decks</div>
-        <p class="note dim">Opening one makes a copy for you to change. The printed deck stays as it is.</p>
-        <div class="deckpanel">${this.preconSetsMarkup(precons)}${this.handPreconsMarkup()}</div>
-      </div>`;
+  private deckStart(): LibraryPage {
+    if (this.pasteOpen) return this.pastePanel();
+    const saved = loadDecks().length;
+    return {
+      cls: "start",
+      main: startMarkup({
+        set: this.startSet ?? (saved ? "mine" : "all"),
+        saved,
+        savedMarkup: this.savedDecksMarkup("build"),
+        savedToggle: this.deckListToggle("build"),
+        precons: supportedPrecons().filter((p) => p.playable || p.halfDeck),
+        older: handPrecons(this.catalog!),
+        error: this.draftError,
+      }),
+      bar: this.scratchAsk ? askBar() : startBar(),
+    };
   }
 
   /**
@@ -1819,22 +1853,8 @@ export class Shell {
    * gets when it is reopened — so a card this platform cannot deal yet is
    * KEPT and marked, where the lobby's importer would refuse the list.
    */
-  private pastePanel(): string {
-    return `
-      <div class="dbpaste">
-        <p class="note">
-          Paste a list from VDB, Amaranth, ARDB, JOL, Lackey or the TWD
-          archive. <b>Load</b> opens it in the builder, where you can change
-          it and save it. Cards this platform can't deal yet are kept and
-          marked, and lines it can't read are listed.
-        </p>
-        <textarea id="db-pastebox" class="pastebox" rows="10"
-                  placeholder="2x Blood Doll&#10;...">${esc(this.pasteText)}</textarea>
-        <div class="row">
-          <button id="db-pasteload" class="primary">Load</button>
-          <button id="db-pastecancel">Cancel</button>
-        </div>
-      </div>`;
+  private pastePanel(): LibraryPage {
+    return { cls: "", main: pasteMarkup(this.pasteText, this.draftError), bar: pasteBar() };
   }
 
   /**
@@ -1846,7 +1866,7 @@ export class Shell {
    * controls on. Two searches would be two things to keep in step, and
    * the one that was not being looked at would be the one that rotted.
    */
-  private deckEditor(draft: DeckDraft): string {
+  private deckEditor(draft: DeckDraft): LibraryPage {
     const file = this.catalog!;
     const { byId } = indexCatalog(file);
     const review = reviewDraft(draft, byId);
@@ -1855,64 +1875,85 @@ export class Shell {
     // it changes the moment a vampire is added or removed, and a stored
     // copy would be a second answer to the same question.
     const query = this.builderQuery(review.cryptScope);
-    return `
-      ${this.closeAsk ? this.closeDialog(draft) : ""}
-      <div class="dbeditor"${this.deckWidth ? ` style="--dbdeck-w: ${this.deckWidth}px"` : ""}>
-        <div class="dbdeck">
-          <div class="row dbdeckhead">
-            <input id="db-name" class="dbname" maxlength="${MAX_DECK_NAME}"
-                   value="${esc(draft.name)}" placeholder="Name this deck" />
-            <button id="db-save" class="primary">Save</button>
-            <button id="db-close">Close</button>
-          </div>
-          ${this.descriptionBox(draft)}
-          <!--
-            THE LABEL THE OWNER ASKED FOR, and it is a control rather than
-            a badge because being half a deck is a DECLARATION, not
-            something the counts can reveal: a starter and an unfinished
-            deck look identical from the outside.
-          -->
-          <label class="dbhalf${draft.halfDeck ? " on" : ""}">
-            <input id="db-half" type="checkbox"${draft.halfDeck ? " checked" : ""} />
-            <span>Half deck</span>
-            <span class="note dim">
-              a New Blood–style starter: exempt from the 12-crypt and
-              60-card minimums, and from nothing else
-            </span>
-          </label>
-          ${this.draftError ? `<p class="err">${esc(this.draftError)}</p>` : ""}
-          ${this.guidePanel(draft)}
-          ${this.legalityPanel(review)}
-          ${this.advicePanel(draft)}
-          <div class="row dbdecktools">${this.deckViewToggle()}</div>
-          ${this.mainAndSideMarkup(draft, byId, true)}
-        </div>
+    const checks = this.legalityPanel(review, true);
+    const tips = this.adviceSettings.tips && this.adviceData !== null;
+    const guide = this.adviceSettings.guide && this.adviceData !== null;
+    // A switch at the top can take away the tab that was open.
+    const sub: DeckSub =
+      (this.deckSub === "tips" && !tips) || (this.deckSub === "guide" && !guide) ? "cards" : this.deckSub;
+    const body = (): string => {
+      switch (sub) {
+        case "checks":
+          return checks.length > 0 ? checks.join("") : checkCard("fine", "No problems found");
+        case "tips":
+          return this.advicePanel(draft, null) || `<p class="dhint first">No tips for this deck right now.</p>`;
+        case "guide": {
+          const step = this.currentGuideStep();
+          return this.guidePanel(draft) + (step ? this.advicePanel(draft, step) : "");
+        }
+        case "about":
+          return this.descriptionBox(draft);
+        default:
+          return this.mainAndSideMarkup(draft, byId, true);
+      }
+    };
+    const column = deckColumn({
+      name: draft.name,
+      sub,
+      tips: tips ? this.openTips(draft) : null,
+      guide,
+      checks: checks.length,
+      error: this.draftError,
+      body: body(),
+    });
+    const search = facets
+      ? this.searchColumn(
+          searchPanelMarkup(
+            query,
+            facets,
+            this.advancedOpen,
+            this.cardView,
+            builderDefaultQuery(),
+            {
+              played: this.hasCardNorms(),
+              withDeck: this.hasCardNorms(),
+              suggested: !!query.theme,
+              handPlays: Object.keys(handCountsNow()).length > 0,
+            },
+            this.scopeChecks(review),
+          ),
+          query,
+          this.selectedCard() ? this.detailMarkup(this.selectedCard()!) : "",
+        )
+      : "";
+    return {
+      cls: "dbeditor",
+      main: `<section class="deck3">${column}</section>
         <div class="dbsplit" role="separator" aria-orientation="vertical"
              aria-label="Drag to resize the deck and the search"
              title="Drag to resize. Double-click to reset."></div>
-        <div class="dbsearch">
-          ${
-            facets
-              ? searchPanelMarkup(
-                  query,
-                  facets,
-                  this.advancedOpen,
-                  this.cardView,
-                  builderDefaultQuery(),
-                  {
-                    played: this.hasCardNorms(),
-                    withDeck: this.hasCardNorms(),
-                    suggested: !!query.theme,
-                    handPlays: Object.keys(handCountsNow()).length > 0,
-                  },
-                  this.scopeChecks(review),
-                )
-              : ""
-          }
-          ${this.selectedCard() ? this.detailMarkup(this.selectedCard()!) : ""}
-          <div id="cs-results">${this.cardResultsMarkup(query)}</div>
-        </div>
-      </div>`;
+        <section class="search3">${search}</section>
+        ${this.closeAsk ? this.closeDialog(draft) : ""}`,
+      bar: builderBar({
+        verdict: verdictOf(review),
+        why: review.illegal[0] ?? "",
+        crypt: review.counts.crypt,
+        library: review.counts.library,
+        halfDeck: review.halfDeck,
+      }),
+    };
+  }
+
+  /**
+   * The search, as both tabs that have one draw it: the search box stays at
+   * the top, the page numbers at the bottom, and the rest scrolls.
+   */
+  private searchColumn(panel: string, query: CardQuery, detail: string, hint = ""): string {
+    const { pinned, filters } = splitSearchPanel(panel);
+    const results = this.cardResults(query);
+    return `<div class="spin">${pinned}</div>
+      <div class="dbsearch">${hint}${filters}${detail}<div id="cs-results">${results.body}</div></div>
+      <div id="cs-foot">${results.foot}</div>`;
   }
 
   /**
@@ -2114,7 +2155,7 @@ export class Shell {
     const kinds = [...new Set(off.map((r) => r.missing))];
     return `
       <div class="dboffdisc">
-        <p class="note dbcaution">
+        <p class="note">
           <b>${copies} library card${copies === 1 ? "" : "s"}</b>
           need${copies === 1 ? "s" : ""} a
           ${esc(kinds.join(" or "))} no vampire in this crypt has. That is
@@ -2129,11 +2170,6 @@ export class Shell {
             )
             .join(" · ")}
         </p>
-        ${
-          this.scopeToCrypt
-            ? ""
-            : `<button id="db-scopeon">Narrow the search to my crypt</button>`
-        }
       </div>`;
   }
 
@@ -2267,14 +2303,24 @@ export class Shell {
       </div>`;
   }
 
-  private advicePanel(draft: DeckDraft): string {
+  /** The Tips tab's count: the tips not dismissed on this deck. */
+  private openTips(draft: DeckDraft): number {
+    if (!this.adviceData || !this.catalog) return 0;
+    const rows = draftCards(draft, indexCatalog(this.catalog).byId);
+    const dismissed = this.dismissedFor(draft);
+    return adviseDeck(rows, this.adviceData.rules, this.adviceData.norms).tips.filter((t) => !dismissed.has(t.id))
+      .length;
+  }
+
+  /**
+   * The tips. The Tips tab passes null and shows them all; the Guide tab
+   * passes its open step and shows that step's (§6.3).
+   */
+  private advicePanel(draft: DeckDraft, step: GuideStep | null): string {
     if (!this.adviceSettings.tips || !this.adviceData || !this.catalog) return "";
     const { byId } = indexCatalog(this.catalog);
     const rows = draftCards(draft, byId);
     const advice = adviseDeck(rows, this.adviceData.rules, this.adviceData.norms);
-    // With the guide open, only the open step's tips (§6.3); the review
-    // step shows them all.
-    const step = this.currentGuideStep();
     const shown = step ? tipsForStep(advice.tips, step) : advice.tips;
     const dismissed = this.dismissedFor(draft);
     const open = shown.filter((t) => !dismissed.has(t.id));
@@ -2388,10 +2434,13 @@ export class Shell {
    * dealt here (owner, 2026-11-28; deck-advice-design.md §9.3). Worded
    * as a guess, because it is one.
    */
-  private substitutesMarkup(unplayable: Array<{ card: CatalogCard; copies: number }>): string {
-    if (!this.adviceSettings.tips || !this.catalog || !this.draft) return "";
+  private substitutesMarkup(
+    unplayable: Array<{ card: CatalogCard; copies: number }>,
+    draft: DeckDraft | null = this.draft,
+  ): string {
+    if (!this.adviceSettings.tips || !this.catalog || !draft) return "";
     const { byId } = indexCatalog(this.catalog);
-    const scope = scopeOfRows(draftCards(this.draft, byId));
+    const scope = scopeOfRows(draftCards(draft, byId));
     const lines = unplayable.flatMap(({ card }) => {
       const subs = substitutesFor(card, this.catalog!.cards, scope);
       return subs.length === 0
@@ -2414,85 +2463,62 @@ export class Shell {
    * card makes a deck illegal, when "banned" appears nowhere in the
    * rulebook and is a tournament restriction.
    */
-  private legalityPanel(review: ReturnType<typeof reviewDraft>): string {
-    const c = review.counts;
-    const cryptOk = c.crypt >= MIN_CRYPT;
-    const libOk = c.library >= MIN_LIBRARY && c.library <= MAX_LIBRARY;
-    // A HALF DECK'S METERS ARE NOT "SHORT" — nothing is wrong with them.
-    // Drawing 6/12 in red on a deck that is meant to be six would be the
-    // screen arguing with the rule it just applied.
-    const meter = (label: string, n: number, ok: boolean, target: string): string =>
-      `<span class="dbmeter ${review.halfDeck ? "half" : ok ? "ok" : "short"}">
-         <b>${n}</b> ${esc(label)}
-         <span class="dim">${esc(review.halfDeck ? "half deck" : target)}</span>
-       </span>`;
-    return `
-      <div class="dblegal">
-        <div class="dbmeters">
-          ${meter("crypt", c.crypt, cryptOk, `need ${MIN_CRYPT}+`)}
-          ${meter("library", c.library, libOk, `need ${MIN_LIBRARY}–${MAX_LIBRARY}`)}
-          <span class="dbverdict ${
-            review.dealable ? "ok" : review.anyCardTable ? "hand" : review.legal ? "warn" : "short"
-          }">${
-            review.dealable
-              ? review.halfDeck
-                ? "Half deck — playable here"
-                : "Legal, and playable here"
-              : review.anyCardTable
-                ? review.halfDeck
-                  ? "Half deck — plays at an Any card table"
-                  : "Legal — plays at an Any card table"
-                : review.legal
-                  ? "Legal — but not all of it plays here"
-                  : "Not a legal deck yet"
-          }</span>
-        </div>
-        ${review.illegal
-          .map((p) => `<p class="err dbissue">${esc(p)}</p>`)
-          .join("")}
-        ${
-          review.unplayable.length > 0
-            ? `<div class="dbunplayable">
-                 <p class="err">
-                   ${review.unplayable.reduce((n, u) => n + u.copies, 0)} card${
-                     review.unplayable.reduce((n, u) => n + u.copies, 0) === 1 ? "" : "s"
-                   } in this deck ${
-                     review.unplayable.length === 1 ? "is" : "are"
-                   } not implemented here, so it cannot be dealt at a table
-                   in this player yet:
-                 </p>
-                 <p class="note">${review.unplayable
-                   .map((u) => `${esc(u.card.name)} ×${u.copies}`)
-                   .join(" · ")}</p>
-                 ${this.substitutesMarkup(review.unplayable)}
-                 <button id="db-onlyplayable">Search only what plays here</button>
-                 <button id="db-stripunplayable" class="danger">Remove them</button>
-               </div>`
-            : ""
-        }
-        ${
-          review.handOnly.length > 0
-            ? `<p class="note dbhandonly">${(() => {
-                const n = review.handOnly.reduce((sum, u) => sum + u.copies, 0);
-                return `${n} card${n === 1 ? "" : "s"} in this deck ${
-                  n === 1 ? "is" : "are"
-                } played by hand, so it can be dealt only at an Any card table:`;
-              })()}</p>
-               <p class="note">${review.handOnly
-                 .map((u) => `${esc(u.card.name)} ×${u.copies}`)
-                 .join(" · ")}</p>`
-            : ""
-        }
-        ${this.offScopePanel(review)}
-        ${review.cautions.map((p) => `<p class="note dbcaution">${esc(p)}</p>`).join("")}
-        ${
-          review.inert.length > 0
-            ? `<p class="note dim">Printed ability not implemented, so it will do
-                 nothing: ${esc(review.inert.join(", "))}.</p>`
-            : ""
-        }
-        ${this.unreadableNote()}
-      </div>`;
+  private legalityPanel(
+    review: ReturnType<typeof reviewDraft>,
+    /** The builder's: the buttons that act on the deck, and the pasted lines to fix. */
+    editing = false,
+    draft: DeckDraft | null = this.draft,
+  ): string[] {
+    const out: string[] = review.illegal.map((p) => checkCard("bad", "Not a legal deck yet", `<p>${esc(p)}</p>`));
+    const total = (rows: Array<{ copies: number }>): number => rows.reduce((n, u) => n + u.copies, 0);
+    const cards = (n: number): string => `${n} card${n === 1 ? "" : "s"}`;
+    const names = (rows: Array<{ card: CatalogCard; copies: number }>): string =>
+      `<p>${rows.map((u) => `${esc(u.card.name)} ×${u.copies}`).join(" · ")}</p>`;
+    if (review.unplayable.length > 0) {
+      out.push(
+        checkCard(
+          "bad",
+          `${cards(total(review.unplayable))} can't be dealt here yet`,
+          names(review.unplayable) + this.substitutesMarkup(review.unplayable, draft),
+          editing
+            ? `<button id="db-onlyplayable">Search only what plays here</button>
+               <button id="db-stripunplayable" class="danger">Remove them</button>`
+            : "",
+        ),
+      );
+    }
+    if (review.handOnly.length > 0) {
+      out.push(
+        checkCard(
+          "hand",
+          `${cards(total(review.handOnly))} played by hand`,
+          `<p>It can be dealt only at an Any card table.</p>${names(review.handOnly)}`,
+        ),
+      );
+    }
+    if (review.offScope.length > 0) {
+      out.push(
+        checkCard(
+          "warn",
+          "No vampire here can play these",
+          this.offScopePanel(review),
+          editing && !this.scopeToCrypt ? `<button id="db-scopeon">Narrow the search to my crypt</button>` : "",
+        ),
+      );
+    }
+    for (const p of review.cautions) out.push(checkCard("warn", "Caution", `<p>${esc(p)}</p>`));
+    if (review.inert.length > 0) {
+      out.push(
+        checkCard(
+          "",
+          "Does nothing here",
+          `<p>Printed ability not implemented, so it will do nothing: ${esc(review.inert.join(", "))}.</p>`,
+        ),
+      );
+    }
+    const unread = editing ? this.unreadableNote() : "";
+    if (unread) out.push(checkCard("", "Lines left out of the pasted list", unread));
+    return out;
   }
 
   /**
@@ -2577,22 +2603,21 @@ export class Shell {
             <span class="dkname">${esc(card.name)}</span>
           </span>`;
       }
+      // The section heading already says the type.
+      const traits = traitLine(card).split(" · ");
+      if (card.kind === "library" && traits[0] === sectionOf(card)) traits.shift();
       return `
         <div class="dbrow ${cardState(card)}">
-          ${
-            editable
-              ? `<button class="${less}" data-card="${card.id}" aria-label="One fewer">−</button>`
-              : ""
-          }
           <span class="dbcount">${copies}</span>
+          <button class="dbcard" data-card="${card.id}" data-zoomid="${card.id}">${esc(card.name)}</button>
+          <span class="dbtraits">${esc(traits.join(" · "))}</span>
+          ${cardState(card) === "built" ? "" : statusBadge(card)}
           ${
             editable
-              ? `<button class="${more}" data-card="${card.id}" aria-label="One more">+</button>${swap(card)}`
+              ? `<button class="${less}" data-card="${card.id}" aria-label="One fewer">−</button>
+                 <button class="${more}" data-card="${card.id}" aria-label="One more">+</button>${swap(card)}`
               : ""
           }
-          <button class="dbcard" data-card="${card.id}" data-zoomid="${card.id}">${esc(card.name)}</button>
-          <span class="dbtraits">${esc(traitLine(card))}</span>
-          ${cardState(card) === "built" ? "" : statusBadge(card)}
         </div>`;
     };
     const group = (cells: string): string =>
@@ -2608,9 +2633,10 @@ export class Shell {
         .sort((a, b) => a.card.name.localeCompare(b.card.name, "en"));
       if (inType.length === 0) return "";
       const n = inType.reduce((acc, r) => acc + r.copies, 0);
-      return `
+      // One block per type, so a wide screen can set them in two columns.
+      return `<div class="dtype">
         <div class="dbsection">${esc(type)} <span class="dim">(${n})</span></div>
-        ${group(inType.map((r) => line(r.card, r.copies)).join(""))}`;
+        ${group(inType.map((r) => line(r.card, r.copies)).join(""))}</div>`;
     }).join("");
 
     if (side) {
@@ -2634,22 +2660,31 @@ export class Shell {
     const disc = disciplineTable(rows);
     return `
       <div class="dblist ${view}">
+        <div class="dcol">
         <div class="dbsection big">Crypt <span class="dim">(${counts.crypt})</span></div>
-        ${this.cryptDisciplineLine(disc)}
+        ${editable ? this.cryptDisciplineLine(disc) : ""}
         ${
           crypt.length === 0
             ? `<p class="note dim">No vampires yet.</p>`
             : group(crypt.map((r) => line(r.card, r.copies)).join(""))
         }
+        </div>
+        <div class="dcol">
         <div class="dbsection big">Library <span class="dim">(${counts.library})</span></div>
-        ${this.libraryDisciplineLine(
-          disc,
-          asThoughCover(
-            crypt.map((r) => r.card),
-            library.map((r) => r.card),
-          ),
-        )}
-        ${library.length === 0 ? `<p class="note dim">No library cards yet.</p>` : sections}
+        ${
+          // The reading screen has the same numbers in its Disciplines table.
+          editable
+            ? this.libraryDisciplineLine(
+                disc,
+                asThoughCover(
+                  crypt.map((r) => r.card),
+                  library.map((r) => r.card),
+                ),
+              )
+            : ""
+        }
+        ${library.length === 0 ? `<p class="note dim">No library cards yet.</p>` : `<div class="dtypes">${sections}</div>`}
+        </div>
       </div>`;
   }
 
@@ -2677,9 +2712,11 @@ export class Shell {
     disc: DisciplineCounts[],
     /** Ian Forestal or Infernal Pact in this deck (§6.6). */
     asThough: ReturnType<typeof asThoughCover> = null,
+    /** The reading screen's side panel: the table alone, never folded. */
+    panel = false,
   ): string {
     const used = disc.filter((c) => c.libBasic + c.libSup > 0);
-    if (used.length === 0) return "";
+    if ((panel ? disc : used).length === 0) return "";
     const name = (c: DisciplineCounts): string => disciplineName(c.discipline);
     const state = (c: DisciplineCounts): { cls: string; says: string } => {
       const vamps = c.cryptBasic + c.cryptSup;
@@ -2715,36 +2752,43 @@ export class Shell {
       const s = state(c);
       return s.cls === "none" ? "No vampire has it" : s.cls === "nosup" ? "No superior vampire" : "";
     };
+    // In the side panel a note sits under the name, and the tooltip says
+    // what the chip's colour and tooltip say in the builder.
     const rows = disc
-      .map(
-        (c) => `<tr><td>${disciplineLabel(c.discipline)}</td><td>${c.cryptBasic}</td><td>${c.cryptSup}</td>
-          <td>${c.libBasic}</td><td>${c.libSup}</td><td class="dim">${note(c)}</td></tr>`,
-      )
+      .map((c) => {
+        const says = note(c);
+        const cells = `<td>${c.cryptBasic}</td><td>${c.cryptSup}</td><td>${c.libBasic}</td><td>${c.libSup}</td>`;
+        return panel
+          ? `<tr${c.libBasic + c.libSup > 0 ? ` title="${esc(state(c).says)}"` : ""}><td>${disciplineLabel(c.discipline)}${
+              says ? `<small>${says}</small>` : ""
+            }</td>${cells}</tr>`
+          : `<tr><td>${disciplineLabel(c.discipline)}</td>${cells}<td class="dim">${says}</td></tr>`;
+      })
       .join("");
-    return `
-      <div class="dbdisc">${chips}</div>
-      <details class="dbdisctable">
-        <summary>Compare with the crypt</summary>
+    const last = panel ? "" : `<th rowspan="2"></th>`;
+    const table = `
         <table>
           <thead>
-            <tr><th rowspan="2">Discipline</th><th colspan="2">Vampires</th><th colspan="2">Library cards</th><th rowspan="2"></th></tr>
+            <tr><th rowspan="2">Discipline</th><th colspan="2">Vampires</th><th colspan="2">Library cards</th>${last}</tr>
             <tr><th>basic</th><th>sup</th><th>basic</th><th>sup</th></tr>
           </thead>
           <tbody>${rows}</tbody>
         </table>
         <p class="note dim">In copies. A library card with both a basic and a superior
           effect counts in both. Only a vampire with superior can use a superior
-          effect (rulebook p. 6).</p>
+          effect (rulebook p. 6).</p>`;
+    if (panel) return `<div class="dbdisctable">${table}</div>`;
+    return `
+      <div class="dbdisc">${chips}</div>
+      <details class="dbdisctable">
+        <summary>Compare with the crypt</summary>
+        ${table}
       </details>`;
   }
 
   /** Grid or list, for a deck's own cards. Shared by the builder and the viewer. */
   private deckViewToggle(): string {
-    return `
-      <span class="dktoggle">
-        <button id="dk-grid" class="csview${this.deckCardView === "grid" ? " on" : ""}">Grid</button>
-        <button id="dk-list" class="csview${this.deckCardView === "list" ? " on" : ""}">List</button>
-      </span>`;
+    return viewSeg("dk", this.deckCardView);
   }
 
   /**
@@ -2756,13 +2800,15 @@ export class Shell {
    * cannot say something different from what the editor would say about
    * the same deck.
    */
-  private deckViewer(name: string): string {
+  private deckViewer(name: string): LibraryPage {
     const saved = findDeck(name);
     if (!saved || !this.catalog) {
-      return `<div class="supported deckstore">
-        <p class="note dim">${saved ? "Loading the card list…" : "That deck is no longer there."}</p>
-        <div class="row"><button id="dv-back">Back to my decks</button></div>
-      </div>`;
+      return {
+        cls: "",
+        main: `<div class="lscroll"><p class="dhint first">${saved ? "Loading the card list…" : "That deck is no longer there."}</p>
+          <button id="dv-back">‹ My decks</button></div>`,
+        bar: "",
+      };
     }
     const { byId, byName, byPrinted } = indexCatalog(this.catalog);
     // A precon has no text of its own, so it is expanded the same way the
@@ -2771,54 +2817,58 @@ export class Shell {
       saved.source.kind === "paste"
         ? saved.source.text
         : draftToText(this.preconDraft(saved.source.set, saved.source.name) ?? emptyDraft(), byId);
-    const { draft } = parseDraft(text, byName, byPrinted);
+    const { draft, unreadable } = parseDraft(text, byName, byPrinted);
     const review = reviewDraft(draft, byId);
-    return `
-      <div class="supported deckstore">
-        <div class="row cardhead">
-          <h1>${esc(saved.name)}</h1>
-          ${this.deckViewToggle()}
-          <button id="dv-edit" class="primary">Edit</button>
-          <!--
-            THE SAME CLASSES the My decks rows use, so these are the same
-            two handlers rather than a second pair that would have to be
-            kept in step. They read data-deck, which is the deck's own
-            name either way.
-          -->
-          <button class="deckrename" data-deck="${esc(saved.name)}">Rename</button>
-          <button class="deckdelete danger" data-deck="${esc(saved.name)}">Delete</button>
-          <button id="dv-back">Back</button>
+    const checks = this.legalityPanel(review, false, draft);
+    if (unreadable.length > 0) {
+      checks.push(checkCard("", "Lines that name no card", `<p>${esc(unreadable.slice(0, 5).join("; "))}</p>`));
+    }
+    const rows = draftCards(draft, byId);
+    const disciplines = this.libraryDisciplineLine(
+      disciplineTable(rows),
+      asThoughCover(
+        rows.filter((r) => r.card.kind === "crypt").map((r) => r.card),
+        rows.filter((r) => r.card.kind === "library").map((r) => r.card),
+      ),
+      true,
+    );
+    const selected = this.selectedCard();
+    // An opened card takes the panel's place, so the deck doesn't move.
+    const about = `${
+      draft.description ? `<h2>About this deck</h2><p class="dvdesc">${esc(draft.description)}</p>` : ""
+    }<h2>Checks</h2>${checks.join("") || checkCard("fine", "No problems found")}${
+      disciplines ? `<h2>Disciplines</h2>${disciplines}` : ""
+    }`;
+    return {
+      cls: "withside",
+      main: `<div class="lscroll">
+          <div class="lhd dkhd"><button id="dv-back">‹ My decks</button><h2 class="big">${esc(saved.name)}</h2><span></span>${this.deckViewToggle()}</div>
+          ${this.deckError ? `<p class="err">${esc(this.deckError)}</p>` : ""}
+          ${this.mainAndSideMarkup(draft, byId, false)}
         </div>
-        ${
-          draft.description
-            ? `<p class="dvdesc">${esc(draft.description)}</p>`
-            : ""
-        }
-        ${this.legalityPanel(review)}
-        ${this.selectedCard() ? this.detailMarkup(this.selectedCard()!) : ""}
-        ${this.mainAndSideMarkup(draft, byId, false)}
-      </div>`;
+        <aside class="lside${selected ? " opened" : ""}">${selected ? this.detailMarkup(selected) : about}</aside>`,
+      bar: readBar(saved.name, verdictOf(review), review.counts.crypt, review.counts.library),
+    };
   }
 
   /**
-   * The deck's notes, under its name (owner request, 2026-11-28, §21.4).
-   * Open when the deck has notes, so you see them when you open it, and
-   * closed when it has none. A click on the summary is remembered for
-   * as long as the deck is open, because the editor repaints on every
-   * card added and a repaint would otherwise snap it back.
+   * The Details tab: the deck's notes (§21.4), and whether it's half a deck.
    *
-   * The text area is NOT a repaint, like the name box: typing in it
-   * would lose the caret. It writes into the draft as you type.
+   * The text area is NOT a repaint, like the name box: typing in it would
+   * lose the caret. It writes into the draft as you type.
    */
   private descriptionBox(draft: DeckDraft): string {
-    const text = draft.description ?? "";
-    const open = this.descOpen ?? text.trim() !== "";
+    // THE HALF DECK LABEL is a control rather than a badge because being
+    // half a deck is a DECLARATION, not something the counts can reveal: a
+    // starter and an unfinished deck look identical from the outside.
     return `
-      <details class="dbdesc"${open ? " open" : ""}>
-        <summary>Description</summary>
-        <textarea id="db-desc" rows="4"
-                  placeholder="Notes about this deck: how it plays, what to change, what to watch for">${esc(text)}</textarea>
-      </details>`;
+      <label class="field"><span>Description</span>
+        <textarea id="db-desc" rows="8"
+                  placeholder="Notes about this deck: how it plays, what to change, what to watch for">${esc(draft.description ?? "")}</textarea>
+        <small>Notes about this deck: how it plays, what to change, what to watch for.</small></label>
+      <label class="rule"><span><b>Half deck</b><small>A New Blood–style starter: exempt from the 12-crypt and
+        60-card minimums, and from nothing else.</small></span>
+        <input id="db-half" type="checkbox"${draft.halfDeck ? " checked" : ""} /></label>`;
   }
 
   /**
@@ -2830,14 +2880,21 @@ export class Shell {
   private mainAndSideMarkup(draft: DeckDraft, byId: Map<number, CatalogCard>, editable: boolean): string {
     const side = sideboardCards(draft, byId);
     const main = this.deckCardsMarkup(draftCards(draft, byId), this.deckCardView, editable);
-    if (!editable && side.length === 0) return main;
     const n = side.reduce((acc, r) => acc + r.copies, 0);
+    const aside =
+      editable || side.length > 0
+        ? `<div class="dside">
+             <div class="lhd"><div class="dbtitle">Sideboard <span class="dim">(${n})</span></div>
+               <span>Not part of the deck: it is never dealt, and nothing counts it.</span></div>
+             ${this.deckCardsMarkup(side, this.deckCardView, editable, "side")}
+           </div>`
+        : "";
+    // Read, the list takes the width: Crypt beside Library in List view.
+    if (!editable) return `<div class="${this.deckCardView === "grid" ? "stack" : "cols"}">${main}</div>${aside}`;
     return `
-      <div class="dbtitle">Main deck</div>
+      <div class="lhd"><div class="dbtitle">Main deck</div><span></span>${this.deckViewToggle()}</div>
       ${main}
-      <div class="dbtitle">Sideboard <span class="dim">(${n})</span></div>
-      <p class="note dim">Not part of the deck: it is never dealt, and nothing counts it.</p>
-      ${this.deckCardsMarkup(side, this.deckCardView, editable, "side")}`;
+      ${aside}`;
   }
 
   /**
@@ -2849,40 +2906,32 @@ export class Shell {
    * the player?" is the question a deck builder asks first, and until now
    * the only way to answer it was to paste a list and read the errors.
    */
-  private cardSearchPanel(): string {
-    if (this.catalogError) {
-      return `<div class="supported cardsearch">
-        <div class="sethead">Card search</div>
-        <p class="err">${esc(this.catalogError)}</p>
-      </div>`;
-    }
+  private cardSearchPanel(): LibraryPage {
     const file = this.catalog;
     const facets = this.catalogFacets;
-    if (!file || !facets) {
-      return `<div class="supported cardsearch">
-        <div class="sethead">Card search</div>
-        <p class="note dim">Loading the card list…</p>
-      </div>`;
+    if (this.catalogError || !file || !facets) {
+      const say = this.catalogError
+        ? `<p class="err">${esc(this.catalogError)}</p>`
+        : `<p class="dhint first">Loading the card list…</p>`;
+      return { cls: "", main: `<div class="lscroll">${say}</div>`, bar: "" };
     }
     const selected = this.selectedCard();
-    return `
-      <div class="supported cardsearch">
-        <div class="sethead">Card search</div>
-        <p class="note">
-          All ${file.cards.length} cards in the game. Each one says whether this
-          platform plays it — ${file.cards.filter((c) => cardState(c) === "built").length}
-          are fully built, ${file.cards.filter((c) => cardState(c) === "hand").length}
-          more can be played by hand at an Any card table, and the rest are
-          here so you can see what a list of yours would be missing.
-        </p>
-        ${searchPanelMarkup(this.cardQuery, facets, this.advancedOpen, this.cardView, undefined, {
-          played: this.hasCardNorms(),
-          suggested: !!this.cardQuery.theme,
-          handPlays: Object.keys(handCountsNow()).length > 0,
-        })}
-        ${selected ? this.detailMarkup(selected) : ""}
-        <div id="cs-results">${this.cardResultsMarkup()}</div>
-      </div>`;
+    const n = (state: "built" | "hand"): string =>
+      file.cards.filter((c) => cardState(c) === state).length.toLocaleString("en-US");
+    const hint = `<p class="dhint first">All ${file.cards.length.toLocaleString("en-US")} cards in the game.
+      ${n("built")} are fully built, ${n("hand")} more can be played by hand at an Any card table, and the rest are
+      here so you can see what a list of yours would be missing.</p>`;
+    const panel = searchPanelMarkup(this.cardQuery, facets, this.advancedOpen, this.cardView, undefined, {
+      played: this.hasCardNorms(),
+      suggested: !!this.cardQuery.theme,
+      handPlays: Object.keys(handCountsNow()).length > 0,
+    });
+    return {
+      cls: selected ? "withside" : "",
+      main: `<section class="search3">${this.searchColumn(panel, this.activeQuery(), "", hint)}</section>
+        ${selected ? `<aside class="lside opened">${this.detailMarkup(selected)}</aside>` : ""}`,
+      bar: "",
+    };
   }
 
   /** The card whose detail is open, or null — re-derived, never stored. */
@@ -2929,17 +2978,22 @@ export class Shell {
    * a keystroke showed cards the scope hides. The query is now derived
    * here too, by `activeQuery`.
    */
-  private cardResultsMarkup(query: CardQuery = this.activeQuery()): string {
+  private cardResults(query: CardQuery = this.activeQuery()): { body: string; foot: string } {
     const file = this.catalog;
-    if (!file) return "";
+    if (!file) return { body: "", foot: "" };
     const results = searchCards(file.cards, query, this.sortRank(query));
     // The Card suggestions view says what it is above its results, and
     // with nothing to suggest it says why instead of "No card matches".
     const banner = query.theme && query.onlyCards ? this.suggestBanner(query.theme, query.onlyCards.ids.length) : "";
-    if (query.onlyCards && query.onlyCards.ids.length === 0) return banner;
+    if (query.onlyCards && query.onlyCards.ids.length === 0) return { body: banner, foot: "" };
     // Only counted when nothing matched, so a normal search pays nothing.
     const hidden = results.length === 0 ? hiddenCounts(file.cards, query) : null;
-    return banner + resultsMarkup(results, {
+    const foot = resultsFootMarkup(results, {
+      total: file.cards.length,
+      page: this.cardPage,
+      pageSize: this.cardPageSize,
+    });
+    const body = banner + resultsMarkup(results, {
       hiddenByStatus: hidden?.byStatus ?? 0,
       hiddenByScope: hidden?.byScope ?? 0,
       hiddenByBoth: hidden?.byBoth ?? 0,
@@ -2954,6 +3008,7 @@ export class Shell {
       // standalone Card search tab.
       counts: this.deckTab === "build" ? (this.draft?.counts ?? null) : null,
     });
+    return { body, foot };
   }
 
   /** The norms hold per-card numbers (phase 3), so the norm sorts mean something. */
@@ -3508,122 +3563,6 @@ export class Shell {
   private seatPaste = "";
   private seatPasteName = "";
 
-  /**
-   * WHICH PRECON FOLDS ARE OPEN on the Build tab, all shut to begin with
-   * (owner request). View state here, because a repaint destroys every
-   * `<details>` element and they would all snap shut.
-   */
-  private deckSectionsOpen = new Set<string>();
-
-  /** One collapsible section of the precon list. The key is what
-   *  `deckSectionsOpen` remembers, so it must be stable across repaints —
-   *  a set name or a fixed literal, never an index. */
-  private deckSection(key: string, title: string, body: string): string {
-    return `
-      <details class="decksec" data-sec="${esc(key)}" ${this.deckSectionsOpen.has(key) ? "open" : ""}>
-        <summary class="sethead">${esc(title)}</summary>
-        ${body}
-      </details>`;
-  }
-
-  /**
-   * The Build tab's precons, one collapsible section per set. The lobby
-   * draws its own tiles (`lobbyview.ts`).
-   */
-  private preconSetsMarkup(precons: PreconSummary[]): string {
-    const bySet = new Map<string, PreconSummary[]>();
-    for (const p of precons) bySet.set(p.set, [...(bySet.get(p.set) ?? []), p]);
-    return [...bySet.entries()]
-      .map(([set, list]) =>
-        this.deckSection(
-          `build:set:${set}`,
-          `${set} (${list.length})`,
-          `<div class="preconset">
-          ${list
-            .map((p) => {
-              // The play-style line is the button's tooltip AND its
-              // second line: a player choosing blind should be able
-              // to tell a combat deck from a vote deck without
-              // opening 60 cards.
-              const style = preconStyle(p.name, p.set);
-              // The set travels WITH the name. The panel groups by set
-              // already, but a player scrolling it reads the button,
-              // not the heading it scrolled past — and the clan names
-              // repeat across sets, so "Malkavian" alone names two
-              // different decks.
-              const half = p.halfDeck
-                ? ` — half deck (${p.cryptCount} crypt, ${p.libraryCount} library); not legal on its own, p. 14`
-                : "";
-              return `<button class="precon dbprecon" data-set="${esc(p.set)}"
-                              data-name="${esc(p.name)}"
-                              title="${esc(`${p.name} — ${p.set}${half}${style ? `. ${style}` : ""}`)}">
-                        <span class="ptitle">
-                          <span class="pname">${esc(p.name)}</span>
-                          <span class="pset">${esc(p.set)}${p.halfDeck ? " · half deck" : ""}</span>
-                        </span>
-                        ${style ? `<span class="pstyle">${esc(style)}</span>` : ""}
-                      </button>`;
-            })
-            .join("")}</div>`,
-        ),
-      )
-      .join("");
-  }
-
-  /**
-   * The half-built legacy precons on the Build tab (hand-play-design.md
-   * §11, owner 2026-12-11): the ones hand play can deal as buttons, the
-   * rest greyed out with the cards that block them.
-   */
-  private handPreconsMarkup(): string {
-    if (!this.catalog) return `<p class="note dim">Loading the older decks…</p>`;
-    const list = handPrecons(this.catalog);
-    if (list.length === 0) return "";
-    const ok = list.filter((p) => p.dealable);
-    const blocked = list.filter((p) => !p.dealable);
-    const button = (p: HandPreconSummary): string => {
-      const style = preconStyle(p.name, p.set);
-      const hand = `${p.byHand} ${p.byHand === 1 ? "card" : "cards"} played by hand`;
-      // The `.dbprecon` handler opens either kind (`openPreconDraft`).
-      return `<button class="precon hprecon dbprecon" data-set="${esc(p.set)}" data-name="${esc(p.name)}"
-                      title="${esc(`${p.name} — ${p.set}. ${hand}${style ? `. ${style}` : ""}`)}">
-                <span class="ptitle">
-                  <span class="pname">${esc(p.name)}</span>
-                  <span class="pset">${esc(p.set)} · ${esc(hand)}</span>
-                </span>
-                ${style ? `<span class="pstyle">${esc(style)}</span>` : ""}
-              </button>`;
-    };
-    const greyed = (p: HandPreconSummary): string => {
-      const { why, detail } = blockedWhy(p);
-      return `<div class="precon hprecon blocked" aria-disabled="true"
-                   title="${esc(`${p.name} — ${p.set}\n${detail}`)}">
-                <span class="ptitle">
-                  <span class="pname">${esc(p.name)}</span>
-                  <span class="pset">${esc(p.set)}</span>
-                </span>
-                <span class="pstyle">${esc(why)}</span>
-              </div>`;
-    };
-    return `
-      <div class="sethead">Older decks, played partly by hand</div>
-      <p class="note dim">
-        Older preconstructed decks this platform hasn't fully built. Only an <b>Any card</b> table deals them, with the unbuilt cards played by hand.
-      </p>
-      ${this.deckSection(
-        "build:hand:ok",
-        `Ready to deal (${ok.length})`,
-        `<div class="preconset">${
-          ok.length > 0 ? ok.map(button).join("") : `<p class="dim">None yet.</p>`
-        }</div>`,
-      )}
-      ${this.deckSection(
-        "build:hand:blocked",
-        `Not dealable yet (${blocked.length})`,
-        `<div class="preconset">${blocked.map(greyed).join("")}</div>`,
-      )}`;
-  }
-
   private joinScreen(): string {
     return `${screenHead("join-back", "Main menu", "Join a game", this.meChip())}
       ${joinBody(this.joinCode, this.wantSpectate, this.error)}`;
@@ -3856,10 +3795,9 @@ export class Shell {
       // a deck opened from the viewer is bound to its saved name exactly
       // as it would be the other way in — and Save overwrites rather
       // than duplicating.
-      this.openSavedDraft(saved.name, saved.source);
-      this.viewingDeck = null;
-      this.deckTab = "build";
-      this.paint();
+      // A deck already open in the builder is closed first, and asked about
+      // if it has unsaved changes.
+      this.startFromMyDecks(() => this.openSavedDraft(saved.name, saved.source));
     });
     // Clicking a card in a deck opens its detail — in the builder AND in
     // the viewer, which is why it is bound out here rather than inside
@@ -3890,19 +3828,24 @@ export class Shell {
     };
     this.on("#dl-grid", () => tileView("grid"));
     this.on("#dl-list", () => tileView("list"));
-    // The precon folds — the lobby's picker and the Build tab's. `toggle`
-    // does not bubble, so it is wired per section — and these elements are
-    // rebuilt by every repaint, so the listeners cannot stack up. No
-    // repaint of our own: the browser has already done the only visible
-    // work.
-    for (const el of Array.from(this.root.querySelectorAll<HTMLDetailsElement>(".decksec"))) {
-      el.addEventListener("toggle", () => {
-        const key = el.dataset["sec"];
-        if (!key) return;
-        if (el.open) this.deckSectionsOpen.add(key);
-        else this.deckSectionsOpen.delete(key);
-      });
-    }
+    // My decks' bar: each way to start a deck opens the Build a deck tab.
+    this.on("#ld-paste", () => {
+      this.startFromMyDecks(() => (this.pasteOpen = true));
+      this.root.querySelector<HTMLTextAreaElement>("#db-pastebox")?.focus();
+    });
+    this.on("#ld-precons", () =>
+      this.startFromMyDecks(() => {
+        this.pasteOpen = false;
+        this.startSet = "all";
+      }),
+    );
+    this.on("#ld-scratch", () =>
+      this.startFromMyDecks(() => {
+        this.pasteOpen = false;
+        if (this.adviceSettings.guide) this.scratchAsk = true;
+        else this.startScratch(false);
+      }),
+    );
 
     this.on(".dbtab", (el) => {
       const tab = el.dataset["tab"];
@@ -4028,7 +3971,7 @@ export class Shell {
    * opening the advanced panel) repaints it whole, the way every other
    * screen in the shell works. TYPING does not: a repaint would destroy
    * the input the person is still using, so the search box updates only
-   * the results block. Both render through `cardResultsMarkup`, so there
+   * the results block. Both render through `cardResults`, so there
    * is one answer to "what does a result look like" and it cannot drift.
    */
   /**
@@ -4120,11 +4063,11 @@ export class Shell {
     });
     // --- Paste a deck (owner request, 2026-11-28) ---
     this.on("#db-paste", () => {
-      this.pasteOpen = !this.pasteOpen;
+      this.pasteOpen = true;
       this.scratchAsk = false;
       this.draftError = "";
       this.paint();
-      if (this.pasteOpen) find<HTMLTextAreaElement>("#db-pastebox")?.focus();
+      this.root.querySelector<HTMLTextAreaElement>("#db-pastebox")?.focus();
     });
     const pasteBox = find<HTMLTextAreaElement>("#db-pastebox");
     // No repaint while typing — it would rebuild the box under the caret.
@@ -4160,7 +4103,8 @@ export class Shell {
       // first only if the name is already taken.
       this.closeSuggest();
       this.draft = { ...draft, savedAs: null };
-      this.descOpen = null;
+      // Lines that named no card are on the Checks tab, to fix there.
+      this.deckSub = unreadable.length > 0 ? "checks" : "cards";
       this.draftUnreadable = unreadable;
       this.draftFix = unreadableLines.length > 0 ? { source: text, lines: unreadableLines } : null;
       this.draftError = "";
@@ -4191,25 +4135,33 @@ export class Shell {
     }
     // START FROM SCRATCH ASKS whether to guide you, unless the Tutorial
     // guide switch is off (owner, 2026-11-28; §9.4).
-    const startScratch = (guided: boolean): void => {
-      this.closeSuggest();
-      this.draft = emptyDraft("");
-      this.descOpen = null;
-      this.draftUnreadable = [];
-      this.draftFix = null;
-      this.draftError = "";
-      this.scratchAsk = false;
-      this.guideStep = guided ? 0 : null;
-      this.markDraftClean();
-      this.paint();
-    };
     this.on("#db-scratch", () => {
-      if (!this.adviceSettings.guide) return startScratch(false);
+      if (!this.adviceSettings.guide) {
+        this.startScratch(false);
+        this.paint();
+        return;
+      }
       this.scratchAsk = true;
       this.paint();
     });
-    this.on("#db-scratchguide", () => startScratch(true));
-    this.on("#db-scratchplain", () => startScratch(false));
+    this.on("#db-scratchguide", () => {
+      this.startScratch(true);
+      this.paint();
+    });
+    this.on("#db-scratchplain", () => {
+      this.startScratch(false);
+      this.paint();
+    });
+    this.on("[data-startset]", (el) => {
+      this.startSet = el.dataset["startset"] ?? "all";
+      // Looking elsewhere drops the guide question, and Paste comes back.
+      this.scratchAsk = false;
+      this.paint();
+    });
+    this.on("[data-sub]", (el) => {
+      this.deckSub = (el.dataset["sub"] ?? "cards") as DeckSub;
+      this.paint();
+    });
 
     // --- editing one ---
     // CLOSING ASKS WHEN THERE IS SOMETHING TO LOSE (owner request,
@@ -4237,7 +4189,12 @@ export class Shell {
     this.on("#db-close-save", async () => {
       this.closeAsk = false;
       if (await this.saveDraft()) this.closeDraft();
-      else this.paint();
+      else {
+        // The deck stays open, so a later Close must not go on to the deck
+        // that My decks asked for.
+        this.pendingStart = null;
+        this.paint();
+      }
     });
     this.on("#db-close-discard", () => {
       this.closeAsk = false;
@@ -4247,6 +4204,7 @@ export class Shell {
     // way out that is neither answer.
     this.on("#db-close-scrim", () => {
       this.closeAsk = false;
+      this.pendingStart = null;
       this.paint();
     });
     this.on("#db-save", () => void this.saveDraft());
@@ -4342,7 +4300,7 @@ export class Shell {
     // kept, and stored, when the pointer lets go.
     const split = find<HTMLDivElement>(".dbsplit");
     const editor = find<HTMLDivElement>(".dbeditor");
-    const deckCol = find<HTMLDivElement>(".dbdeck");
+    const deckCol = find<HTMLDivElement>(".deck3");
     if (split && editor && deckCol) {
       split.addEventListener("pointerdown", (e) => {
         e.preventDefault();
@@ -4423,10 +4381,6 @@ export class Shell {
     desc?.addEventListener("input", () => {
       if (this.draft) this.draft = { ...this.draft, description: desc.value };
     });
-    const descBox = find<HTMLDetailsElement>(".dbdesc");
-    descBox?.addEventListener("toggle", () => {
-      this.descOpen = descBox.open;
-    });
 
     this.on(".dbless", (el) => this.bumpCard(el, -1));
     this.on(".dbmore", (el) => this.bumpCard(el, +1));
@@ -4451,12 +4405,6 @@ export class Shell {
    * directly, and adding a card and removing it again is correctly clean.
    */
   private draftBaseline: string | null = null;
-  /**
-   * The description box's open state once you have clicked it, or null
-   * to derive it from whether the deck has notes (§21.4). Reset whenever
-   * a deck is opened or closed.
-   */
-  private descOpen: boolean | null = null;
   /** The "save before closing?" dialog is up. */
   private closeAsk = false;
 
@@ -4484,8 +4432,48 @@ export class Shell {
     this.draftError = "";
     this.draftBaseline = null;
     this.closeAsk = false;
-    this.descOpen = null;
+    this.deckSub = "cards";
+    // Closed on the way to another deck: go on to it.
+    const next = this.pendingStart;
+    this.pendingStart = null;
+    next?.();
     this.paint();
+  }
+
+  /**
+   * My decks' bar starts a deck on the Build a deck tab. A deck already
+   * open there is closed first, and asked about if it has unsaved changes.
+   */
+  private startFromMyDecks(go: () => void): void {
+    this.deckTab = "build";
+    this.deckError = "";
+    this.viewingDeck = null;
+    if (!this.draft) {
+      this.draftError = "";
+      // Starting from scratch needs the card list, like the tab itself.
+      if (this.catalog) go();
+    } else if (this.isDraftDirty()) {
+      this.pendingStart = go;
+      this.closeAsk = true;
+    } else {
+      this.pendingStart = go;
+      this.closeDraft();
+      return;
+    }
+    this.paint();
+  }
+
+  /** A new empty deck, with the guide open or not. The caller repaints. */
+  private startScratch(guided: boolean): void {
+    this.closeSuggest();
+    this.draft = emptyDraft("");
+    this.draftUnreadable = [];
+    this.draftFix = null;
+    this.draftError = "";
+    this.scratchAsk = false;
+    this.deckSub = guided ? "guide" : "cards";
+    this.guideStep = guided ? 0 : null;
+    this.markDraftClean();
   }
 
   /**
@@ -4501,8 +4489,8 @@ export class Shell {
       <div class="dbclosecard" role="dialog" aria-label="Save before closing">
         <h2>Save ${esc(name)} before closing?</h2>
         <p class="note">
-          It has changes that are not saved. <b>Close</b> again to close it
-          without saving them.
+          It has changes that aren't saved. <b>Close</b> closes it without saving
+          them. Click outside this box to keep editing.
         </p>
         <div class="row">
           <button id="db-close-save" class="primary">Save</button>
@@ -4583,7 +4571,8 @@ export class Shell {
     // still the printed deck and should be called by its name.
     this.closeSuggest();
     this.draft = { ...built, name: `${name} (copy)` };
-    this.descOpen = null;
+    this.deckSub = "cards";
+    this.scratchAsk = false;
     this.draftUnreadable = [];
     this.draftFix = null;
     this.markDraftClean();
@@ -4614,8 +4603,11 @@ export class Shell {
     }
     const { draft, unreadable, unreadableLines } = parseDraft(text, byName, byPrinted);
     this.closeSuggest();
-    this.draft = { ...draft, name: draft.name.trim() === "" ? name : draft.name, savedAs: name };
-    this.descOpen = null;
+    // The name in the list, not the one in the text: Rename changes only the
+    // list, and saving under the text's old name would undo it.
+    this.draft = { ...draft, name, savedAs: name };
+    this.deckSub = "cards";
+    this.scratchAsk = false;
     this.draftUnreadable = unreadable;
     this.draftFix = unreadableLines.length > 0 ? { source: text, lines: unreadableLines } : null;
     this.markDraftClean();
@@ -4765,7 +4757,10 @@ export class Shell {
       this.setCardQuery({ ...this.cardQuery, text: box.value });
       const slot = find<HTMLElement>("#cs-results");
       if (!slot) return;
-      slot.innerHTML = this.cardResultsMarkup();
+      const { body, foot } = this.cardResults();
+      slot.innerHTML = body;
+      const under = find<HTMLElement>("#cs-foot");
+      if (under) under.innerHTML = foot;
       this.wireCardResults();
     });
 

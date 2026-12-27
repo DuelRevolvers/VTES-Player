@@ -24,13 +24,16 @@ The owner approves a mockup before each part is coded, and sees each part before
   - **Group 1** (answered 2026-12-24). Built, in `src/ui/frame.css`, `welcomeScreen`, and `deckBuilderScreen`:
     - The shared frame is the table's header, a middle that scrolls, and the table's bottom bar on a screen with a next step. Welcome, the Library, the lobby, and **Join a game** use it.
     - **Welcome** previews your name, picture, and chat color as you type. **Create profile** waits for a name.
-    - The Library's tabs and its two switches are in the header. What's inside the tabs waits for group 3.
+    - The Library's tabs and its two switches are in the header.
     - The main menu is unchanged (`docs/decisions.md`).
   - **Group 2** (approved 2026-12-25). Built, in `src/ui/lobbyview.ts` (what the screens draw and what their bars say) and `lobby.css`:
     - **Lobby:** the bottom bar names what's missing and holds **Start game**. A deck that breaks a rule gets a notice at the top with the reason. The owner's order for the rules puts **Tournament-legal decks** first and **Any card table** third.
     - Opening a seat clears the bot's deck, because the game could start with nobody in that seat.
     - **Join a game** has a large code box, and **Play** and **Watch** in place of a checkbox.
-    - **Choose a deck** has tabs, with the sets listed on the left. The Library's Build tab still draws its own folds, until group 3.
+    - **Choose a deck** has tabs, with the sets listed on the left.
     - Checked in a browser, with a live room, a guest, and all four looks. **Not tested:** a spectator in the lobby, and a guest who leaves.
     - **Known gaps, all older than this work:** a half-typed chat message is lost when someone joins or the host changes a setting, and a saved deck with cards played by hand can't be picked at an Any card table.
-  - **Next:** the group 3 mockups.
+  - **Group 3** (approved 2026-12-27). Built, in `src/ui/libraryview.ts` and `library.css`, with the state and wiring still in `shell.ts`. `docs/deck-builder-design.md` §24 describes the screens.
+    - Also fixed: **Edit** on a saved deck asks before it replaces a deck with unsaved changes, and a renamed deck opens under its new name.
+    - Checked in a browser at 1024 × 700, 1366 × 768, and 1920 × 1080, and in all four looks, but not every screen in every combination. **Not tested:** using the screens with only the keyboard.
+  - **Next:** the group 4 mockups.

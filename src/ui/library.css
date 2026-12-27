@@ -1,0 +1,283 @@
+/* The Library's screens (libraryview.ts), inside frame.css's frame. The deck
+   tiles and set list are lobby.css's, and the card search's own parts are
+   style.css's, restyled here. */
+
+.fbody.lib { padding: 0; overflow: hidden; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+.fbody.lib.withside { grid-template-columns: minmax(0, 1fr) 372px; }
+.lib :is(.lscroll, .lside, .dbdeck, .dbsearch) { min-width: 0; min-height: 0; overflow-x: hidden; scrollbar-width: thin; scrollbar-color: var(--scroll) transparent; }
+/* Each column scrolls by itself (§15). */
+.lscroll { overflow-y: auto; padding: 16px 20px; }
+.lside { overflow-y: auto; }
+.shell .lib h2 { margin: 0; font-size: 14px; font-weight: 600; color: var(--heading-gold); }
+.shell .lib h2.big { font-size: 19px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shell .lib .note { font-size: 12.5px; line-height: 18px; color: var(--ink-soft); }
+.shell .lib .dim { color: var(--ink-soft); }
+.lhd { display: flex; gap: 12px; align-items: center; margin-bottom: 12px; min-height: 30px; }
+.lhd > :is(h2, .dbtitle) { white-space: nowrap; }
+.lhd > span { flex: 1; min-width: 0; font-size: 12.5px; line-height: 17px; color: var(--ink-soft); }
+.lib .lhd .dbtitle { margin: 0; text-transform: none; letter-spacing: 0; color: var(--heading-gold); }
+.lib .seg { flex: none; width: 128px; }
+.shell .dkhd > button { height: 32px; padding: 0 12px; white-space: nowrap; }
+
+/* --- a saved deck: Choose a deck's tile, with the first vampire on it ---- */
+.lgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px; }
+.ltile { display: flex; flex-direction: column; min-width: 0; background: var(--tile); border: 1px solid var(--tile-line); border-radius: 6px; overflow: hidden; }
+.ltile:hover, .lrow:hover { border-color: var(--gold); }
+.shell.mframe button.lopen, .shell.mframe button.lopen:hover:not(:disabled) { background: none; border: 0; color: var(--option-ink); text-align: left; }
+.shell .ltile .lopen { flex: 1; display: flex; gap: 13px; align-items: flex-start; padding: 10px 12px 10px 10px; min-width: 0; }
+.lpic { flex: none; width: 88px; aspect-ratio: 358 / 500; border-radius: 4px; overflow: hidden; background: var(--scan-bg); }
+.lpic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.lpic .dtblank { display: block; padding: 8px 4px; font-size: 12px; text-align: center; color: var(--ink-soft); }
+.ltxt { flex: 1; min-width: 0; padding-top: 2px; }
+.ltxt b, .lrow b { display: block; font-size: 16px; line-height: 21px; font-weight: 600; overflow-wrap: anywhere; }
+.ltxt small, .lrow small { display: block; margin-top: 2px; font-size: 12.5px; line-height: 17px; color: var(--tile-muted); }
+.lbad { display: block; margin: 7px 0 0; padding-left: 8px; border-left: 3px solid var(--blood); font-size: 12.5px; line-height: 16px; }
+.lact { display: flex; gap: 6px; padding: 0 10px 10px 111px; }
+.shell .lact button { height: 28px; padding: 0 12px; font-size: 12.5px; }
+.shell .lib button.danger { color: var(--ink); border-color: var(--blood); }
+.lrows { display: grid; gap: 6px; }
+.lrow { display: flex; gap: 14px; align-items: center; padding-right: 10px; background: var(--tile); border: 1px solid var(--tile-line); border-radius: 6px; }
+.shell .lrow .lopen { flex: 1; min-width: 0; display: flex; gap: 16px; align-items: baseline; padding: 9px 13px; }
+.lrow b { flex: 0 1 34%; min-width: 0; }
+.lrow small { margin: 0; flex: 0 1 170px; }
+.lrow .lbad { margin: 0; }
+.lib .dhash { color: var(--tile-muted); font-size: 12.5px; }
+.lrow .lact { padding: 0; }
+.lempty { max-width: 640px; margin: 9vh auto 0; text-align: center; }
+.shell .lib .lempty h2 { font-size: 19px; color: var(--ink); margin-bottom: 6px; }
+.lempty p { margin: 0; font-size: 14px; line-height: 1.55; color: var(--ink-soft); }
+
+/* --- starting a deck: the set list and tiles of Choose a deck ----------- */
+.fbody.lib.start { grid-template-rows: auto minmax(0, 1fr); }
+.lbody { min-height: 0; display: flex; border-top: 1px solid var(--line-strong); }
+.lbody > .lscroll { flex: 1; }
+.lrule { margin: 12px 20px; }
+.lib .dsets { width: 246px; }
+.dsets h3 { margin: 10px 12px 3px; font-size: 12.5px; font-weight: 600; color: var(--heading-gold); }
+.dsets h3:first-child { margin-top: 0; }
+.lscroll h3 { margin: 20px 0 8px; font-size: 14px; font-weight: 600; color: var(--heading-gold); }
+.lscroll .lhd + h3 { margin-top: 0; }
+.shell .lib .dtile { display: flex; flex-direction: column; justify-content: flex-start; min-width: 0; min-height: 58px; padding: 8px 13px; text-align: left; font-size: 13px; background: var(--tile); color: var(--option-ink); border: 1px solid var(--tile-line); border-radius: 6px; }
+.shell.mframe .lib button.dtile:hover:not(:disabled) { background: var(--tile); color: var(--option-ink); border-color: var(--gold); }
+.shell .lib .dtile.off { cursor: default; background: none; border: 1px dashed var(--line-strong); color: var(--ink-soft); }
+
+/* --- Paste a deck: a full screen ---------------------------------------- */
+.lscroll.paste { display: flex; flex-direction: column; }
+.paste > .field { max-width: 900px; width: 100%; margin: 0 auto; }
+.shell .lib .paste textarea { font-family: ui-monospace, Consolas, monospace; font-size: 13.5px; }
+.shell .lib textarea { background: var(--field); color: var(--ink); border: 1px solid var(--line-strong); border-radius: 4px; padding: 8px 10px; font-size: 14px; font-family: inherit; line-height: 1.5; }
+
+/* --- the bottom bar ------------------------------------------------------ */
+.fbar .picks.grid:not(:has(> :nth-child(3))):has(.cell + .cell) { grid-template-columns: repeat(2, minmax(0, 272px)); }
+.fbar .say.two { grid-column: span 2; }
+.lib + .fbar .cell { font-family: inherit; }
+.mtr { grid-row: span 2; display: flex; gap: 11px; align-items: center; height: 76px; box-sizing: border-box; padding: 0 14px; border: 1px solid var(--line-strong); border-left-width: 4px; border-radius: 5px; background: var(--panel); min-width: 0; }
+.mtr.enough { border-left-color: var(--good); }
+.mtr.short { border-left-color: var(--blood); }
+.mtr b { font-size: 27px; line-height: 32px; font-variant-numeric: tabular-nums; }
+.mtr span { font-size: 14px; line-height: 18px; min-width: 0; }
+.mtr small { display: block; font-size: 12px; line-height: 15px; color: var(--ink-soft); }
+.fbar .cell.mid { grid-row: span 2; align-self: center; }
+.shell .fbar .picks button.cell.del { border-color: var(--blood); }
+
+/* --- a deck's cards, in every place that lists them ---------------------- */
+.lib .dblist { max-height: none; overflow: visible; padding: 0; }
+.lib .dbsection { margin: 10px 0 2px; padding-bottom: 3px; font-size: 12.5px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--heading-gold); border-color: var(--line-strong); }
+.lib .dbsection.big { margin: 0 0 6px; font-size: 14px; }
+.lib .dcol + .dcol { margin-top: 18px; }
+.lib .dtype { break-inside: avoid; padding-bottom: 9px; }
+.lib .dtype .dbsection { margin-top: 0; }
+.lib .dbdisc { gap: 5px 6px; margin: 4px 0 8px; }
+.shell .lib .dbdiscchip { margin: 0; border-radius: 4px; padding: 1px 7px; font-size: 12px; line-height: 18px; color: var(--ink); }
+.lib .dbrow { display: flex; align-items: center; gap: 8px; min-height: 27px; padding: 1px 0; font-size: 13px; border-bottom: 1px solid var(--rule-faint); }
+.lib .dbrow .dbcount { font-weight: 700; }
+/* A hand-play row mustn't pick up the look of the table's `.hand`. */
+.lib :is(.dbrow, .dkcell).hand { background: none; padding: 1px 0; }
+.lib .dbrow.hand { flex-wrap: nowrap; align-items: center; }
+.lib .dbrow .cstat { flex: none; }
+.shell .lib .dbrow button.dbcard { font-size: 13.5px; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The traits take what's left, so the −, + and S sit in a column. */
+.lib .dbrow .dbtraits { flex: 1; font-size: 12px; color: var(--ink-soft); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shell .lib .dbrow :is(.dbless, .dbsless, .dbmore, .dbsmore, .dbswap) { flex: none; width: 25px; height: 23px; min-width: 0; padding: 0; line-height: 1; font-size: 13px; color: var(--ink); border-color: var(--line-strong); }
+.shell .lib .dbrow .dbswap { font-size: 11.5px; }
+.shell .lib .dbrow :is(.dbmore, .dbsmore) { margin-left: -4px; }
+.lib .dbrow:is(.absent, .scope, .partial) .dbcard { color: var(--ink); }
+.lib .dbrow:is(.absent, .scope, .partial) .dbcount { box-shadow: -3px 0 0 var(--blood); }
+.lib .dkgrid { gap: 10px 8px; margin: 6px 0 12px; }
+.lib .dkcell .dkadd { order: 3; }
+.lib .dkcell .dkname { font-size: 12px; color: var(--ink-soft); }
+.lib .dkadd { gap: 4px; }
+.shell .lib .dkadd button { color: var(--ink); flex: 1; height: 24px; padding: 0; line-height: 1; border-color: var(--line-strong); }
+.dside { margin-top: 20px; padding-top: 12px; border-top: 1px solid var(--line-strong); }
+.dside .lhd { margin-bottom: 6px; }
+.lib .dbempty { margin: 4px 0 0; }
+.lib .dbdisctable { font-size: 12.5px; }
+
+/* Read, in List view: the crypt beside the library. */
+.cols > .dblist { display: grid; grid-template-columns: minmax(290px, 1.25fr) minmax(0, 1.75fr); gap: 0 28px; align-items: start; }
+.cols .dcol + .dcol { margin-top: 0; }
+.cols .dtypes { columns: 2; column-gap: 28px; }
+.cols .dcol:first-child .dbrow { flex-wrap: wrap; row-gap: 0; padding: 3px 0 4px; }
+.cols .dcol:first-child .dbtraits { flex: 0 0 100%; order: 1; box-sizing: border-box; padding-left: 26px; }
+.shell .lib .dtype .dbrow button.dbcard { flex: 0 1 auto; max-width: 80%; }
+
+/* --- the side panel: about the deck, or the opened card ------------------ */
+.lside { padding: 16px 18px; background: var(--panel); border-left: 1px solid var(--line-strong); }
+.shell .lib .lside > h2 { margin: 20px 0 6px; }
+.shell .lib .lside > h2:first-child { margin-top: 0; }
+.lside .dvdesc { margin: 0; white-space: pre-line; font-size: 13.5px; line-height: 20px; }
+.lside .dbdisctable table { width: 100%; }
+.lside :is(th, td) { font-weight: 400; }
+.lside td:first-child { white-space: nowrap; }
+.lside .dbdisctable td:last-child { text-align: right; }
+.lside td small { display: block; padding-left: 1.6em; font-size: 12px; line-height: 15px; color: var(--ink-soft); }
+.lib .dbdisctable :is(th, td) { padding: 3px 5px; border-color: var(--line-strong); }
+.lside .dbdisctable .note { margin-top: 6px; }
+
+/* --- the checks ---------------------------------------------------------- */
+.chk { margin-bottom: 8px; padding: 9px 13px; background: var(--panel2); border: 1px solid var(--line-strong); border-left: 4px solid var(--line-strong); border-radius: 6px; }
+.chk.bad { border-left-color: var(--blood); }
+.chk.warn { border-left-color: var(--gold); }
+/* Not `.hand`: that's the table's hand of cards. */
+.chk.byhand { border-left-color: var(--by-hand); }
+.chk.fine { border-left-color: var(--good); }
+.chk > b { display: block; font-size: 14px; line-height: 19px; }
+.shell .lib .chk :is(p, .note) { margin: 3px 0 0; padding: 0; border: 0; font-size: 13px; line-height: 18px; color: var(--ink-soft); }
+.chk .dboffdisc { margin: 0; padding: 0; border: 0; }
+.chkb { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+.shell .chkb button { height: 30px; padding: 0 12px; }
+.lib .fixbox { background: var(--field); border: 1px solid var(--line-strong); color: var(--ink); font-size: 13px; padding: 6px 8px; }
+.lib .fixlist { margin: 8px 0 0; }
+.shell .lib .fixpick { font-size: 12.5px; padding: 3px 9px; border-color: var(--line-strong); }
+
+/* --- the builder --------------------------------------------------------- */
+/* The divider drags --dbdeck-w (§20.4); the search keeps 350px. */
+.fbody.lib.dbeditor { grid-template-columns: min(var(--dbdeck-w, 420px), calc(100% - 359px)) 9px minmax(0, 1fr); }
+.deck3, .search3 { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.deck3 { background: var(--panel); }
+.dbsplit { cursor: col-resize; touch-action: none; position: relative; background: var(--panel); border-right: 1px solid var(--line-strong); }
+.dbsplit::before { content: ""; position: absolute; left: 3px; top: 50%; width: 3px; height: 44px; margin-top: -22px; border-radius: 2px; background: var(--line-strong); }
+.dbsplit:hover::before, .dbsplit.dragging::before { background: var(--gold); }
+.dhead3 { flex: none; padding: 12px 16px 0; border-bottom: 1px solid var(--line-strong); }
+.shell .dhead3 input { width: 100%; box-sizing: border-box; height: 34px; padding: 0 11px; font-size: 16px; font-weight: 600; background: var(--field); color: var(--ink); border: 1px solid var(--line-strong); border-radius: 4px; }
+.shell .dhead3 .err { margin: 7px 0 0; font-size: 13px; }
+.subs { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 9px; }
+.shell .subs button.dwtab { height: 34px; padding: 0 12px; font-size: 13.5px; white-space: nowrap; background: none; color: var(--ink-soft); border: 1px solid transparent; border-bottom: 0; border-radius: 6px 6px 0 0; }
+.shell.mframe .subs button.dwtab:hover:not(:disabled) { background: none; color: var(--ink); border-color: transparent; }
+.shell.mframe .subs button.dwtab.on { background: var(--bg); color: var(--ink); font-weight: 600; border-color: var(--line-strong); box-shadow: inset 0 3px 0 var(--gold); }
+.subs i { margin-left: 6px; padding: 0 6px; border-radius: 8px; font-style: normal; font-size: 11.5px; font-weight: 600; background: var(--count-bg); color: var(--ink-strong); }
+.subs i.checks { background: var(--accent); color: var(--on-accent); }
+.dbdeck {
+  flex: 1; overflow-y: auto; padding: 12px 16px 16px; background: var(--bg);
+}
+.dbdeck .field { display: flex; flex-direction: column; gap: 5px; font-size: 13px; margin: 0 0 14px; }
+.dbdeck .field > span { font-weight: 600; color: var(--ink); }
+.dbdeck .field small { font-size: 12.5px; color: var(--ink-soft); }
+.dbdeck :is(.dbadvice, .dbguide) { margin: 0 0 14px; padding: 0; border: 0; }
+.dbdeck :is(.dbadvicehead, .dbguidehead) { font-size: 14px; }
+.dbdeck .dbtip { margin: 8px 0; padding: 9px 13px; background: var(--panel2); border: 1px solid var(--line-strong); border-left: 4px solid var(--guide); border-radius: 6px; font-size: 13px; line-height: 19px; }
+.dbdeck .dbsuggest { padding-top: 14px; margin-top: 14px; border-color: var(--line-strong); }
+.dbdeck .dbsuggestlist { list-style: none; padding: 0; font-size: 13px; line-height: 19px; }
+.dbdeck .dbsuggestlist li { margin: 0; padding: 7px 0; border-bottom: 1px solid var(--rule-faint); }
+.lib .cstat, .lib .csplays { font-size: 11.5px; }
+.lib .dbsuggestlist .cstat { display: inline-block; line-height: 16px; }
+.shell .lib a { color: var(--gold); }
+
+/* --- the search, in the builder and on its own tab ----------------------- */
+.search3 { container-type: inline-size; }
+.spin { flex: none; padding: 12px 16px 10px; border-bottom: 1px solid var(--line-strong); }
+.shell .spin .row { margin: 0; flex-wrap: nowrap; gap: 8px; }
+.shell .spin .csadvrow { margin-top: 8px; flex-wrap: wrap; gap: 7px; }
+.shell .spin .csq { flex: 1; height: 34px; box-sizing: border-box; padding: 0 11px; font-size: 14.5px; min-width: 0; background: var(--field); color: var(--ink); border: 1px solid var(--line-strong); border-radius: 4px; }
+.shell .spin :is(#cs-judge, #cs-adv, #cs-reset) { height: 32px; padding: 0 10px; font-size: 13px; white-space: nowrap; }
+.shell .spin .seg button { height: 32px; }
+.shell.mframe .spin #cs-adv.open { background: var(--option); border-color: var(--gold); color: var(--option-ink); }
+.spin .dbscope { height: 32px; box-sizing: border-box; padding: 0 9px; border-radius: 4px; border-color: var(--line-strong); font-size: 12.5px; white-space: nowrap; }
+.spin .dbscope input { margin: 0; accent-color: var(--gold); }
+.spin .dbscope.on { background: var(--option); }
+.spin .dbscope.on > span:nth-of-type(1) { color: var(--option-ink); font-weight: 400; }
+.spin .cssort { gap: 6px; }
+.spin .cssortfield { font-size: 12.5px; white-space: nowrap; }
+.spin .cssortfield > span { color: var(--ink-soft); }
+.shell .spin .cssort select { height: 32px; font-size: 13px; padding: 0 4px; }
+.spin #cs-sort { width: 146px; }
+.dbsearch {
+  container-type: inline-size; flex: 1; overflow-y: auto; padding: 12px 16px 14px;
+}
+.lib .csfilters { display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 12px 14px; margin: 0 0 14px; padding: 13px 14px; background: var(--panel); border-color: var(--line-strong); }
+@container (min-width: 1150px) {
+  .lib .csfilters { grid-template-columns: 1.25fr 1.05fr 1.05fr 1.1fr .85fr .95fr 1.4fr .5fr .9fr; }
+}
+.lib .csfield { align-items: stretch; font-size: 12.5px; }
+.lib .csfield > span:first-child, .lib .csrange .cslabel, .lib .csnum span { color: var(--ink-soft); }
+.shell .lib .csfield select { width: 100%; max-width: none; font-size: 13px; }
+.shell .lib .csfield select[multiple] { width: 100%; max-width: none; padding-right: 4px; height: 142px; }
+.lib .csgroup:nth-child(4) select[multiple] { height: 90px; min-height: 0; }
+.lib .csgroup.csgroup-range { flex-direction: column; gap: 12px; }
+.lib .csrange { font-size: 12.5px; }
+.lib .csresults.grid { grid-template-columns: repeat(auto-fill, minmax(142px, 1fr)); }
+.shell.mframe .lib :is(.cscard, .csrow) { background: var(--panel); border-color: var(--line-strong); color: var(--ink); }
+.shell.mframe .lib :is(.cscard, .csrow):hover, .shell.mframe .lib :is(.cscard, .csrow).selected, .shell.mframe .lib .indeck > :is(.cscard, .csrow) { background: var(--panel2); border-color: var(--gold); color: var(--ink); }
+.lib .csresults.grid .cscard { flex: 1; }
+.lib .csresults.grid .csname { font-size: 12.5px; line-height: 16px; flex: 1; }
+.lib .cscard .cstat { align-self: flex-start; }
+.lib .csresults.list .csname { font-size: 13.5px; }
+.lib .csresults.list .cstraits { font-size: 12.5px; color: var(--ink-soft); }
+.shell .lib .csresults.list .csrow { padding: 7px 11px; min-width: 0; }
+.shell .lib .csadd button { margin: 0; height: 28px; min-width: 32px; padding: 0; font-size: 15px; line-height: 1; border-color: var(--line-strong); }
+.lib .csresults.grid .csadd button { flex: 1; }
+.lib .csadd .cscount { font-size: 14px; font-weight: 700; min-width: 26px; }
+#cs-foot { flex: none; }
+#cs-foot:empty { display: none; }
+.csfoot { display: flex; gap: 12px; align-items: center; justify-content: space-between; min-height: 46px; padding: 0 16px; font-size: 13px; color: var(--ink-soft); background: var(--panel); border-top: 1px solid var(--line-strong); }
+.csfoot > span { white-space: nowrap; }
+.csfoot em { font-style: normal; }
+@container (max-width: 840px) {
+  .csfoot em { display: none; }
+}
+.shell .csfoot .cspager { margin: 0; flex-wrap: nowrap; }
+.shell .csfoot button.cspage { height: 30px; min-width: 30px; padding: 0 8px; font-size: 13px; }
+.csfoot .cssize { font-size: 13px; white-space: nowrap; }
+.csfoot .cssize span { color: var(--ink-soft); }
+.lib .csempty { margin: 8vh auto 0; max-width: 560px; text-align: center; font-size: 14px; line-height: 24px; }
+.lib .dbsuggestview { margin: 0 0 12px; padding: 9px 13px; background: var(--panel2); border: 1px solid var(--line-strong); border-left: 4px solid var(--guide); border-radius: 6px; }
+.lib .csdetail { margin: 0 0 14px; background: var(--panel); }
+.shell .lib .csdetailhead h2 { font-size: 17px; }
+.lib .csfacttable, .lib .csflavor { font-size: 13px; }
+.lib .csfacttable th, .lib .csflavor { color: var(--ink-soft); }
+.lside.opened { padding: 0; }
+.lside.opened .csdetail { margin: 0; border: 0; border-radius: 0; padding: 14px 18px; }
+.lside.opened .csbig { width: 210px; margin: 0 auto; display: block; }
+.lside.opened .csfacts { flex: 1 0 100%; min-width: 0; }
+
+/* --- window sizes -------------------------------------------------------- */
+@media (max-width: 1100px) {
+  .fbody.lib.withside { grid-template-columns: minmax(0, 1fr) 306px; }
+  .lscroll { padding: 12px 14px; }
+  .lside { padding: 12px 14px; }
+  .lrule { margin: 8px 14px; }
+  .lib .dsets { width: 212px; }
+  .lside .dbdisctable :is(th, td) { padding: 3px 2px; }
+  .fbody.lib.dbeditor { grid-template-columns: min(var(--dbdeck-w, 372px), calc(100% - 359px)) 9px minmax(0, 1fr); }
+  .shell .subs button.dwtab { padding: 0 8px; }
+  .cols > .dblist { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 18px; }
+  .cols .dtypes { columns: 1; }
+  .mtr { padding: 0 9px; gap: 8px; }
+  .mtr b { font-size: 22px; }
+  .mtr span { font-size: 13px; }
+  .lib .csresults.list .csname { flex-basis: 170px; }
+  .shell .csfoot .cspage:is(:first-child, :last-child) { padding: 0 6px; }
+}
+@media (min-width: 1600px) and (min-height: 900px) {
+  .lscroll { padding: 24px 32px; }
+  .lrule { margin: 16px 32px; }
+  .lgrid { grid-template-columns: repeat(auto-fill, minmax(350px, 1fr)); gap: 14px; }
+  .lpic { width: 112px; }
+  .lact { padding-left: 135px; }
+  .ltxt b { font-size: 18px; line-height: 24px; }
+  .ltxt small { font-size: 14px; line-height: 19px; }
+  .fbody.lib.withside { grid-template-columns: minmax(0, 1fr) 460px; }
+  .fbody.lib.dbeditor { grid-template-columns: min(var(--dbdeck-w, 560px), calc(100% - 359px)) 9px minmax(0, 1fr); }
+  .lib .csresults.grid { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+  .lib .dsets { width: 280px; }
+}

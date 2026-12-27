@@ -17,7 +17,6 @@
 .shell .fhead button.dbtab { height: 40px; padding: 0 16px; margin: 0; font-size: 14px; }
 .fhead .dbswitch { font-size: 13px; white-space: nowrap; }
 .fbody { min-height: 0; overflow-y: auto; padding: 16px 20px; scrollbar-width: thin; scrollbar-color: var(--scroll) transparent; }
-.shell .fbody > .card.deckbuilder { box-sizing: border-box; padding: 0 20px 18px; }
 
 /* --- the bottom bar ----------------------------------------------------- */
 
