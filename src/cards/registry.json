@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-27T02:59:13.283Z",
+ "fetchedAt": "2026-12-27T03:50:07.292Z",
  "pool": [
   "Fifth Edition",
   "Fifth Edition (Anarch)",
@@ -5923,6 +5923,52 @@
    },
    "supported": true
   },
+  "100539": {
+   "card": {
+    "kind": "library",
+    "id": 100539,
+    "name": "Devil-Channel: Hands",
+    "types": [
+     "Combat"
+    ],
+    "clans": [],
+    "disciplines": [
+     "abo"
+    ],
+    "poolCost": null,
+    "bloodCost": 1,
+    "cardText": "[abo] [REFLEX] Cancel a frenzy card played on this vampire as it is played.\n[abo] Frenzy. Play before range is determined. For the remainder of the combat, this vampire's hand damage is aggravated.\n[ABO] As above, with an optional press this round.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/devilchannelhands.jpg",
+    "sets": [
+     "Legacies of Blood"
+    ]
+   },
+   "supported": true
+  },
+  "100540": {
+   "card": {
+    "kind": "library",
+    "id": 100540,
+    "name": "Devil-Channel: Throat",
+    "types": [
+     "Action Modifier"
+    ],
+    "clans": [],
+    "disciplines": [
+     "abo"
+    ],
+    "poolCost": null,
+    "bloodCost": 1,
+    "cardText": "[abo] [REFLEX] Cancel a frenzy card played on this vampire as it is played.\n[abo] Frenzy (played on this acting vampire). Only usable when a non-werewolf ally or younger vampire attempts to block. That minion's blocking attempt fails (do not lock that minion). That minion cannot attempt to block this action again.\n[ABO] As above, but lock that blocking minion.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/devilchannelthroat.jpg",
+    "sets": [
+     "Legacies of Blood"
+    ]
+   },
+   "supported": true
+  },
   "100541": {
    "card": {
     "kind": "library",
@@ -10931,6 +10977,29 @@
    },
    "supported": true
   },
+  "101006": {
+   "card": {
+    "kind": "library",
+    "id": 101006,
+    "name": "Invoking the Beast",
+    "types": [
+     "Combat"
+    ],
+    "clans": [],
+    "disciplines": [
+     "abo"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "[abo] [REFLEX] Cancel a frenzy card played on this vampire as it is played.\n[abo] Only usable before range is determined. This vampire has +1 strength for the remainder of combat. A vampire can play only one Invoking the Beast each combat.\n[ABO] As above, with an optional press this round.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/invokingthebeast.jpg",
+    "sets": [
+     "Legacies of Blood"
+    ]
+   },
+   "supported": true
+  },
   "101007": {
    "card": {
     "kind": "library",
@@ -11162,6 +11231,29 @@
     "image": "https://static.krcg.org/card/judgmentcamarillasegregation.jpg",
     "sets": [
      "New Blood II"
+    ]
+   },
+   "supported": true
+  },
+  "101030": {
+   "card": {
+    "kind": "library",
+    "id": 101030,
+    "name": "Jungle Hunting Ground",
+    "types": [
+     "Master"
+    ],
+    "clans": [
+     "Akunanse"
+    ],
+    "disciplines": [],
+    "poolCost": 1,
+    "bloodCost": null,
+    "cardText": "Master: unique location. Hunting ground.\nLock during your unlock phase to add 1 blood to this card if it has fewer than 3 blood. Lock during your unlock phase to move all the blood on this card to a ready Laibon you control. A vampire can gain blood from only one hunting ground card each turn.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/junglehuntingground.jpg",
+    "sets": [
+     "Legacies of Blood"
     ]
    },
    "supported": true
@@ -14660,6 +14752,29 @@
    },
    "supported": true
   },
+  "101344": {
+   "card": {
+    "kind": "library",
+    "id": 101344,
+    "name": "Palace Hunting Ground",
+    "types": [
+     "Master"
+    ],
+    "clans": [
+     "Guruhi"
+    ],
+    "disciplines": [],
+    "poolCost": 1,
+    "bloodCost": null,
+    "cardText": "Master: unique location. Hunting ground.\nDuring your unlock phase, you may move 1 blood from the blood bank to a ready Guruhi you control. Not usable to move a blood to a Guruhi with no blood. A vampire can gain blood from only one hunting ground card each turn.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/palacehuntingground.jpg",
+    "sets": [
+     "Legacies of Blood"
+    ]
+   },
+   "supported": true
+  },
   "101345": {
    "card": {
     "kind": "library",
@@ -16377,6 +16492,29 @@
    },
    "supported": true
   },
+  "101478": {
+   "card": {
+    "kind": "library",
+    "id": 101478,
+    "name": "Predator's Mastery",
+    "types": [
+     "Action Modifier"
+    ],
+    "clans": [],
+    "disciplines": [
+     "abo"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "[abo] [REFLEX] Cancel a frenzy card played on this vampire as it is played.\n[abo] Only usable during a bleed action. +1 bleed (limited).\n[ABO] As [abo] above, and non-mortal allies and vampires with capacity less than 5 cannot block this action.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/predatorsmastery.jpg",
+    "sets": [
+     "Legacies of Blood"
+    ]
+   },
+   "supported": true
+  },
   "101480": {
    "card": {
     "kind": "library",
@@ -17883,6 +18021,50 @@
    },
    "supported": true
   },
+  "101596": {
+   "card": {
+    "kind": "library",
+    "id": 101596,
+    "name": "Reliquary: Akunanse Remains",
+    "types": [
+     "Equipment"
+    ],
+    "clans": [
+     "Akunanse"
+    ],
+    "disciplines": [],
+    "poolCost": 1,
+    "bloodCost": null,
+    "cardText": "Unique equipment.\nDuring your unlock phase, choose Abombwe [abo], Animalism [ani] or Fortitude [for]. Until your next unlock phase, the Akunanse with this equipment has an additional level of the chosen Discipline. The Akunanse with this equipment gets +1 bleed and gains 1 capacity: he or she is one generation older.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/reliquaryakunanseremains.jpg",
+    "sets": [
+     "Legacies of Blood"
+    ]
+   },
+   "supported": true
+  },
+  "101597": {
+   "card": {
+    "kind": "library",
+    "id": 101597,
+    "name": "Reliquary: Biague",
+    "types": [
+     "Equipment"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Equipment.\nDuring your unlock phase, if the bearer is a ready Laibon, you may look at the top card of any Methuselah's library. If the card does not require a Discipline, show it to all players, and this Laibon may burn a blood to allow you to look at that Methuselah's hand.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/reliquarybiague.jpg",
+    "sets": [
+     "Legacies of Blood"
+    ]
+   },
+   "supported": true
+  },
   "101605": {
    "card": {
     "kind": "library",
@@ -18827,6 +19009,28 @@
      "Third Edition"
     ],
     "rawCost": "X"
+   },
+   "supported": true
+  },
+  "101710": {
+   "card": {
+    "kind": "library",
+    "id": 101710,
+    "name": "Secret Passage",
+    "types": [
+     "Master"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Master.\nPut this card on a ready minion you control. If this minion is the target of a directed action while he or she is ready, you may burn this card to make the action fail. A minion can have only one Secret Passage.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/secretpassage.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Legacies of Blood"
+    ]
    },
    "supported": true
   },
@@ -22964,6 +23168,29 @@
      "Sabbat",
      "Sabbat War",
      "Camarilla Edition"
+    ]
+   },
+   "supported": true
+  },
+  "102081": {
+   "card": {
+    "kind": "library",
+    "id": 102081,
+    "name": "Unseen Hibernation",
+    "types": [
+     "Reaction"
+    ],
+    "clans": [],
+    "disciplines": [
+     "abo"
+    ],
+    "poolCost": null,
+    "bloodCost": 1,
+    "cardText": "[abo] [REFLEX] Cancel a frenzy card played on this vampire as it is played.\n[abo] Only usable during an action directed at this vampire. Not usable if the acting minion is an older vampire. The action fails.\n[ABO] As above, but usable by a locked vampire.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/unseenhibernation.jpg",
+    "sets": [
+     "Legacies of Blood"
     ]
    },
    "supported": true
@@ -33076,6 +33303,31 @@
    },
    "supported": false
   },
+  "200749": {
+   "card": {
+    "kind": "crypt",
+    "id": 200749,
+    "name": "Kamiri wa Itherero (G4)",
+    "clan": "Akunanse",
+    "capacity": 10,
+    "group": 4,
+    "disciplines": {
+     "Pot": "basic",
+     "Qui": "basic",
+     "Abo": "superior",
+     "Ani": "superior",
+     "For": "superior",
+     "Obf": "superior"
+    },
+    "cardText": "Laibon: Younger vampires must burn 1 blood to attempt to block Kamiri. If an ally blocks Kamiri and combat occurs, burn the ally at the end of the action.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/kamiriwaithererog4.jpg",
+    "sets": [
+     "Legacies of Blood"
+    ]
+   },
+   "supported": true
+  },
   "200761": {
    "card": {
     "kind": "crypt",
@@ -37047,6 +37299,53 @@
     ]
    },
    "supported": false
+  },
+  "201401": {
+   "card": {
+    "kind": "crypt",
+    "id": 201401,
+    "name": "Uchenna (G4)",
+    "clan": "Akunanse",
+    "capacity": 7,
+    "group": 4,
+    "disciplines": {
+     "Abo": "superior",
+     "Ani": "superior",
+     "For": "superior"
+    },
+    "cardText": "Laibon magaji: During your master phase, Uchenna may burn a blood to burn a card from your hand. Draw up to your hand size afterward.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/uchennag4.jpg",
+    "sets": [
+     "Legacies of Blood"
+    ]
+   },
+   "supported": true
+  },
+  "201402": {
+   "card": {
+    "kind": "crypt",
+    "id": 201402,
+    "name": "Ugadja (G4)",
+    "clan": "Guruhi",
+    "capacity": 10,
+    "group": 4,
+    "disciplines": {
+     "Dom": "basic",
+     "For": "basic",
+     "Abo": "superior",
+     "Ani": "superior",
+     "Pot": "superior",
+     "Pre": "superior"
+    },
+    "cardText": "Laibon magaji: Ugadja may move up to 2 blood from himself to a younger Laibon in your uncontrolled region as a +1 stealth action.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/ugadjag4.jpg",
+    "sets": [
+     "Legacies of Blood"
+    ]
+   },
+   "supported": true
   },
   "201408": {
    "card": {

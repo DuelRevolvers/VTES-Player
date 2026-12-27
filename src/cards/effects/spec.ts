@@ -364,6 +364,10 @@ export type EffectPrimitive =
        *  action again" (Crocodile's Tongue): the bar lands on the seat.
        *  docs/first-blood-toreador-design.md §1 */
       barBlockersSeat?: boolean;
+      /** "As above, but LOCK THAT BLOCKING MINION" (Devil-Channel: Throat
+       *  superior). The card locks it, so nothing that spares a minion the
+       *  lock for blocking applies. docs/laibon-design.md §2, K3 */
+      lockBlocker?: true;
     }
   /** "That attempt fails and the blocking minion cannot attempt to block
    *  this action again. Lock this vampire and the blocking minion, and
@@ -542,6 +546,14 @@ export type EffectPrimitive =
        *  union of the allies and vampires bars, not a new kind of state. */
       who: "allies" | "vampires" | "titled" | "chosen" | "all";
       chosenScope?: "younger" | "locked" | "any";
+      /** "NON-MORTAL allies … cannot block this action" (Predator's Mastery):
+       *  with `who: "allies"`, the sub-type that still can. */
+      exceptTag?: string;
+      /** "…vampires with capacity LESS THAN 5 cannot block this action"
+       *  (Predator's Mastery): with `who: "vampires"`, the largest capacity
+       *  that can't. Both are read as a block is attempted.
+       *  docs/laibon-design.md §2, K3 */
+      maxCapacity?: number;
     }
   /** "Minions [without Oblivion] must burn 1 blood [or life] to attempt to
    *  block this action" (docs/block-tax-design.md) — a toll on the attempt
@@ -1880,6 +1892,13 @@ export type EffectPrimitive =
        *  docs/cancel-in-combat-design.md §2 */
       costIsStillPaid?: boolean;
     }
+  /** "[REFLEX] Cancel a frenzy card played on this vampire as it is played"
+   *  (the Devil-Channels, Invoking the Beast, Predator's Mastery, Unseen
+   *  Hibernation). A mode of its own, on a card of any type, in or out of
+   *  combat: `addFrenzyReflex` compiles it, and `frenzyPlayedOn` says whom the
+   *  frenzy was played on. The canceled card's cost is still paid
+   *  [RBK cancel-a-card] [ANK 20260216]. docs/laibon-design.md §2, K3 */
+  | { kind: "cancelFrenzyOnSelf" }
   /** "If the OPPOSING minion's strike successfully inflicts any damage on
    *  this minion this round, the opposing minion gets an optional press"
    *  (Backstep) — a rider installed on the round, paid out at infliction.
@@ -2020,7 +2039,12 @@ export type EffectPrimitive =
   /** "For the remainder of this COMBAT, this vampire's hand damage is
    *  aggravated" (Bone Spur superior) — the combat-long sibling of
    *  `handStrikesAggravated`, which is a round. §2 */
-  | { kind: "handStrikesAggravatedCombat" }
+  | {
+      kind: "handStrikesAggravatedCombat";
+      /** "Play BEFORE RANGE IS DETERMINED" (Devil-Channel: Hands), where Bone
+       *  Spur is played before strikes. */
+      when?: "beforeRange";
+    }
   /** "Put this card on this vampire / on the opposing vampire" from a
    *  combat card that is NOT a strike (Wall of Filth, Disarm). The window
    *  is DATA rather than a fixed case in `combatWindowFor`, because one
@@ -2982,7 +3006,12 @@ export type BloodStoreOffer = {
 } & (
   /** "Move N blood from the blood bank to this card." The bank is
    *  unbounded (p. 5), so this is a gain, not a transfer. */
-  | { kind: "bankToCard"; amount: number }
+  | {
+      kind: "bankToCard";
+      amount: number;
+      /** "…if it has FEWER THAN 3 blood" (Jungle Hunting Ground). */
+      below?: number;
+    }
   /** "Move N blood from this card to your pool", or ALL of it. */
   | { kind: "cardToPool"; amount: number | "all" }
   /** "Move up to N pool to this card and add 1 blood from the blood bank
@@ -3001,10 +3030,14 @@ export type BloodStoreOffer = {
    *  from a ground this turn, and now has. §2 */
   | {
       kind: "cardToVampire";
-      amount: number;
+      /** `"all"`: "move ALL THE BLOOD on this card" (Jungle Hunting Ground).
+       *  What the vampire has no room for goes to the bank (p. 5). */
+      amount: number | "all";
       /** "…to a ready GIOVANNI you control" (Swiss Cut) — the registry
        *  clan, matched exactly. docs/x-cost-investments-design.md §3.3 */
       clan?: string;
+      /** "…to a ready LAIBON you control" (Jungle Hunting Ground). */
+      sect?: Sect;
     }
   /** "…if THE VAMPIRE WITH THIS EQUIPMENT is ready, you may move 1 blood
    *  from this card TO THIS VAMPIRE" (Cooler) — the store on a card that
@@ -3343,6 +3376,10 @@ export interface PartyCondition {
   ally?: true;
   /** Prints one of these sub-types ("the acting wraith"). */
   tags?: string[];
+  /** Prints none of these sub-types ("a NON-WEREWOLF ally or younger
+   *  vampire", Devil-Channel: Throat). With `allyOrYounger`, asked only of
+   *  an ally. */
+  notTags?: string[];
   /** `blockerIf` only: holds when no block is being attempted. */
   ifAny?: true;
 }
@@ -3364,6 +3401,9 @@ export interface ActionCondition {
   /** "…directed at a MINION you control" (`minion`), or "…at a minion or
    *  LOCATION you control" (`minionOrLocation`). */
   atYours?: "minion" | "minionOrLocation";
+  /** "…directed at THIS VAMPIRE" (Unseen Hibernation): the one playing the
+   *  card. A bleed is directed at a Methuselah, so it never is. */
+  atPlayer?: true;
   /** "…an action to recruit or employ a WRAITH": the announcing card
    *  prints one of these sub-types. */
   announcedTags?: string[];
@@ -3406,6 +3446,10 @@ export interface CardMode {
   variant?: string;
   /** Additional timing clauses that apply to this mode only. */
   usable?: UsabilityRule[];
+  /** "Frenzy." printed on this line alone (Devil-Channel: Hands, Deep Song
+   *  superior), where `CardSpec.frenzy` is a card that is one at every mode.
+   *  `isFrenzyMode` reads both. docs/laibon-design.md §2, K3 */
+  frenzy?: true;
   /**
    * Which half of a dual-typed `modifierOrReaction` card this mode
    * belongs to. REQUIRED on such a card unless its modes are polling-only
@@ -4977,6 +5021,9 @@ export interface CardSpec {
     huntingGround?: {
       amount: number;
       clan?: string;
+      /** "Not usable to move a blood to a Guruhi WITH NO BLOOD" (Palace
+       *  Hunting Ground). docs/laibon-design.md §2, K4 */
+      notEmpty?: true;
       /** "a ready ANARCH you control" (Carfax Abbey). */
       sect?: Sect;
       /** "a ready TITLED vampire" (Papillon) — any title, or specifically
@@ -5305,7 +5352,13 @@ export interface CardSpec {
          *  "ready" nor whose. Directed at another Methuselah's vampire, and
          *  undirected on your own (p. 25). The card keeps its controller
          *  (p. 16). docs/red-list-design.md §8 */
-        | "moveThisCard";
+        | "moveThisCard"
+        /** `bloodToUncontrolled` — "Ugadja may move up to 2 blood from himself
+         *  to a younger Laibon in your uncontrolled region as a +1 stealth
+         *  action": `amount` is the most, and how much is asked at
+         *  resolution. `targetSect` and `youngerOnly` say who is legal, then
+         *  and at announcement. Undirected. docs/laibon-design.md §2, K4 */
+        | "bloodToUncontrolled";
       /** Who may take the action. Omitted: the card's own minion (the
        *  bearer, or the ally or retainer itself), while the same Methuselah
        *  controls both. `"controller"`: "ANY
@@ -5544,6 +5597,30 @@ export interface CardSpec {
      *  is the card's controller, whoever controls the vampire (p. 16).
      *  docs/lasombra-design.md §8.3 */
     burnToFailBlock?: PartyCondition;
+    /** "If this minion is the target of a directed action while he or she is
+     *  ready, you may burn this card to make the action fail" (Secret
+     *  Passage). Not while a block is being attempted, or once one has
+     *  succeeded [ANK 20260316] [LSJ 20041022]. "You" is the card's
+     *  controller. docs/laibon-design.md §2, K3 */
+    burnToFailAction?: true;
+    /** "During your master phase, Uchenna may burn a blood to burn a card from
+     *  your hand. Draw up to your hand size afterward": once a phase (p. 16),
+     *  and in torpor too, since the card doesn't say "ready" [LSJ 20011022].
+     *  It isn't a master phase action. docs/laibon-design.md §2, K4 */
+    masterBurnFromHand?: { blood: number };
+    /** "During your unlock phase, if the bearer is a ready Laibon, you may
+     *  look at the top card of any Methuselah's library. If the card does not
+     *  require a Discipline, show it to all players, and this Laibon may burn
+     *  a blood to allow you to look at that Methuselah's hand" (Reliquary:
+     *  Biague). docs/laibon-design.md §2, K4 */
+    unlockLibraryLook?: { bearerSect: Sect; handForBlood: number };
+    /** "During your unlock phase, choose Abombwe, Animalism or Fortitude"
+     *  (Reliquary: Akunanse Remains): asked as each of the controller's
+     *  unlock phases begins, whoever the bearer is, because the choice stays
+     *  with the card if another minion takes it. Kept as the entry's
+     *  `chosenDiscipline`, which `chosenDisciplineBoost` reads.
+     *  docs/laibon-design.md §5, question 19 */
+    unlockChooseDiscipline?: string[];
     /** "During your discard phase, burn this card and inflict N unpreventable
      *  damage on each Kiasyd or changeling ally you control who did not
      *  successfully bleed this turn" (Song of Pan). As the phase begins, with

@@ -1104,6 +1104,29 @@ export class HeuristicAgent implements Agent {
           const spare = poolAfter(view, me, Number(o.params["buys"])) >= w.poolFloor + 2;
           return spare && Number(o.params["held"]) === 0 ? w.playCard : w.selfOustGuard;
         }
+        // ALL THE BLOOD SAVED ON A CARD, AT ONCE (Jungle Hunting Ground): a
+        // full load, or to a vampire who'd have to hunt soon. Otherwise the
+        // lock is better spent on one more blood for the card, which beats
+        // this, but not on nothing. docs/laibon-design.md §2, K4
+        if (o.params["movesAll"] !== undefined) {
+          const fed = findMinion(view, o.params["target"] ?? "")?.m;
+          if (!fed) return w.selfOustGuard;
+          const gain = Math.min(Number(o.params["movesAll"]), fed.capacity - fed.blood);
+          return gain >= 3 || fed.blood <= 1 ? w.playCard + gain * 0.1 : w.playCard - 1;
+        }
+        // A BLOOD TO SWAP A HAND CARD (Uchenna): only one that none of my
+        // minions could play, and only with blood to spare.
+        // docs/laibon-design.md §2, K4
+        if (o.params["act"] === "burnFromHand") {
+          const payer = findMinion(view, o.params["minion"] ?? "")?.m;
+          const spare = payer !== undefined && payer.blood > Number(o.params["blood"]) + 1;
+          return spare && o.params["dead"] === "1" ? w.playCard : w.selfOustGuard;
+        }
+        // THE TOP CARD OF ANY LIBRARY, FOR NOTHING (Reliquary: Biague): my
+        // prey's, because that's who I act against. docs/laibon-design.md §2, K4
+        if (o.params["act"] === "lookAtLibrary") {
+          return o.params["pile"] === prey ? w.playCard : w.playCard - 0.5;
+        }
         // A VAMPIRE'S TURN FOR ANOTHER MASTER (Isanwayen): only with a
         // master card in hand that the actions left can't play.
         if (o.params["act"] === "lockForMasterAction") {
@@ -1329,6 +1352,12 @@ export class HeuristicAgent implements Agent {
         // shared among the actions that it still takes.
         // docs/sabbat-clans-design.md §8
         if (o.params["left"] !== undefined) return w.playCard / Number(o.params["left"]);
+        // MY VAMPIRE'S BLOOD FOR ONE STILL UNCONTROLLED (Ugadja): it saves as
+        // much pool in transfers, so with blood to spare it's worth a card.
+        // docs/laibon-design.md §2, K4
+        if (o.params["fills"] !== undefined) {
+          return actor && actor.blood >= Number(o.params["fills"]) + 3 ? w.playCard : w.selfOustGuard;
+        }
         // AN ACTION THAT ONLY DRAWS (Beckett): new cards for old, worth half
         // a card, so after a bleed or a hunt that's needed. Not from a
         // library that is about to run out.
@@ -1521,6 +1550,20 @@ export class HeuristicAgent implements Agent {
       const payer = findMinion(view, o.id.split(":")[2] ?? "")?.m;
       return o.params["dead"] === "1" && payer && payer.blood > 2 ? base + 1 : base - 1;
     }
+
+    // HOW MUCH BLOOD TO MOVE (Ugadja): as much as leaves the giver 3.
+    // docs/laibon-design.md §2, K4
+    if (o.params["fills"] !== undefined) {
+      const n = Number(o.params["fills"]);
+      const from = findMinion(view, o.params["from"] ?? "")?.m;
+      return n === 0 || (from && from.blood - n >= 3) ? base + n : base - n;
+    }
+    // BLOOD TO SEE A HAND (Reliquary: Biague): this policy makes no use of
+    // what it would see. docs/laibon-design.md §2, K4
+    if (o.params["looksAtHand"] !== undefined) return w.selfOustGuard;
+    // WHICH DISCIPLINE TO RAISE (Reliquary: Akunanse Remains): the one that
+    // the most cards in my hand can use. docs/laibon-design.md §2, K4
+    if (o.params["levels"] !== undefined) return base + Number(o.params["uses"]);
 
     // A LOCK TO DISCARD THE CARD JUST SEEN on another library (Courier): only
     // a reaction that my prey could play, which is what stops my next bleed.

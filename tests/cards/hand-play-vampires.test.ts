@@ -555,7 +555,9 @@ describe("hand vampire loosenings (§9.7 group 4)", () => {
     expect(read("High Priest Angra Mainyu (G2)").handSizeAura).toEqual({ amount: -1, who: "prey", whileReady: true });
     expect(read("Henri Lavenant (G3)").handSizeAura).toEqual({ amount: 1, who: "you", whileInCombat: true });
     // "Draw back up to your hand size afterward" is p. 7, not a loosening.
-    expect("def" in handVampireDef(vampire((c) => c.name === "Uchenna (G4)", "Uchenna"))).toBe(true);
+    // Uchenna was read here until Bundle K wave K4 built him as a real card;
+    // Katherine prints the same sentence.
+    expect("def" in handVampireDef(vampire((c) => c.name === "Katherine Stoddard (G3)", "Katherine"))).toBe(true);
   });
 
   it("plays as a clan: his own cards, and with 'You and', his Methuselah's masters", () => {

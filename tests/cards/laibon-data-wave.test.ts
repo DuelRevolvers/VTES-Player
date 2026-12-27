@@ -104,6 +104,7 @@ describe("the openings (§0.1)", () => {
   const BUILT = [
     201349, 200066, 200176, 200262, 200130, 201036, 200779, // K1
     201277, 200703, 200493, // K2
+    201402, 201401, 200749, // K4
   ];
 
   const crypt = Object.values(reg.entries)

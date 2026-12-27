@@ -696,10 +696,13 @@ export interface EngineOps {
    *  the target to unlock" (Revelation of the Serpent). */
   registerCorruptionUnlock(minion: MinionId, seat: SeatId): void;
   /** "X cannot block this action" — allies/vampires/titled outright, or a
-   *  chosen vampire by id (Seduction, Visions of Gehenna; p. 26). */
+   *  chosen vampire by id (Seduction, Visions of Gehenna; p. 26). `only`
+   *  narrows the allies to those without a sub-type, or the vampires to those
+   *  up to a capacity (Predator's Mastery). */
   restrictBlocking(
     who: "allies" | "vampires" | "titled" | "chosen" | "all",
     chosen?: MinionId,
+    only?: { exceptTag?: string; maxCapacity?: number },
   ): void;
   /** "Minions without [superior] Celerity cannot block this action"
    *  (Speed of Thought). */
@@ -1858,8 +1861,9 @@ export interface CardHandler {
    *  card as it is played is canceled … and this card is burned instead"
    *  (Dark Influences) — answered by the engine as that card is pushed. */
   cancelShield?: boolean;
-  /** Frenzy keyword (p. 32) — a hook for cancel/immunity effects. */
-  isFrenzy?: boolean;
+  /** Frenzy keyword (p. 32) — a hook for cancel/immunity effects. Per mode:
+   *  the word can head one line of a card (superior Deep Song). */
+  isFrenzy?(mode: DisciplineLevel | null, variant?: string): boolean;
   /** KRCG abbreviations of the Disciplines the given mode requires —
    *  the enabling query for every "cards requiring X" effect. Added
    *  centrally by `compileSpec`, so every spec-compiled card has it; the
@@ -1867,6 +1871,12 @@ export interface CardHandler {
    *  answer on `CardPlayFrame.requires`.
    *  docs/discipline-filtered-design.md §2 */
   requiresDisciplines?(mode: DisciplineLevel | null, variant?: string): string[];
+  /** Every Discipline on the card. "In the hand, library, or ash heap, the
+   *  card is considered to require any and/or all Disciplines listed on it"
+   *  [LSJ 20011204-3] [PIB 20130704], so this is the question for a card that
+   *  isn't being played (Reliquary: Biague). Added centrally by
+   *  `compileSpec`; ask it through `disciplinesListedOn`. */
+  disciplinesListed?: string[];
   /** The Disciplines that `actor` plays the given mode with. It differs from
    *  `requiresDisciplines` for a card that takes any of several: "a
    *  multi-Disciplines card counts as requiring the Discipline(s) being used"

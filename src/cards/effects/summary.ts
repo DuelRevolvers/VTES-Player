@@ -300,6 +300,7 @@ export const EFFECT_TAGS: Record<EffectPrimitive["kind"], PlayEffectTag | null> 
   returnStrikeDamage: "returnedDamage",
   cancelStrikeCard: "deny",
   cancelCombatCard: "deny",
+  cancelFrenzyOnSelf: "deny",
   combatCostModOnOpponent: "deny",
   // Inner Essence: cheaper combat cards, and nothing until one is played.
   combatCostCredit: "combat",
@@ -434,6 +435,7 @@ const STATIC_TAGS: Partial<Record<keyof PermanentStatics, PlayEffectTag>> = {
   // Making yourself harder to stop is what a stealth card does, whether it
   // is spelled as stealth, as a toll on the blocker, or as a bar.
   blockToll: "stealth",
+  burnsAllyBlocker: "stealth",
   globalBlockToll: "stealth",
   opposingInterceptPenalty: "stealth",
   cannotBeBlockedBy: "stealth",
@@ -485,6 +487,7 @@ const PERMANENT_TAGS: Record<string, PlayEffectTag | PlayEffectTag[]> = {
   forcesAbstention: "votes",
   reduceBleedForBlood: "prevent",
   burnToFailBlock: "stealth",
+  burnToFailAction: "prevent",
   gainIfAbstained: "bloodGain",
   freeDiscardUnlockOnPass: "unlock",
   // Aimed at its bearer, whose votes are what the card is worth.

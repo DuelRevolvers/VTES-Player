@@ -1643,6 +1643,11 @@ export interface PermanentStatics {
   /** "+1 level of Celerity [cel]" (the Discipline master cards) — the
    *  3-letter code; read through disciplinesOf(). */
   disciplineBoost?: string;
+  /** "Until your next unlock phase, the Akunanse with this equipment has an
+   *  additional level of the chosen Discipline" (Reliquary: Akunanse
+   *  Remains): `disciplineBoost` for the entry's `chosenDiscipline`, while
+   *  the bearer is of this clan. docs/laibon-design.md §5, question 19 */
+  chosenDisciplineBoost?: { clan: string };
   /** "The vampire with this equipment HAS SUPERIOR Obfuscate [OBF]"
    *  (Changeling Skin Mask, Drum of Xipe Totec, Veneficorum Artum
    *  Sanguis) — a grant AT A LEVEL, which is not `disciplineBoost`: a
@@ -1976,7 +1981,16 @@ export interface PermanentStatics {
      *  the spread entry: an ally blocks for free instead of being barred.
      *  docs/malkavian-design.md §8 */
     kinds?: MinionKind[];
+    /** "YOUNGER vampires must burn 1 blood to attempt to block Kamiri": only
+     *  a blocker of smaller capacity than the bearer, strictly. Any other
+     *  vampire blocks free. docs/laibon-design.md §2, K4 */
+    younger?: true;
   };
+  /** "If an ally blocks Kamiri and combat occurs, burn the ally at the end of
+   *  the action": noted as the combat begins, whoever then wins it, and paid
+   *  in `finishAction`. A block without a combat burns nothing.
+   *  docs/laibon-design.md §2, K4; §5, question 15 */
+  burnsAllyBlocker?: true;
   /** "\<Clan\> get +N strength in combat with \<this vampire\>" (Kevin
    *  Jackson) — a bonus the BEARER hands to whoever is fighting them, the
    *  mirror of every other combat static here. Read by
@@ -3974,6 +3988,9 @@ export interface ActionFrame {
    *  not ended yet when it is tallied. Optional so saved logs are untouched.
    *  docs/hand-rush-design.md §5.3 */
   lockAtEndOfAction?: MinionId[];
+  /** Allies to burn at the end of the action (`burnsAllyBlocker`): one entry
+   *  for each combat that began, less the canceled ones. */
+  burnAtEndOfAction?: MinionId[];
   /** "\<This vampire\> can burn N blood to unlock \<self | the acting
    *  ally\> after action resolution" (Paths in Two Worlds superior, Gifts
    *  From Hereafter superior) — unlike `unlockOnSuccess`, it is an OFFER
@@ -4291,6 +4308,13 @@ export interface ActionFrame {
     noVampires: boolean;
     noTitled: boolean;
     cannotBlock: MinionId[];
+    /** "NON-MORTAL allies … cannot block this action" (Predator's Mastery):
+     *  the sub-type that each such effect spares. An ally that isn't of every
+     *  one is barred. docs/laibon-design.md §8, K3 */
+    noAlliesExcept?: string[];
+    /** "…vampires with capacity LESS THAN 5 cannot block this action"
+     *  (Predator's Mastery): the largest capacity barred. */
+    noVampiresUpTo?: number;
     /** "…the blocking minion's CONTROLLER cannot attempt to block this
      *  action again" (Crocodile's Tongue) — every minion of that seat,
      *  where `cannotBlock` bars one minion.
@@ -5796,6 +5820,14 @@ export interface CombatFrame {
    *  Tranquility Shield takes back exactly that much.
    *  docs/commons-design.md §2 */
   frenzyStrength?: { acting: number; opposing: number };
+  /** `handStrikesAggravatedCombat` from a FRENZY card (Devil-Channel:
+   *  Hands): a field of its own, so Tranquility Shield takes this away and
+   *  leaves what Bone Spur gave. docs/laibon-design.md §8, K3 */
+  frenzyHandsAggravated?: { acting: boolean; opposing: boolean };
+  /** How many of this round's `presses` came from a FRENZY card
+   *  (Devil-Channel: Hands superior). Reset with them at the round
+   *  boundary. */
+  frenzyPresses?: { acting: number; opposing: number };
   /** The Traps in play for THIS combat. Each burns 1 counter in every
    *  press step to provide a press to continue, goes back to 3 whenever a
    *  combatant's controller plays a card, and burns when combat ends.
@@ -7909,6 +7941,8 @@ export function cardUseBarred(
  * Not here: a maneuver or a press, which is counted as combat begins
  * (`equipmentCredits`), and what isn't the bearer using the card: a
  * drawback, a rule about the card itself (Eye of Hazimel can't be stolen),
+ * the capacity from Reliquary: Akunanse Remains (the vampire is "one
+ * generation older", and the ruling names only a Discipline and a maneuver),
  * and a draw that the card gives its controller (Learjet).
  * `tests/cards/equipment-bar.test.ts` sorts every static that built
  * equipment has into one group or the other. docs/anarchs-design.md §8.7
@@ -7916,6 +7950,7 @@ export function cardUseBarred(
 export const EQUIPMENT_USE_STATICS = [
   "disciplineGrant",
   "disciplineGrants",
+  "chosenDisciplineBoost",
   "strength",
   "playCostMod",
   "mandatoryFirstRoundPress",

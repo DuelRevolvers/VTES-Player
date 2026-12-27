@@ -614,7 +614,7 @@ All are from reading the code. None was confirmed by running it.
   - Change of Target didn't stop a second basic diablerie in the same turn.
 - **Bots:** Inquisition is worth the bishops of the bot's prey and predator, and more for one that the damage sends to torpor. A bot doesn't choose its own bishop or one across the table.
 - **Tests:** `tests/cards/sabbat-clans-bishops-wave.test.ts`, with cases added to `diablerie` and `newgame`. `hand-play-tools` uses Framing an Ancient Grudge as its unbuilt title card now.
-- **Fuzz table:** `SABBAT_CLANS`, with seeds 13, 15, 20, and 40. Two changes to the harness came with it:
+- **Fuzz table:** `SABBAT_CLANS`, with seeds 13, 15, 20, 40, and 47. Two changes to the harness came with it:
   - It deals an extra card to a Methuselah whose vampire starts ready with a hand size bonus (Christanius).
   - Its hand check allows for the gap in `docs/held-hand-size-design.md` §9, for a "while ready" vampire in play only.
 - **Found, not fixed:**

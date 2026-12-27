@@ -19245,13 +19245,14 @@ export const cardSpecs: CardSpec[] = [
     cardType: "action",
     bloodCost: 0,
     poolCost: 0,
-    frenzy: true,
     usable: [],
     modes: [
       { level: "basic", discipline: "ani", effects: [{ kind: "actionBleed", bonus: 1 }] },
       {
         level: "superior",
         discipline: "ani",
+        // "Frenzy." heads this line alone, so the basic bleed isn't one.
+        frenzy: true,
         effects: [
           {
             kind: "actionEnterCombat",
@@ -25632,6 +25633,269 @@ export const cardSpecs: CardSpec[] = [
     usable: [],
     modes: [{ level: "basic", discipline: null, effects: [] }],
   },
+  // --- Bundle K, wave K3: Abombwe and frenzy (docs/laibon-design.md §2, §8). ---
+  {
+    // "[abo][REFLEX] Cancel a frenzy card played on this vampire as it is
+    //  played.
+    //  [abo] Frenzy. Play before range is determined. For the remainder of
+    //  the combat, this vampire's hand damage is aggravated.
+    //  [ABO] As [abo] above, with an optional press this round."
+    krcgId: 100539,
+    name: "Devil-Channel: Hands",
+    cardType: "combat",
+    bloodCost: 1,
+    usable: [],
+    modes: [
+      { level: "basic", discipline: "abo", variant: "reflex", effects: [{ kind: "cancelFrenzyOnSelf" }] },
+      {
+        level: "basic",
+        discipline: "abo",
+        frenzy: true,
+        effects: [{ kind: "handStrikesAggravatedCombat", when: "beforeRange" }],
+      },
+      {
+        level: "superior",
+        discipline: "abo",
+        frenzy: true,
+        effects: [{ kind: "handStrikesAggravatedCombat", when: "beforeRange" }, { kind: "grantPress" }],
+      },
+    ],
+  },
+  {
+    // "[abo][REFLEX] Cancel a frenzy card played on this vampire as it is
+    //  played.
+    //  [abo] Frenzy (played on this acting vampire). Only usable when a
+    //  non-werewolf ally or younger vampire attempts to block. That minion's
+    //  blocking attempt fails (do not lock that minion). That minion cannot
+    //  attempt to block this action again.
+    //  [ABO] As [abo] above, but lock that blocking minion."
+    krcgId: 100540,
+    name: "Devil-Channel: Throat",
+    cardType: "actionModifier",
+    bloodCost: 1,
+    usable: [],
+    modes: [
+      { level: "basic", discipline: "abo", variant: "reflex", effects: [{ kind: "cancelFrenzyOnSelf" }] },
+      {
+        level: "basic",
+        discipline: "abo",
+        frenzy: true,
+        blockerIf: { allyOrYounger: true, notTags: ["werewolf"] },
+        effects: [{ kind: "failBlockAttempt" }],
+      },
+      {
+        level: "superior",
+        discipline: "abo",
+        frenzy: true,
+        blockerIf: { allyOrYounger: true, notTags: ["werewolf"] },
+        effects: [{ kind: "failBlockAttempt", lockBlocker: true }],
+      },
+    ],
+  },
+  {
+    // "[abo][REFLEX] Cancel a frenzy card played on this vampire as it is
+    //  played.
+    //  [abo] Only usable before range is determined. This vampire has +1
+    //  strength for the remainder of combat. A vampire can play only one
+    //  Invoking the Beast each combat.
+    //  [ABO] As [abo] above, with an optional press this round."
+    // It cancels a frenzy and isn't one. The limit names the card, so its
+    // reflex line uses it too, during a combat.
+    krcgId: 101006,
+    name: "Invoking the Beast",
+    cardType: "combat",
+    bloodCost: 0,
+    combatLimit: "combat",
+    usable: [],
+    modes: [
+      { level: "basic", discipline: "abo", variant: "reflex", effects: [{ kind: "cancelFrenzyOnSelf" }] },
+      { level: "basic", discipline: "abo", effects: [{ kind: "addStrength", amount: 1 }] },
+      {
+        level: "superior",
+        discipline: "abo",
+        effects: [{ kind: "addStrength", amount: 1 }, { kind: "grantPress" }],
+      },
+    ],
+  },
+  {
+    // "[abo][REFLEX] Cancel a frenzy card played on this vampire as it is
+    //  played.
+    //  [abo] Only usable during a bleed action. +1 bleed (limited).
+    //  [ABO] As [abo] above, and non-mortal allies and vampires with capacity
+    //  less than 5 cannot block this action."
+    krcgId: 101478,
+    name: "Predator's Mastery",
+    cardType: "actionModifier",
+    bloodCost: 0,
+    usable: ["onlyDuringBleed"],
+    modes: [
+      { level: "basic", discipline: "abo", variant: "reflex", effects: [{ kind: "cancelFrenzyOnSelf" }] },
+      { level: "basic", discipline: "abo", effects: [{ kind: "modifyBleed", amount: 1, limited: true }] },
+      {
+        level: "superior",
+        discipline: "abo",
+        effects: [
+          { kind: "modifyBleed", amount: 1, limited: true },
+          { kind: "blockRestriction", who: "allies", exceptTag: "mortal" },
+          { kind: "blockRestriction", who: "vampires", maxCapacity: 4 },
+        ],
+      },
+    ],
+  },
+  {
+    // "[abo][REFLEX] Cancel a frenzy card played on this vampire as it is
+    //  played.
+    //  [abo] Only usable during an action directed at this vampire. Not usable
+    //  if the acting minion is an older vampire. The action fails.
+    //  [ABO] As [abo] above, but usable by a locked vampire."
+    // Not during a block attempt or after a block [ANK 20260316]. The action
+    // reached resolution, and it wasn't blocked [RTR 20180719] [LSJ 20070219].
+    krcgId: 102081,
+    name: "Unseen Hibernation",
+    cardType: "reaction",
+    bloodCost: 1,
+    usable: [],
+    modes: [
+      { level: "basic", discipline: "abo", variant: "reflex", effects: [{ kind: "cancelFrenzyOnSelf" }] },
+      {
+        level: "basic",
+        discipline: "abo",
+        usable: ["notDuringOrAfterBlock"],
+        actionIf: { atPlayer: true },
+        actingIf: { notOlder: true },
+        effects: [{ kind: "failAction" }],
+      },
+      {
+        level: "superior",
+        discipline: "abo",
+        usable: ["notDuringOrAfterBlock", "alsoByLockedMinion"],
+        actionIf: { atPlayer: true },
+        actingIf: { notOlder: true },
+        effects: [{ kind: "failAction" }],
+      },
+    ],
+  },
+  {
+    // "Put this card on a ready minion you control. If this minion is the
+    //  target of a directed action while he or she is ready, you may burn this
+    //  card to make the action fail. A minion can have only one Secret
+    //  Passage."
+    krcgId: 101710,
+    name: "Secret Passage",
+    cardType: "master",
+    bloodCost: 0,
+    poolCost: 0,
+    permanent: {
+      where: "bearer",
+      statics: {},
+      tags: ["Secret Passage"],
+      exclusiveKey: "Secret Passage",
+      attach: { scope: "own", readyOnly: true },
+      burnToFailAction: true,
+    },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  // --- Bundle K, wave K4: blood and the unlock phase (docs/laibon-design.md §2, §8). ---
+  {
+    // "Unique location. Hunting ground. During your unlock phase, you may move
+    //  1 blood from the blood bank to a ready Guruhi you control. Not usable
+    //  to move a blood to a Guruhi with no blood. A vampire can gain blood
+    //  from only one hunting ground card each turn."
+    krcgId: 101344,
+    name: "Palace Hunting Ground",
+    cardType: "master",
+    bloodCost: 0,
+    poolCost: 1,
+    unique: true,
+    permanent: {
+      where: "seat",
+      statics: {},
+      tags: ["location", "huntingGround"],
+      huntingGround: { amount: 1, clan: "Guruhi", notEmpty: true },
+    },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  {
+    // "Unique location. Hunting ground. Lock during your unlock phase to add 1
+    //  blood to this card if it has fewer than 3 blood. Lock during your
+    //  unlock phase to move all the blood on this card to a ready Laibon you
+    //  control. A vampire can gain blood from only one hunting ground card
+    //  each turn."
+    //
+    // Only the move uses the vampire's one hunting ground for the turn
+    // (docs/laibon-design.md §5, question 18).
+    krcgId: 101030,
+    name: "Jungle Hunting Ground",
+    cardType: "master",
+    bloodCost: 0,
+    poolCost: 1,
+    unique: true,
+    permanent: {
+      where: "seat",
+      statics: {},
+      tags: ["location", "huntingGround"],
+      bloodStore: {
+        offers: [
+          { window: "unlock", locks: true, kind: "bankToCard", amount: 1, below: 3 },
+          { window: "unlock", locks: true, kind: "cardToVampire", amount: "all", sect: "laibon" },
+        ],
+      },
+    },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  {
+    // "During your unlock phase, if the bearer is a ready Laibon, you may look
+    //  at the top card of any Methuselah's library. If the card does not
+    //  require a Discipline, show it to all players, and this Laibon may burn
+    //  a blood to allow you to look at that Methuselah's hand."
+    //
+    // No clan or sect is required, so any minion can equip it.
+    krcgId: 101597,
+    name: "Reliquary: Biague",
+    cardType: "equipment",
+    bloodCost: 0,
+    poolCost: 0,
+    permanent: {
+      where: "bearer",
+      statics: {},
+      tags: [],
+      unlockLibraryLook: { bearerSect: "laibon", handForBlood: 1 },
+    },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  {
+    // "Unique equipment. During your unlock phase, choose Abombwe [abo],
+    //  Animalism [ani] or Fortitude [for]. Until your next unlock phase, the
+    //  Akunanse with this equipment has an additional level of the chosen
+    //  Discipline. The Akunanse with this equipment gets +1 bleed and gains 1
+    //  capacity: he or she is one generation older."
+    //
+    // "The AKUNANSE with this equipment": another minion can take it with an
+    // equip action [ANK 20180719-3] and gets nothing from it.
+    krcgId: 101596,
+    name: "Reliquary: Akunanse Remains",
+    cardType: "equipment",
+    bloodCost: 0,
+    poolCost: 1,
+    unique: true,
+    requiresClan: ["Akunanse"],
+    permanent: {
+      where: "bearer",
+      statics: {
+        capacityBonusIfClan: { clan: "Akunanse", amount: 1 },
+        chosenDisciplineBoost: { clan: "Akunanse" },
+        conditional: [{ bleed: 1, bearerClan: "Akunanse" }],
+      },
+      tags: [],
+      unlockChooseDiscipline: ["abo", "ani", "for"],
+    },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
 ];
 
 /** A master trophy: no cost, no play window of its own, `permanent` is what
@@ -27580,6 +27844,22 @@ export const cryptSpecs: CardSpec[] = [
   cryptPerm(200493, "Ganhuru (G4)", {
     retainerAbilities: { preventPerCombat: 1, preventNonAggOnly: true },
     bleedSuccessPool: { amount: 1, preyOnly: true, whileReadyNamed: "Ubende" },
+  }),
+  // --- Bundle K, wave K4 (docs/laibon-design.md §2, §8). ---
+  // "Laibon magaji: Ugadja may move up to 2 blood from himself to a younger
+  //  Laibon in your uncontrolled region as a +1 stealth action."
+  cryptPerm(201402, "Ugadja (G4)", {
+    grantedAction: { do: "bloodToUncontrolled", amount: 2, stealth: 1, targetSect: "laibon", youngerOnly: true },
+  }),
+  // "Laibon magaji: During your master phase, Uchenna may burn a blood to
+  //  burn a card from your hand. Draw up to your hand size afterward."
+  cryptPerm(201401, "Uchenna (G4)", { masterBurnFromHand: { blood: 1 } }),
+  // "Laibon: Younger vampires must burn 1 blood to attempt to block Kamiri. If
+  //  an ally blocks Kamiri and combat occurs, burn the ally at the end of the
+  //  action." An ally, and a vampire who isn't younger, block free.
+  flatCrypt(200749, "Kamiri wa Itherero (G4)", {
+    blockToll: { amount: 1, payWith: "blood", kinds: ["vampire"], younger: true },
+    burnsAllyBlocker: true,
   }),
 ];
 
@@ -31374,6 +31654,7 @@ const hideTheMind: CardHandler = {
   // its own type, and a play is that one, not both [PIB 20150924-2].
   costTypes: (mode) =>
     mode === "basic" ? ["combat"] : mode === "superior" ? ["actionModifier"] : ["actionModifier", "combat"],
+  disciplinesListed: ["obf"],
   // Both modes cancel (docs/out-of-turn-cancels-design.md §4).
   cancelsAsPlayed: () => true,
   options(card, ctx) {
@@ -34775,6 +35056,7 @@ const platinumProtocol: CardHandler = {
   bloodCost: 0,
   isActionCard: true,
   canBleed: true,
+  disciplinesListed: ["obf", "pre", "pro"],
   // "More than one Discipline can be used": every one that the actor has.
   disciplinesUsed: (actor) => ["obf", "pre", "pro"].filter((d) => disciplinesOf(actor)[d]),
   options(card, ctx) {

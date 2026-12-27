@@ -19,7 +19,10 @@
  */
 
 import { describe, expect, it } from "vitest";
+import catalogFile from "../../src/cards/catalog.json";
+import type { CatalogFile } from "../../src/cards/catalog.ts";
 import { buildHandlerRegistry } from "../../src/cards/effects/cards.ts";
+import { disciplinesListedOn } from "../../src/cards/effects/compile.ts";
 import { VtesEngine } from "../../src/engine/index.ts";
 import { makeMinion, threeSeatGame } from "../engine/fixtures.ts";
 
@@ -74,6 +77,21 @@ describe("every registered handler answers the central queries", () => {
       engine.choose(dp.options.find((x) => x.id === "pass")?.id ?? dp.options[0]!.id);
     }
     expect(silent).toEqual([]);
+  });
+
+  it("lists the Disciplines that its card prints — every LIBRARY card", () => {
+    // `disciplinesListedOn` is the question for a card that isn't being played
+    // [LSJ 20011204-3] (Reliquary: Biague). A handler written by hand answered
+    // "none", so Biague showed Hide the Mind and The Platinum Protocol to the
+    // table (docs/laibon-design.md §8).
+    const cards = (catalogFile as unknown as CatalogFile).cards.filter(
+      (c) => c.kind === "library" && registry[c.name] !== undefined,
+    );
+    expect(cards).toHaveLength(names.filter((n) => !registry[n]!.isCryptCard).length);
+    const differs = cards
+      .map((c) => [c.name, [...disciplinesListedOn(registry[c.name])].sort().join(), [...c.disciplines].sort().join()])
+      .filter(([, listed, printed]) => listed !== printed);
+    expect(differs).toEqual([]);
   });
 
   it("the crypt handlers are actually being checked above", () => {

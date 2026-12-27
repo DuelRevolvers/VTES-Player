@@ -158,6 +158,29 @@ describe("the Red List badge", () => {
   });
 });
 
+describe("the chosen Discipline badge", () => {
+  // Reliquary: Akunanse Remains (docs/laibon-design.md §4).
+  const NAME = "Reliquary: Akunanse Remains";
+  const shown = (name: string, chosenDiscipline?: string): string => {
+    const state = threeSeatGame();
+    findMinion(state, "V1")!.attached.push({
+      card: { id: "re", name },
+      locked: false,
+      usedThisPhase: false,
+      statics: { ...testRegistry[name]!.permanentStatics },
+      tags: [],
+      ...(chosenDiscipline ? { chosenDiscipline } : {}),
+    });
+    return screen(state);
+  };
+
+  it("names it on the card, once it's chosen, and on no card that uses the choice otherwise", () => {
+    expect(shown(NAME, "abo")).toContain(">+1 Abombwe</span>");
+    expect(shown(NAME)).not.toContain(`with ${NAME} has an additional level`);
+    expect(shown("Infernal Pact", "abo")).not.toContain("+1 Abombwe");
+  });
+});
+
 describe("the bars and the rules page", () => {
   it("names every Methuselah that Border Skirmish is directed at", () => {
     const state = threeSeatGame();

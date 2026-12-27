@@ -269,7 +269,7 @@ describe("Discipline master cards", () => {
     // Pinned by reason: each such Discipline is one no admitted library
     // card asks for today. When a card requiring one is admitted, this
     // list shrinks and the test names it.
-    expect([...granted].filter((d) => !required.has(d)).sort()).toEqual(["abo", "chi", "nec"]);
+    expect([...granted].filter((d) => !required.has(d)).sort()).toEqual(["chi", "nec"]);
     // No Discipline the library asks for is left without its master: wave
     // D2 made five more required and wave D1 admitted their masters
     // (docs/data-cards-plan.md §6.2). A clan opening that adds a required

@@ -27,6 +27,7 @@ import { capacityOf, effectiveTitle, currentIntercept, currentStealth, damageToC
 // The one reader of the `seat=N,seat=N` allocation format is the one that
 // writes it (`allocToParams` beside it), so the picker below cannot drift
 // from the option ids the engine enumerates.
+import { disciplineName } from "../cards/catalog.ts";
 import { parseAlloc } from "../cards/effects/compile.ts";
 import { canMerge, cardNamePattern, cardText, imageFor, mergeRefusal, rememberHandCards } from "./cardinfo.ts";
 import { chatLines, MAX_CHAT_TEXT } from "./chat.ts";
@@ -557,10 +558,21 @@ function attachedList(m: MinionState, ctx: TableCtx | null): string {
         ${storeOverlay((p.stored ?? []).length)}
         ${silencedBadge(p)}
         ${namedCounterBadges(p)}
+        ${chosenDisciplineBadge(p)}
         ${mark.body}
       </div>`;
     })
     .join("")}</div>`;
+}
+
+/** The Discipline that a card gives a level of because its controller chose
+ *  it (Reliquary: Akunanse Remains). Nothing on the scan says which.
+ *  docs/laibon-design.md §4 */
+function chosenDisciplineBadge(p: PermanentInPlay): string {
+  const clan = p.statics.chosenDisciplineBoost?.clan;
+  if (clan === undefined || !p.chosenDiscipline) return "";
+  const name = esc(disciplineName(p.chosenDiscipline));
+  return `<span class="badge named" title="An ${esc(clan)} with ${esc(p.card.name)} has an additional level of ${name}">+1 ${name}</span>`;
 }
 
 /** Counters that another card put on this one (Dominique's vandal counters),

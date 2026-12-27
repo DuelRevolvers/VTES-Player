@@ -8,7 +8,9 @@
 
 import { describe, expect, it } from "vitest";
 import { VtesEngine } from "../../src/engine/index.ts";
+import type { GameState } from "../../src/engine/index.ts";
 import { makeAlly, makeMinion, runTrace, testRegistry, threeSeatGame } from "../engine/fixtures.ts";
+import { at, attach, blood, board, can, combat, drive, events, give, ids, must, offered, pending, pick, seat } from "./block-combat.ts";
 
 /** Options offered at the current decision, or throw if none pending. */
 function currentOptionIds(engine: VtesEngine): string[] {
@@ -86,5 +88,139 @@ describe("Seduction (101712) — chosen vampire cannot block", () => {
     expect(ids.some((i) => i.includes(":M:") || i.endsWith(":M:sd1"))).toBe(true);
     expect(ids.some((i) => i.includes(":W:"))).toBe(false);
     expect(ids.some((i) => i.includes(":N:"))).toBe(false);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// A bar that arrives while a minion is attempting to block
+// ---------------------------------------------------------------------------
+
+describe("the block attempt under way fails once its minion can't block [LSJ 20080326]", () => {
+  /** V1 bleeds, `blocker` attempts to block, and Alice may play modifiers. */
+  const attempt = (blocker: string, card: string, tweak: (s: GameState) => void = () => {}) => {
+    const r = board((s) => {
+      Object.assign(must(s, "V1"), { disciplines: { for: "superior", pre: "superior", dom: "superior" } });
+      seat(s, "Bob").minions.push(makeAlly("Al", "Bob", 3));
+      give(s, "Alice", card);
+      tweak(s);
+    });
+    pick(r.engine, "bleed:V1");
+    drive(r.engine, () => r.state.frames.some((f) => f.kind === "blockAttempt"), [`block:${blocker}`]);
+    drive(r.engine, at(r.engine, "Alice", "action.effects"));
+    return r;
+  };
+  const attempting = (s: GameState): boolean => s.frames.some((f) => f.kind === "blockAttempt");
+  const settled = (s: GameState) => (): boolean => s.frames.every((f) => f.kind === "turn");
+  /** Play it, and see it resolve. */
+  const play = (r: ReturnType<typeof attempt>, prefix: string): void => {
+    pick(r.engine, prefix);
+    drive(r.engine, () => pending(r.state) === undefined);
+  };
+  /** The minions that Bob is offered to block with, to the end of the action. */
+  const blocksLeft = (r: ReturnType<typeof attempt>): string[] => {
+    const out = new Set<string>();
+    drive(r.engine, () => {
+      if (settled(r.state)()) return true;
+      if (r.engine.decision()?.seat === "Bob") ids(r.engine).filter((i) => i.startsWith("block:")).forEach((i) => out.add(i));
+      return false;
+    });
+    return [...out].sort();
+  };
+
+  it("Daring the Dawn stops a vampire at once: not locked, no combat, and an ally may still try", () => {
+    const r = attempt("M", "Daring the Dawn");
+    play(r, "play:Daring the Dawn:superior");
+    expect(events(r.state, "BlockFailed").map((e) => e.blocker)).toEqual(["M"]);
+    expect(attempting(r.state)).toBe(false);
+    expect(must(r.state, "M").locked).toBe(false);
+    expect(blocksLeft(r)).toEqual(["block:Al"]);
+    expect(events(r.state, "CombatBegan")).toEqual([]);
+    expect(seat(r.state, "Bob").pool).toBe(9);
+  });
+
+  it("…and an ally's attempt goes on, and succeeds", () => {
+    const r = attempt("Al", "Daring the Dawn");
+    play(r, "play:Daring the Dawn:superior");
+    expect(attempting(r.state)).toBe(true);
+    drive(r.engine, () => combat(r.state) !== undefined);
+    expect(combat(r.state)!.opposing).toBe("Al");
+    expect(must(r.state, "Al").locked).toBe(true);
+  });
+
+  it("Visions of Gehenna stops an ally, and a vampire's attempt goes on", () => {
+    const ravnos = (s: GameState): void => void (must(s, "V1").clan = "Ravnos");
+    const ally = attempt("Al", "Visions of Gehenna", ravnos);
+    play(ally, "play:Visions of Gehenna:basic");
+    expect(events(ally.state, "BlockFailed").map((e) => e.blocker)).toEqual(["Al"]);
+    expect(blocksLeft(ally)).toEqual(["block:M", "block:W"]);
+    const vampire = attempt("M", "Visions of Gehenna", ravnos);
+    play(vampire, "play:Visions of Gehenna:basic");
+    drive(vampire.engine, () => combat(vampire.state) !== undefined);
+    expect(combat(vampire.state)!.opposing).toBe("M");
+  });
+
+  it("Invigorate [dom] stops an ally", () => {
+    const r = attempt("Al", "Invigorate", (s) => void (must(s, "V1").sect = "anarch"));
+    play(r, "play:Invigorate:basic:V1:noallies");
+    expect(events(r.state, "BlockFailed").map((e) => e.blocker)).toEqual(["Al"]);
+    expect(events(r.state, "CombatBegan")).toEqual([]);
+  });
+
+  it("Walk through Arcadia stops anyone on heads, and nobody on tails", () => {
+    const flips = [1, 2, 3, 4, 5, 6, 7, 8].map((rngState) => {
+      const r = attempt("M", "Walk through Arcadia", (s) => {
+        must(s, "V1").clan = "Malkavian antitribu";
+        s.rngState = rngState;
+      });
+      play(r, "play:Walk through Arcadia");
+      const heads = blood(r.state, "V1") === 6; // tails is 1 damage as well
+      expect(events(r.state, "BlockFailed")).toHaveLength(heads ? 1 : 0);
+      expect(attempting(r.state)).toBe(!heads);
+      return heads;
+    });
+    expect(new Set(flips).size).toBe(2);
+  });
+
+  it("Faceless Night's lock is due to a minion whose attempt fails this way, as to any other", () => {
+    // "Minions who attempt to block this action and fail become locked": the
+    // attempt can't be backed out of [LSJ 20081202].
+    const r = attempt("M", "Faceless Night", (s) => {
+      must(s, "V1").disciplines = { obf: "superior", for: "superior" };
+      attach(s, "M", "ey", "Double Deuce", { statics: { intercept: 1 } });
+      give(s, "Alice", "Daring the Dawn");
+    });
+    play(r, "play:Faceless Night:superior");
+    expect(attempting(r.state)).toBe(true); // 1 intercept against 1 stealth
+    play(r, "play:Daring the Dawn:superior");
+    expect(events(r.state, "BlockFailed").map((e) => e.blocker)).toEqual(["M"]);
+    drive(r.engine, settled(r.state));
+    expect(must(r.state, "M").locked).toBe(true);
+  });
+
+  it("NEGATIVE: a toll that was paid isn't asked again, whatever the blocker has left", () => {
+    // Kamiri's toll takes M's last blood, so M couldn't begin the attempt now.
+    const r = attempt("M", "Conditioning", (s) => {
+      attach(s, "V1", "ka", "Double Deuce", { statics: { blockToll: { amount: 1, payWith: "blood", kinds: ["vampire"] } } });
+      must(s, "M").blood = 1;
+    });
+    expect(blood(r.state, "M")).toBe(0);
+    play(r, "play:Conditioning:basic");
+    drive(r.engine, () => combat(r.state) !== undefined);
+    expect(combat(r.state)!.opposing).toBe("M");
+  });
+
+  it("CONTROL: played before any attempt, it leaves only the ally to block", () => {
+    const { state, engine } = board((s) => {
+      must(s, "V1").disciplines = { for: "superior" };
+      seat(s, "Bob").minions.push(makeAlly("Al", "Bob", 3));
+      give(s, "Alice", "Daring the Dawn");
+    });
+    pick(engine, "bleed:V1");
+    drive(engine, can(engine, "play:Daring the Dawn"));
+    pick(engine, "play:Daring the Dawn:superior");
+    drive(engine, can(engine, "block:"));
+    expect(offered(engine, "block:M")).toBe(false);
+    expect(offered(engine, "block:Al")).toBe(true);
+    expect(events(state, "BlockFailed")).toEqual([]);
   });
 });

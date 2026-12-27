@@ -71,6 +71,9 @@ const LAIBON: Record<string, Partial<MinionState>> = {
   "Shasa Abu Badr (G4)": { clan: "Ishtarri", capacity: 5 },
   "Jibade el-Bahrawi (G4)": { clan: "Ishtarri", capacity: 9 },
   "Ganhuru (G4)": { clan: "Ishtarri", capacity: 7 },
+  "Ugadja (G4)": { clan: "Guruhi", capacity: 10, title: "magaji" },
+  "Uchenna (G4)": { clan: "Akunanse", capacity: 7, title: "magaji" },
+  "Kamiri wa Itherero (G4)": { clan: "Akunanse", capacity: 10 },
 };
 
 /** An advanced vampire that can merge, and the Disciplines that both of
@@ -1919,6 +1922,19 @@ export function fourSeatGame(seed: number): GameState {
     "Psychic Projection",
     "New in Town",
     "Legendary Vampire",
+    // Bundle K, wave K3: cards with a line that cancels a frenzy, and two that
+    // make an action fail.
+    "Devil-Channel: Hands",
+    "Devil-Channel: Throat",
+    "Invoking the Beast",
+    "Predator's Mastery",
+    "Unseen Hibernation",
+    "Secret Passage",
+    // Bundle K, wave K4: two hunting grounds and two reliquaries.
+    "Palace Hunting Ground",
+    "Jungle Hunting Ground",
+    "Reliquary: Biague",
+    "Reliquary: Akunanse Remains",
   ];
   const seats = ["A", "B", "C", "D"].map((id, i) => {
     const cards: CardInstance[] = [];
@@ -2410,6 +2426,11 @@ export function fourSeatGame(seed: number): GameState {
             ["w180", "Shasa Abu Badr (G4)", { cel: "basic" as const, for: "basic" as const, pre: "superior" as const }],
             ["w181", "Jibade el-Bahrawi (G4)", { aus: "basic" as const, cel: "superior" as const, dem: "superior" as const, for: "superior" as const, pre: "superior" as const }],
             ["w182", "Ganhuru (G4)", { cel: "basic" as const, pro: "basic" as const, for: "superior" as const, pre: "superior" as const }],
+            // Bundle K, wave K4: blood for an uncontrolled vampire, a card
+            // burned from hand, and a toll and a burn on whoever blocks.
+            ["w183", "Ugadja (G4)", { dom: "basic" as const, for: "basic" as const, abo: "superior" as const, ani: "superior" as const, pot: "superior" as const, pre: "superior" as const }],
+            ["w184", "Uchenna (G4)", { abo: "superior" as const, ani: "superior" as const, for: "superior" as const }],
+            ["w185", "Kamiri wa Itherero (G4)", { pot: "basic" as const, qui: "basic" as const, abo: "superior" as const, ani: "superior" as const, for: "superior" as const, obf: "superior" as const }],
           ] as const
         )
           // Each of these to one seat, a different one from seed to seed. A

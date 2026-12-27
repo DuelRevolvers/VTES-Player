@@ -29,6 +29,7 @@ import {
   minionHasTag,
   opposingDamageReductionOf,
   mayAttemptBlock,
+  mayBlock,
   conditionalStaticNoAction,
   opposingGrantedStrength,
   uncontrolledCanTakeCounters,
@@ -2716,10 +2717,11 @@ export class VtesEngine implements EngineOps {
 
       // A canceled action's attempt closes at once: no reaction or modifier
       // can be played afterward [RTR 20180719]. So does one resigned rather
-      // than paid for.
+      // than paid for, and one whose minion can't block this action any more:
+      // no stealth or intercept could change how that one ends.
       if (
         top.kind === "blockAttempt" &&
-        (cycleQuiescent(top.cycle) || top.resigned || this.action()?.canceled)
+        (cycleQuiescent(top.cycle) || top.resigned || this.action()?.canceled || this.attemptBarred(top))
       ) {
         this.resolveBlockAttempt(top);
         continue;
@@ -4812,6 +4814,7 @@ export class VtesEngine implements EngineOps {
             cf.additionalStrikes = { acting: 0, opposing: 0 };
             cf.usedLimitedAddl = { acting: false, opposing: false };
             cf.presses = { acting: 0, opposing: 0 }; // per-round credits
+            delete cf.frenzyPresses;
             cf.pressesContinueOnlyRound = { acting: 0, opposing: 0 };
             cf.usedThisRound = []; // "each round" abilities recharge
             cf.playedThisRound = []; // "one X each round" resets
@@ -7077,6 +7080,16 @@ export class VtesEngine implements EngineOps {
     }
   }
 
+  /** Has something barred the minion attempting to block from blocking since
+   *  the attempt began ("vampires cannot block this action", Daring the
+   *  Dawn)? "If the block attempt becomes illegal, the block attempt fails"
+   *  [LSJ 20080326]. docs/block-restrictions-design.md */
+  private attemptBarred(ba: BlockAttemptFrame): boolean {
+    const af = this.action();
+    const blocker = findMinion(this.state, ba.blocker);
+    return af !== null && blocker !== null && !mayBlock(this.state, af, blocker);
+  }
+
   private resolveBlockAttempt(ba: BlockAttemptFrame): void {
     const af = this.action();
     if (!af) throw new Error("block attempt without an action");
@@ -7136,7 +7149,7 @@ export class VtesEngine implements EngineOps {
       cycleRewind(af.cycle);
       return;
     }
-    if (blockWouldSucceed(this.state, ba.actionId, ba.blocker)) {
+    if (!this.attemptBarred(ba) && blockWouldSucceed(this.state, ba.actionId, ba.blocker)) {
       // Two simultaneous consequences (p. 27): lock the blocker, enter
       // combat. The action is blocked; its cost is never paid.
       this.emit({ type: "BlockSucceeded", actionId: ba.actionId, blocker: ba.blocker });
@@ -7636,6 +7649,18 @@ export class VtesEngine implements EngineOps {
     }
   }
 
+  /** "If an ally blocks Kamiri and combat occurs, burn the ally at the end of
+   *  the action" (`burnsAllyBlocker`): the combat has begun, so the burn is
+   *  due, whatever ends the combat. The blocked minion is the one that acts
+   *  in this action. docs/laibon-design.md §5, question 15 */
+  private noteAllyBlocker(blocked: MinionId, blocker: MinionId): void {
+    const af = this.action();
+    if (!af || af.acting !== blocked || findMinion(this.state, blocker)?.kind !== "ally") return;
+    if (!findMinion(this.state, blocked)?.attached.some((p) => p.statics.burnsAllyBlocker)) return;
+    // One entry for each combat, so that a canceled one takes back its own.
+    (af.burnAtEndOfAction ??= []).push(blocker);
+  }
+
   /** Begin a combat: from a successful block (p. 27) or a successful
    *  rush (rush design §2.3). Rider credits apply only to a rush's own
    *  combat — a blocked rush fights the blocker without them (p. 27). */
@@ -7653,6 +7678,7 @@ export class VtesEngine implements EngineOps {
     rushBy: MinionId | null = null,
   ): void {
     this.emit({ type: "CombatBegan", acting, opposing });
+    if (fromBlock) this.noteAllyBlocker(acting, opposing);
     // Before the credits below are read from the retainers.
     this.syncSilencedCards({ acting, opposing });
     // "1 optional press each combat" statics (Dread Mastiff superior):
@@ -8006,6 +8032,7 @@ export class VtesEngine implements EngineOps {
       if (
         cf.handStrikesAggravated[from] ||
         cf.handStrikesAggravatedCombat?.[from] ||
+        cf.frenzyHandsAggravated?.[from] ||
         striker?.attached.some((p) => p.statics.aggravatedHandStrikes)
       ) {
         aggravated = true;
@@ -12147,9 +12174,22 @@ export class VtesEngine implements EngineOps {
   restrictBlocking(
     who: "allies" | "vampires" | "titled" | "chosen" | "all",
     chosen?: MinionId,
+    only: { exceptTag?: string; maxCapacity?: number } = {},
   ): void {
     const af = this.action();
     if (!af) throw new Error("restrictBlocking outside an action");
+    const br = af.blockRestrictions;
+    // "Non-mortal allies and vampires with capacity less than 5 cannot block
+    // this action" (Predator's Mastery): a bar on part of a kind, read as a
+    // block is attempted.
+    if (who === "allies" && only.exceptTag !== undefined) {
+      (br.noAlliesExcept ??= []).push(only.exceptTag);
+      return;
+    }
+    if (who === "vampires" && only.maxCapacity !== undefined) {
+      br.noVampiresUpTo = Math.max(br.noVampiresUpTo ?? 0, only.maxCapacity);
+      return;
+    }
     // "This action is unblockable" (Mantle of the Moon) is the UNION of
     // the two kind bars, not a new kind of state — so every site that
     // already reads them is right with no change of its own.
@@ -12385,8 +12425,11 @@ export class VtesEngine implements EngineOps {
    */
   setHandStrikesAggravatedForCombat(play: CardPlayFrame): void {
     const cf = this.requireCombat();
-    cf.handStrikesAggravatedCombat ??= { acting: false, opposing: false };
-    cf.handStrikesAggravatedCombat[this.sideOf(cf, play.minion)] = true;
+    // Provenance for Tranquility Shield (Devil-Channel: Hands).
+    const flags = play.isFrenzy
+      ? (cf.frenzyHandsAggravated ??= { acting: false, opposing: false })
+      : (cf.handStrikesAggravatedCombat ??= { acting: false, opposing: false });
+    flags[this.sideOf(cf, play.minion)] = true;
   }
 
   /**
@@ -13181,6 +13224,15 @@ export class VtesEngine implements EngineOps {
     cf.roundDamage = cf.roundDamage.filter(
       (r) => !(r.fromFrenzy && r.targets === "opposing" && r.from !== side),
     );
+    // Devil-Channel: Hands, a frenzy that this vampire played on itself: its
+    // aggravated hand damage, and its press. The Shield is played before
+    // range in the first round, so the press can't have been used.
+    // docs/laibon-design.md §8, K3
+    if (cf.frenzyHandsAggravated) cf.frenzyHandsAggravated[side] = false;
+    if (cf.frenzyPresses) {
+      cf.presses[side] -= cf.frenzyPresses[side];
+      cf.frenzyPresses[side] = 0;
+    }
     // Frenzy: its bars and its press are all effects of a card used on this
     // vampire. docs/anarchs-design.md §8.6
     if (cf.roundFrenzies) cf.roundFrenzies = cf.roundFrenzies.filter((f) => f.on !== side);
@@ -13428,6 +13480,10 @@ export class VtesEngine implements EngineOps {
     this.emit({ type: "CombatCancelled", acting: cf.acting, opposing: cf.opposing });
     const af = this.action();
     if (!af) return;
+    // A canceled combat didn't occur (Ghoul Escort: "INSTEAD OF entering
+    // combat"), so the burn that its beginning noted isn't due (Kamiri).
+    const due = af.burnAtEndOfAction?.lastIndexOf(cf.opposing) ?? -1;
+    if (due >= 0) af.burnAtEndOfAction!.splice(due, 1);
     if (outcome === "continueAction") {
       // "The action continues as normal" (Clan Loyalty). The block is
       // cancelled, so the blocker is not locked for it either
@@ -13555,6 +13611,7 @@ export class VtesEngine implements EngineOps {
     const cf = this.requireCombat();
     const side = this.sideOf(cf, play.minion);
     cf.presses[side] += 1;
+    if (play.isFrenzy) (cf.frenzyPresses ??= { acting: 0, opposing: 0 })[side] += 1;
     if (play.minion) {
       this.emit({ type: "PressGranted", minion: play.minion });
     }
@@ -15081,6 +15138,11 @@ export class VtesEngine implements EngineOps {
     for (const id of af.lockAtEndOfAction ?? []) {
       const m = findMinion(this.state, id);
       if (m && !m.locked) this.emit({ type: "MinionLocked", minion: id });
+    }
+    // "…burn the ally at the end of the action" (Kamiri wa Itherero). It's
+    // the card's burn and not Kamiri's own [LSJ 20090922] [ANK 20181022].
+    for (const id of new Set(af.burnAtEndOfAction ?? [])) {
+      if (findMinion(this.state, id)) this.burnMinion(id);
     }
     // "…unlocks at the end of the action if he or she is still ready"
     // (Big Game). Still during the action, so The Sleeping Mind refuses it.
@@ -17038,13 +17100,14 @@ export class VtesEngine implements EngineOps {
   }
 
   /** "No more action modifiers can be played on this action"
-   *  (Approximation of Loyalty superior). Outside combat only: a combat
-   *  card is not an action modifier, even on a dual-typed card, and a dual
-   *  Action Modifier / Reaction card is one only when the acting minion
+   *  (Approximation of Loyalty superior). In its combat too, where a frenzy
+   *  reflex on an action modifier (Predator's Mastery) and a card played as
+   *  the block succeeds (Clan Loyalty) are still action modifiers. The type
+   *  is the play's own: the combat line of a dual-typed card isn't one, and a
+   *  dual Action Modifier / Reaction card is one only when the acting minion
    *  plays it (`typesAsPlayed`). docs/keepers-of-tradition-design.md §3 */
   private notAfterModifiersClosed(ctx: PlayContext, options: LegalOption[]): LegalOption[] {
-    const af = ctx.action;
-    if (!af?.modifiersClosed || ctx.combat) return options;
+    if (!ctx.action?.modifiersClosed) return options;
     return this.keepOptions(
       options,
       (o) => {
@@ -20281,7 +20344,7 @@ export class VtesEngine implements EngineOps {
       // The type it is played as, not both of a dual card's [PIB 20150924-2].
       isCombat: playedTypes.includes("combat"),
       isReaction: playedTypes.includes("reaction"),
-      isFrenzy: !!this.handler(card.name).isFrenzy,
+      isFrenzy: this.handler(card.name).isFrenzy?.(option.mode, option.params["variant"]) === true,
       // "Cancel a STRIKE card as it is played" (The Vozhd of Gravesend) —
       // per-MODE, since a dual-mode combat card can have a strike mode and
       // a non-strike one. docs/vozhd-allies-design.md §5

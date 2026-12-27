@@ -7,10 +7,32 @@ Status: APPROVED — implementing (doc-per-gate; owner makes the scope calls).
 Action modifiers that remove blockers from an action: "allies cannot
 block this action", "the chosen vampire cannot block this action", and
 (infrastructure) "titled/vampires cannot block". This is a filter on the
-**block-eligibility generator**, not a new window — the restriction is set
-while the acting minion plays its modifiers (which resolve *before* the
-block window opens in the impulse cycle), then consulted when each
-non-acting seat is offered `block:<minion>` options.
+**block-eligibility generator**, not a new window. The restriction is
+consulted when each non-acting seat is offered `block:<minion>` options, and
+again of a block attempt that's under way when it arrives.
+
+## A restriction that arrives during a block attempt
+
+Action modifiers can also be played while a minion attempts to block. "If the
+block attempt becomes illegal, the block attempt fails" [LSJ 20080326], so the
+attempt of a minion that the card bars fails (December 26, 2026). Until then,
+the restriction stopped only later attempts.
+
+- **`mayBlock`** in `derived.ts` holds every bar on blocking. `mayAttemptBlock`
+  asks it and the toll, as an attempt begins. `attemptBarred` in `engine.ts`
+  asks `mayBlock` alone of the attempt under way.
+- **It fails at once,** as the restriction resolves, so nobody is offered
+  stealth or intercept for it. It's an ordinary failed attempt: the minion
+  doesn't lock and can't attempt again, and the other minions still can.
+- **What isn't asked again:** the lock, which Methuselahs may block, and a toll
+  that was paid. A toll that arrives during an attempt has its own question
+  (`docs/block-tax-design.md` §3).
+- **Built cards that can do this:** Daring the Dawn, Invigorate [dom], Predator's
+  Mastery [ABO], Visions of Gehenna, and Walk through Arcadia. The rest are
+  played as the action is announced, or are action cards.
+- **Not this rule:** Mask of a Thousand Faces, which isn't built, lets the
+  attempt go on [LSJ 19990106]. Faceless Night bars nobody. It locks a minion
+  whose attempt fails, for this reason too [LSJ 20081202].
 
 ## Mechanic
 
@@ -38,15 +60,9 @@ non-acting seat is offered `block:<minion>` options.
 
 ## Deviations / notes
 
-- Seduction's "Only usable as the action is announced" is not modeled as a
-  distinct timing gate: action modifiers already resolve in the acting
-  seat's pre-block window, so the restriction is always in place before any
-  block is declared. The clause only matters against effects that would
-  let a modifier be replayed after blocks, which we do not have.
-- `noVampires`/`noTitled` are built now but only reachable once a shipping
-  card uses them (e.g. Propaganda's titled-cannot-block, deferred for its
-  lock rider). They cost nothing and keep the gate complete.
-- Cards that pair a block restriction with an unmodeled rider (Slaughtering
-  the Herd's attach, Propaganda's lock, Beast Meld, Daring the Dawn,
-  Libertas, The Sleeping Mind, Invigorate, Dominant Personality, Seeds of
-  Terror) are left for their respective gates / one-off phase.
+- Seduction's "Only usable as the action is announced" keeps it before any
+  block is declared, so it never meets an attempt under way.
+- Later waves built the cards that this gate left out: Slaughtering the Herd,
+  Propaganda (`noTitled`), Beast Meld, Daring the Dawn (`noVampires`),
+  Libertas, The Sleeping Mind, Invigorate, Dominant Personality, and Seeds of
+  Terror.

@@ -1006,6 +1006,28 @@ than the 1,130 in the table above; the difference is 3 Conviction cards
 a slightly different discipline test. Re-derive it rather than trusting
 either number.
 
+### Bundle K wave K4 — blood and the unlock phase, December 26, 2026
+
+`docs/laibon-design.md` §8. Built Palace Hunting Ground, Jungle Hunting Ground, Ugadja (G4),
+Uchenna (G4), Kamiri wa Itherero (G4), Reliquary: Biague, and Reliquary: Akunanse Remains.
+
+- **New:** a hunting ground that saves up its blood, a block toll on younger vampires only, a
+  burn of an ally that blocks, blood moved from a vampire to an uncontrolled one as an action,
+  a look at the top of any library, and a Discipline chosen each unlock phase.
+- **`disciplinesListed`** says which Disciplines a card lists, for a card that isn't being
+  played. `requiresDisciplines` answers for one line.
+
+### Bundle K wave K3 — Abombwe and frenzy, December 26, 2026
+
+`docs/laibon-design.md` §8. Built Devil-Channel: Hands, Devil-Channel: Throat, Invoking the
+Beast, Predator's Mastery, Unseen Hibernation, and Secret Passage.
+
+- **New:** a reflex line that cancels a frenzy card played on a vampire, whatever the card's
+  type, a block bar on part of a kind of minion, a reaction that needs the action to be directed
+  at the vampire that plays it, and a master that's burned to make an action fail.
+- **Behavior changed on a built card:** Deep Song is a frenzy only at superior, where the word
+  is printed. Its [ani] bleed isn't one.
+
 ### Bundle K wave K2 — what an action requires, December 26, 2026
 
 `docs/laibon-design.md` §8. Built Shasa Abu Badr, Marijava Ghoul, Jibade el-Bahrawi,

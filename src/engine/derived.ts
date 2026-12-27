@@ -12,6 +12,7 @@ import type {
   CastRecord,
   CardInstance,
   CardInstanceId,
+  CardPlayFrame,
   ActionFrame,
   ActionId,
   ActionKind,
@@ -302,6 +303,12 @@ export function disciplinesOf(m: MinionState): Record<string, DisciplineLevel> {
   // the minion until the controller's unlock sweep clears it
   // (docs/burn-the-equipment-design.md §3).
   if (m.disciplineBoostUntilUnlock) boosts.push(m.disciplineBoostUntilUnlock);
+  // "…has an additional level of the CHOSEN Discipline" (Reliquary: Akunanse
+  // Remains), for a bearer of the named clan. docs/laibon-design.md §2, K4
+  for (const p of m.attached) {
+    const chosen = p.statics.chosenDisciplineBoost;
+    if (chosen && p.chosenDiscipline && m.clan === chosen.clan) boosts.push(p.chosenDiscipline);
+  }
   // "…HAS superior Celerity [CEL]" — a grant at a level, not a step up
   // (docs/discipline-granting-equipment-design.md §1).
   const grants = m.attached.flatMap((p) => [
@@ -2647,6 +2654,38 @@ export function barsFrenzyCards(m: MinionState): boolean {
 }
 
 /**
+ * The minions that a frenzy card is being played on: "any frenzy card that
+ * targets/selects/chooses/affects the minion when played, is considered being
+ * played on the minion" [LSJ 20051113]. The one question that every "cancel a
+ * frenzy card as it is played on …" asks. None for a card that isn't a frenzy
+ * at the mode played, or that is canceled already.
+ *
+ * - An ACTION card names its minions as it's played: the vampire that Enrage
+ *   goes on, the one that superior Deep Song enters combat with, any minion
+ *   that Bloodlust chooses (owner ruling 2026-10-28,
+ *   docs/bearer-rush-grants-design.md §5). All are fixed before the as-played
+ *   window opens (p. 25).
+ * - A MASTER has no playing minion, and names the vampire it's put on
+ *   (Rötschreck, Frenzy). docs/commons-design.md §4.1
+ * - Any other card is used on the opposing minion (Terror Frenzy) or on the
+ *   one that plays it (Rage of Apedemak, Devil-Channel: Throat), as
+ *   `frenzyOnOpponent` says. docs/round-recurring-combat-design.md §6
+ */
+export function frenzyPlayedOn(state: GameState, play: CardPlayFrame): MinionState[] {
+  if (!play.isFrenzy || play.canceled) return [];
+  let ids: MinionId[];
+  if (play.asAction || play.minion === null) {
+    ids = [play.params["target"] ?? "", ...(play.params["chosen"] ?? "").split(",")];
+  } else if (play.frenzyOnOpponent) {
+    const cf = [...state.frames].reverse().find((f) => f.kind === "combat");
+    ids = cf?.kind === "combat" ? [play.minion === cf.acting ? cf.opposing : cf.acting] : [];
+  } else {
+    ids = [play.minion];
+  }
+  return [...new Set(ids)].map((id) => findMinion(state, id)).filter((m): m is MinionState => m !== null);
+}
+
+/**
  * "Contracts cannot be placed on Iliana": the one question that every
  * contract's target list asks. A passive vampire ability, so it applies in
  * torpor too [LSJ 20011022]. docs/anarchs-design.md §8.3
@@ -3067,6 +3106,8 @@ export function blockTollFor(
         const owner = p.controller ?? actor?.controller;
         if (owner === undefined || (minion.corruption?.[owner] ?? 0) < 1) return [];
       }
+      // "YOUNGER vampires must burn 1 blood" (Kamiri wa Itherero).
+      if (t.younger && actor && capacityOf(minion) >= capacityOf(actor)) return [];
       return [{ ...t, source: p.card.name }];
     }),
   ];
@@ -3495,20 +3536,6 @@ export function actionUnblockable(state: GameState, af: ActionFrame): boolean {
   return false;
 }
 
-/**
- * May this minion attempt to block this action, its lock state aside?
- * Every per-minion bar — the minion's own "cannot block", the action's
- * "X cannot block this action" (p. 26), the acting minion's "cannot be
- * blocked by", a turn-long clan bar, and a toll it cannot pay.
- *
- * ONE predicate, because two doors open a block attempt: the declared
- * block (`blockOptions`) and the forced one an "unlock and attempt to
- * block" queues. The forced one read only the toll, so Under Siege could
- * push a minion that "cannot block" into an attempt. An unlock-and-block
- * "cannot be used if the vampire cannot attempt to block the action"
- * [LSJ 20010714-2]. Seat eligibility (prey, predator, target) is
- * `blockEligibleSeats`, asked separately. docs/master-intercept-design.md §1
- */
 /** Blind Spot's turn-long pair (hand play §12.10.4): is `minion` barred
  *  while `acting` acts? Read off the turn frame, which the bar dies with. */
 export function turnBarred(state: GameState, acting: MinionId, minion: MinionId): boolean {
@@ -3557,7 +3584,42 @@ export function burnAnsweredAs(state: GameState, m: MinionState): "combat" | "re
   return "reaction";
 }
 
+/**
+ * May this minion attempt to block this action, its lock state aside?
+ * Every per-minion bar (`mayBlock`), and a toll it cannot pay.
+ *
+ * ONE predicate, because two doors open a block attempt: the declared
+ * block (`blockOptions`) and the forced one an "unlock and attempt to
+ * block" queues. The forced one read only the toll, so Under Siege could
+ * push a minion that "cannot block" into an attempt. An unlock-and-block
+ * "cannot be used if the vampire cannot attempt to block the action"
+ * [LSJ 20010714-2]. Seat eligibility (prey, predator, target) is
+ * `blockEligibleSeats`, asked separately. docs/master-intercept-design.md §1
+ */
 export function mayAttemptBlock(state: GameState, af: ActionFrame, m: MinionState): boolean {
+  if (!mayBlock(state, af, m)) return false;
+  // "Minions must burn 1 blood to attempt to block this action" — a minion
+  // that cannot pay the toll cannot attempt at all (block-tax design).
+  return blockTollFor(af, m, findMinion(state, af.acting), state) !== null;
+}
+
+/**
+ * Does nothing bar this minion from blocking this action: the minion's own
+ * "cannot block", the action's "X cannot block this action" (p. 26), the
+ * acting minion's "cannot be blocked by", or a turn-long clan bar?
+ *
+ * Asked as an attempt begins, and of the attempt under way: "if the block
+ * attempt becomes illegal, the block attempt fails" [LSJ 20080326] (Daring the
+ * Dawn or Predator's Mastery, played while a minion attempts to block). So it
+ * leaves out what is only asked of a new attempt:
+ *
+ *  - the toll, which was paid as the attempt began. One that arrives later is
+ *    `imposeBlockCost`'s question [LSJ 20031121-2].
+ *  - which Methuselahs may block (`blockEligibleSeats`), and the lock.
+ *
+ * docs/block-restrictions-design.md
+ */
+export function mayBlock(state: GameState, af: ActionFrame, m: MinionState): boolean {
   if (actionUnblockable(state, af)) return false;
   const actor = findMinion(state, af.acting);
   const br = af.blockRestrictions;
@@ -3621,7 +3683,9 @@ export function mayAttemptBlock(state: GameState, af: ActionFrame, m: MinionStat
     return false;
   }
   if (noAllies && m.kind === "ally") return false;
+  if (m.kind === "ally" && br.noAlliesExcept?.some((tag) => !minionHasTag(m, tag))) return false;
   if (br.noVampires && m.kind === "vampire") return false;
+  if (br.noVampiresUpTo !== undefined && m.kind === "vampire" && capacityOf(m) <= br.noVampiresUpTo) return false;
   if (br.noTitled && m.kind === "vampire" && effectiveTitle(m) !== null) return false;
   if (br.cannotBlock.includes(m.id)) return false;
   // "…the blocking minion's controller cannot attempt to block this action
@@ -3664,10 +3728,7 @@ export function mayAttemptBlock(state: GameState, af: ActionFrame, m: MinionStat
   }
   // "While the first chosen vampire is acting this turn, the other chosen
   // minion cannot block" (Blind Spot, hand play §12.10.4).
-  if (turnBarred(state, af.acting, m.id)) return false;
-  // "Minions must burn 1 blood to attempt to block this action" — a minion
-  // that cannot pay the toll cannot attempt at all (block-tax design).
-  return blockTollFor(af, m, actor, state) !== null;
+  return !turnBarred(state, af.acting, m.id);
 }
 
 /**

@@ -49,7 +49,7 @@
 | Winter 2002 Storyline promo (2002)       |     1 |     0 |   **0%** |               0 |        0% |         0 |    1 |    0 |    0 |       0 |        0 |      0 |
 | Camarilla Edition promo (2002)           |     1 |     1 | **100%** |               0 |      100% |         0 |    0 |    0 |    0 |       0 |        0 |      0 |
 | Sabbat War promo (2002)                  |     1 |     1 | **100%** |               0 |      100% |         0 |    0 |    0 |    0 |       0 |        0 |      0 |
-| Camarilla Edition (2002)                 |   547 |   350 |  **64%** |              37 |       71% |        85 |   49 |   15 |    3 |       9 |       84 |      0 |
+| Camarilla Edition (2002)                 |   547 |   351 |  **64%** |              37 |       71% |        84 |   48 |   15 |    3 |       9 |       84 |      0 |
 | Fall 2002 Storyline promo (2002)         |     1 |     1 | **100%** |               0 |      100% |         0 |    0 |    0 |    0 |       0 |        0 |      0 |
 | 2003 Tournament promo (2002)             |     1 |     1 | **100%** |               0 |      100% |         0 |    0 |    0 |    0 |       0 |        0 |      0 |
 | Anarchs promo (2003)                     |     1 |     1 | **100%** |               0 |      100% |         0 |    0 |    0 |    0 |       0 |        0 |      0 |
@@ -68,7 +68,7 @@
 | Kindred Most Wanted (2005)               |   314 |   193 |  **61%** |              15 |       66% |        38 |   27 |    6 |   34 |       3 |       36 |      0 |
 | Legacies of Blood promo (2005)           |     2 |     0 |   **0%** |               0 |        0% |         0 |    0 |    0 |    0 |       0 |        2 |      0 |
 | 2005 Storyline promo (2005)              |     3 |     0 |   **0%** |               0 |        0% |         1 |    0 |    0 |    0 |       0 |        3 |      0 |
-| Legacies of Blood (2005)                 |   461 |   149 |  **32%** |              21 |       37% |        99 |  102 |    6 |  118 |       3 |       62 |      0 |
+| Legacies of Blood (2005)                 |   461 |   162 |  **35%** |              21 |       40% |        92 |   97 |    6 |  113 |       3 |       59 |      0 |
 | 2006 Tournament promo (2006)             |     7 |     3 |  **43%** |               0 |       43% |         2 |    2 |    1 |    0 |       0 |        1 |      0 |
 | Nights of Reckoning (2006)               |    60 |     0 |   **0%** |               0 |        0% |         0 |   14 |    0 |   26 |       0 |        0 |     20 |
 | 2006 Championship promo (2006)           |     1 |     0 |   **0%** |               0 |        0% |         0 |    0 |    0 |    0 |       0 |        1 |      0 |
@@ -145,22 +145,22 @@
 | ★ Sabbat V5 (2025)                       |   146 |   124 |  **85%** |              22 |      100% |         0 |    0 |    0 |    0 |       0 |        0 |      0 |
 | 2025 European GP Promo (2025)            |     1 |     1 | **100%** |               0 |      100% |         0 |    0 |    0 |    0 |       0 |        0 |      0 |
 | Print on Demand                          |   943 |   189 |  **20%** |              49 |       25% |       343 |  119 |    3 |  251 |      39 |      293 |      0 |
-| **All unique cards**                     |  4149 |  1488 |  **36%** |             336 |       44% |      1126 |  649 |  106 |  429 |     168 |      953 |     20 |
+| **All unique cards**                     |  4149 |  1501 |  **36%** |             336 |       44% |      1119 |  644 |  106 |  424 |     168 |      950 |     20 |
 
 ## Totals
 
 |                                                                            |    Cards |    % |
 | -------------------------------------------------------------------------- | -------: | ---: |
-| Built                                                                      |     1488 |  36% |
+| Built                                                                      |     1501 |  36% |
 | Whole, no build (V5 crypt)                                                 |      336 |   8% |
-| Planned T1 (library, no discipline)                                        |      649 |  16% |
+| Planned T1 (library, no discipline)                                        |      644 |  16% |
 | Planned T2 (library, pool disciplines)                                     |      106 |   3% |
-| Planned T3 (library, legacy discipline)                                    |      429 |  10% |
+| Planned T3 (library, legacy discipline)                                    |      424 |  10% |
 | Planned §7 gate (legacy vampire, whole)                                    |      168 |   4% |
-| Planned §7 build (legacy vampire, ability)                                 |      953 |  23% |
+| Planned §7 build (legacy vampire, ability)                                 |      950 |  23% |
 | Imbued (out of scope)                                                      |       20 |   0% |
 | **Total**                                                                  | **4149** | 100% |
-| Hand play (not built, dealt at Any card tables; overlaps the planned rows) |     1126 |  27% |
+| Hand play (not built, dealt at Any card tables; overlaps the planned rows) |     1119 |  27% |
 
 Nothing is cut or blocked: every card not yet built is in one of the five
 planned buckets, except the Imbued. No date is attached to a bucket — waves land on the owner's
@@ -312,9 +312,9 @@ Two decks are left out on purpose, at the owner's word (2026-09-15):
 | Anathema                        | Kindred Most Wanted   | 2005 |    12 |      77 |      **100%** |         0 | yes         | —                             |
 | Baali                           | Kindred Most Wanted   | 2005 |    12 |      77 |       **52%** |        19 | yes         | —                             |
 | Gangrel antitribu               | Kindred Most Wanted   | 2005 |    12 |      77 |      **100%** |         0 | yes         | —                             |
-| Akunanse                        | Legacies of Blood     | 2005 |    12 |      77 |       **72%** |         5 | yes         | —                             |
-| Guruhi                          | Legacies of Blood     | 2005 |    12 |      77 |       **87%** |         4 | yes         | —                             |
-| Ishtarri                        | Legacies of Blood     | 2005 |    12 |      77 |       **92%** |         3 | yes         | —                             |
+| Akunanse                        | Legacies of Blood     | 2005 |    12 |      77 |       **98%** |         0 | yes         | —                             |
+| Guruhi                          | Legacies of Blood     | 2005 |    12 |      77 |       **90%** |         1 | yes         | —                             |
+| Ishtarri                        | Legacies of Blood     | 2005 |    12 |      77 |       **96%** |         0 | yes         | —                             |
 | Osebo                           | Legacies of Blood     | 2005 |    12 |      77 |       **94%** |         0 | yes         | —                             |
 | Brujah antitribu                | Third Edition         | 2006 |    12 |      77 |      **100%** |         0 | yes         | —                             |
 | Malkavian antitribu             | Third Edition         | 2006 |    12 |      77 |      **100%** |         0 | yes         | —                             |

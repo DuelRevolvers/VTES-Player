@@ -19,7 +19,7 @@ import type {
 } from "../../src/engine/index.ts";
 import { VtesEngine } from "../../src/engine/index.ts";
 import { cardSpecs } from "../../src/cards/effects/cards.ts";
-import { frenzyTargetSide } from "../../src/cards/effects/compile.ts";
+import { frenzyTargetSide, isFrenzyMode } from "../../src/cards/effects/compile.ts";
 import { runTrace, testRegistry, threeSeatGame } from "../engine/fixtures.ts";
 
 function find(state: GameState, id: string): MinionState {
@@ -576,7 +576,8 @@ describe("Tranquility Shield (102362)", () => {
 
 describe("frenzy classification (docs/round-recurring-combat-design.md §6)", () => {
   it("every frenzy mode in the pool classifies, and matches its printed text", () => {
-    const frenzy = cardSpecs.filter((s) => s.frenzy);
+    // A card that is a frenzy at every mode, or on one line alone.
+    const frenzy = cardSpecs.filter((s) => s.frenzy || s.modes.some((m) => isFrenzyMode(s, m)));
     // `frenzyTargetSide` answers "which COMBATANT is this used on", which
     // is what Tranquility Shield's immunity and Meditative Grove's cancel
     // both ask — so the set to pin is the frenzy COMBAT cards. Scoped to
@@ -586,6 +587,7 @@ describe("frenzy classification (docs/round-recurring-combat-design.md §6)", ()
     // docs/last-buildable-design.md §3
     const combatFrenzy = frenzy.filter((s) => s.cardType === "combat");
     expect(combatFrenzy.map((s) => s.name).sort()).toEqual([
+      "Devil-Channel: Hands",
       "Drawing Out the Beast",
       "Rage of Apedemak",
       "Terror Frenzy",
@@ -597,15 +599,27 @@ describe("frenzy classification (docs/round-recurring-combat-design.md §6)", ()
     // (docs/bearer-rush-grants-design.md §5).
     expect(
       frenzy.filter((s) => s.cardType !== "combat").map((s) => s.name).sort(),
-    ).toEqual(["Bloodlust", "Deep Song", "Enrage", "Frenzy", "Rötschreck"]);
+    ).toEqual(["Bloodlust", "Deep Song", "Devil-Channel: Throat", "Enrage", "Frenzy", "Rötschreck"]);
+    // "Frenzy." heads one line of each of these, and never the line that
+    // cancels one or the bleed.
+    const lines = (name: string): boolean[] => {
+      const spec = frenzy.find((s) => s.name === name)!;
+      return spec.modes.map((m) => isFrenzyMode(spec, m));
+    };
+    expect(lines("Deep Song")).toEqual([false, true]);
+    expect(lines("Devil-Channel: Hands")).toEqual([false, true, true]);
+    expect(lines("Devil-Channel: Throat")).toEqual([false, true, true]);
     // Rötschreck and Frenzy are frenzy MASTERS: each names the vampire it is
     // used on, so Tranquility Shield and Meditative Grove read that target
     // (docs/commons-design.md §4.1, docs/anarchs-design.md §8.6).
     const target = (name: string, level: string): string => {
       const spec = frenzy.find((s) => s.name === name)!;
-      const mode = spec.modes.find((m) => m.level === level)!;
+      const mode = spec.modes.find((m) => m.level === level && isFrenzyMode(spec, m))!;
       return frenzyTargetSide(mode, "acting");
     };
+    // Devil-Channel: Hands is used on the vampire that plays it.
+    expect(target("Devil-Channel: Hands", "basic")).toBe("acting");
+    expect(target("Devil-Channel: Hands", "superior")).toBe("acting");
     // Terror Frenzy reaches across in both modes (restrict, then cost).
     expect(target("Terror Frenzy", "basic")).toBe("opposing");
     expect(target("Terror Frenzy", "superior")).toBe("opposing");

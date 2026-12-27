@@ -320,6 +320,7 @@ The source is in brackets. "Unsettled" means that no ruling in `rulings.json` an
 18. **Jungle Hunting Ground: does adding blood to the card use the vampire's hunting ground for the turn?** RECOMMENDED: no. Only the move to a Laibon does, and blood over the Laibon's capacity goes to the bank (p. 5). [Card text]
 19. **Akunanse Remains: what does it give in the turn when it's equipped?** RECOMMENDED: bleed and capacity at once, and a Discipline only from your next unlock phase. If another minion takes it, the choice stays until its controller's next unlock phase. [Card text; ANK 20180719-3]
 20. **Charming Lobby: what if the chosen card can't be paid for or is no longer allowed at resolution?** RECOMMENDED: no referendum is called, the card stays in the hand, and nothing passes automatically. [ANK 20220704 on requirements and cost; the outcome itself is **unsettled**]
+21. **Can a vampire play a frenzy reflex while it's locked, or on its own Methuselah's turn?** In use: yes. Page 12 limits a reaction card to a ready unlocked minion, during another Methuselah's action. Page 13 sets no such limits for a reflex. It matters most for Unseen Hibernation, which is a reaction card. **Unsettled.**
 
 ## 6. Fuzz and playstyles
 
@@ -413,3 +414,75 @@ A game saved without them loads, and reads each as absent.
 **Defect found, not fixed:** Break the Bonds loses its [ani] +1 bleed when it's also played with [obf] or [pre], because each line sets the bleed again. It also can't be played with [pre] and another Discipline while your uncontrolled region is empty.
 
 **Counts:** 1,180 library cards, 644 crypt cards, and 1,824 in all. Guruhi is at 87%, Ishtarri at 92%, Osebo at 94%, and Akunanse at 72%.
+
+### Wave K3: Abombwe and frenzy (December 26, 2026)
+
+Built Devil-Channel: Hands, Devil-Channel: Throat, Invoking the Beast, Predator's Mastery, Unseen Hibernation, and Secret Passage. The tests are in `tests/cards/laibon-frenzy-wave.test.ts`.
+
+**One question, one place:**
+
+- **`frenzyPlayedOn`** in `derived.ts` says which minions a frenzy card is played on [LSJ 20051113]. The reflex lines and Meditative Grove ask it.
+- **`isFrenzyMode`** says whether a line is a frenzy. "Frenzy." can head the whole card or one line, so `CardMode.frenzy` stands beside `CardSpec.frenzy`. Deep Song's bleed is no longer a frenzy.
+- **`addFrenzyReflex`** adds the reflex line around whatever the card's type compiles to.
+- **`blockTriedOrMade`** says when a card can't make an action fail [ANK 20260316]. Mistaken Identity, Unseen Hibernation, and Secret Passage ask it.
+
+**Decisions:**
+
+- **A vampire can play a reflex line in or out of combat, and while it's locked,** because the reflex rule (p. 13) says who and when. What bars the card's type still applies, so a vampire in torpor can't play Unseen Hibernation's reflex line, which is on a reaction card (p. 34), but can play the others.
+- **Invoking the Beast's limit counts its reflex line** in a combat, because the limit names the card.
+- **"A non-werewolf ally or younger vampire"** asks for the werewolf only of an ally.
+- **Bots** cancel a rival's frenzy and never their own card. They try to block before they burn Secret Passage.
+
+**Differences from the plan:**
+
+- **Tranquility Shield needed a record.** The aggravated hand damage and the press from Devil-Channel: Hands are kept apart from the same effects of other cards, so the Shield takes back only those.
+- **`modeOf` finds the line with no variant first,** because a card with a reflex line has two lines at basic.
+
+**Fuzz:** of `LAIBON` seeds 1 to 40, played with the built part of each deck, only seed 30 fails. It's the hand size gap of wave K2: with Nangila Were's bonus taken out, the seed passes. The new cards moved the games, so it isn't seed 33 any more. All six cards were played.
+
+**Older defects confirmed, not fixed:**
+
+- Szlachta Bodyguard's burn is offered during a block attempt, which [ANK 20260316] forbids.
+- Tranquility Shield doesn't take back the strength from Rage of Apedemak. By reading, it doesn't take back the hand size either.
+
+**Counts:** 1,186 library cards, 644 crypt cards, and 1,830 in all. Guruhi is at 87%, Ishtarri at 94%, Osebo at 94%, and Akunanse at 91%.
+
+### Wave K4: blood and the unlock phase (December 26, 2026)
+
+Built Palace Hunting Ground, Jungle Hunting Ground, Ugadja, Uchenna, Kamiri wa Itherero, Reliquary: Biague, and Reliquary: Akunanse Remains. The tests are in `tests/cards/laibon-unlock-wave.test.ts`, and the badge's is in `tests/ui/sect-badges.test.ts`.
+
+**New terms on built clauses:** `notEmpty` on `huntingGround`, `below`, `amount: "all"`, and `sect` on the `bloodStore` offers, `younger` on `blockToll`, and the `bloodToUncontrolled` arm of `grantedAction`.
+
+**New clauses:** `masterBurnFromHand`, `unlockLibraryLook`, `unlockChooseDiscipline`, and the statics `chosenDisciplineBoost` and `burnsAllyBlocker`.
+
+**Decisions:**
+
+- **Kamiri's burn is noted as the combat begins** and paid in `finishAction`, so it happens after the window that follows resolution. A canceled combat takes back its note, because Ghoul Escort unlocks its vampire "instead of entering combat".
+- **Ugadja's action names the vampire, and the amount is asked at resolution,** 0 to 2, as Hannibal's is. The question never offers more than he has or than the vampire has room for.
+- **Uchenna works in torpor** [LSJ 20011022], and may burn his last blood.
+- **Biague shows the card at once,** because "show it" isn't a choice. A card that isn't shown is named only in the question's `card` field, which only its controller gets, as for Kurt Densch.
+- **"Does not require a Discipline" asks for every Discipline that the card lists** [LSJ 20011204-3] [PIB 20130704]. That's `disciplinesListed`, because `requiresDisciplines` answers for one line, and Make the Misere's lines all have a variant.
+- **Akunanse Remains asks a bearer of any clan,** because an Akunanse can take the equipment later in the turn. The last choice ends as the question is asked.
+- **A bar on using equipment takes away its Discipline level, and not its capacity.** [RTR 20010710] names a Discipline and a maneuver, and the capacity is the vampire's generation.
+- **Bots** save up Jungle's blood until it's 3 or a vampire would have to hunt, keep 3 blood on Ugadja, burn only a hand card that none of their minions can play, look at their prey's library without paying for the hand, and choose the Discipline that the most cards in their hand can use.
+
+**Differences from the plan:** none in the rules. The chosen Discipline shows as a badge on the equipment, as §4 asks.
+
+**Fuzz:** of `LAIBON` seeds 1 to 40, only seed 16 fails, with the hand size gap of wave K2: with Nangila Were's bonus taken out, it passes. Every new card that the table lists was played.
+
+**Counts:** 1,190 library cards, 647 crypt cards, and 1,837 in all. Guruhi is at 90%, Ishtarri at 96%, Osebo at 94%, and Akunanse at 98%.
+
+### Review fixes for waves K3 and K4 (December 26, 2026)
+
+**What changed:**
+
+- **"Cannot block this action" now ends a block attempt that's under way** [LSJ 20080326]. Before, Predator's Mastery stopped only later attempts. The fix is in shared code, so four built cards change with it: Daring the Dawn, Invigorate [dom], Visions of Gehenna, and Walk through Arcadia. See `docs/block-restrictions-design.md`.
+- **"No more action modifiers can be played on this action"** (Approximation of Loyalty superior) now holds in combat too. It bars the reflex lines of Devil-Channel: Throat and Predator's Mastery there, and any other action modifier that's playable in combat. Combat cards aren't affected.
+- **Reliquary: Biague** didn't see that Hide the Mind and The Platinum Protocol list Disciplines. A test now compares every built library card with the catalog.
+- **Unseen Hibernation's reflex ignored Blind Spot** when the frenzy card was an action card, because an action card is answered before its action has a frame. A new test found it.
+
+**Tests:** each clause that the review broke unnoticed has a test, and each of those tests was seen to fail with its clause broken.
+
+**Fuzz:** the first change moves `SABBAT_CLANS` seed 40, where Daring the Dawn now stops an attempt. That game no longer plays Bay and Howl, so seed 47 covers it.
+
+**Found, not fixed:** `requiresDisciplines` is empty for Hide the Mind and The Platinum Protocol. Filling it in would change what costs and bars apply to them.

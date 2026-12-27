@@ -4,7 +4,7 @@ What's next for building cards. Update this file in place. The history of each w
 
 ## Next
 
-**Bundle K, the four Laibon decks, is being built** (`docs/laibon-design.md`). Waves K1 and K2 are done (December 26, 2026), and §8 says what each built. The owner asked for the rest of the precons, 18 decks in six bundles, in the order in `docs/precon-bundles-plan.md` §6.
+**Bundle K, the four Laibon decks, is being built** (`docs/laibon-design.md`). Waves K1 to K4 are done (December 26, 2026), and §8 says what each built. K5 is next. The four decks can't be a fuzz table until all of them are whole. The owner asked for the rest of the precons, 18 decks in six bundles, in the order in `docs/precon-bundles-plan.md` §6.
 
 Bundles A to J are finished. Bundle J, the two Red List decks, was the last (December 26, 2026; `docs/red-list-design.md` §8). Both decks are whole. Bundle H, Anarchs, built the merge of a base and an advanced vampire (§8.8), so an advanced vampire can now join the pool when its own text and its `[MERGED]` line are built.
 
@@ -36,6 +36,11 @@ Nothing.
 - Libertas prints "an Anarch", but only your own can be chosen.
 - Break the Bonds loses its [ani] +1 bleed when it is also played with [obf] or [pre]. With [pre] and another Discipline, it is not offered while your uncontrolled region is empty.
 - Contesting a built title card, such as Regent or a Praxis Seizure, seems to cost 1 pool instead of 1 blood from the vampire (p. 18). Found by reading the code, and not confirmed by a test (`docs/laibon-design.md` §7).
+- Szlachta Bodyguard's burn is offered during a block attempt, which [ANK 20260316] forbids.
+- Tranquility Shield doesn't cancel the strength from Rage of Apedemak. From the code, the hand size stays too.
+- The Louvre, Paris can lock a minion that is attempting to block, and the attempt goes on, though it should fail [LSJ 20010702]. Found by reading the code, and not confirmed by a test.
+- Effects on "cards that require" a Discipline miss Hide the Mind and The Platinum Protocol, because their `requiresDisciplines` is empty. Filling it changes their costs and bars.
+- Bots choose between a card's basic and superior at random when both cost the same (Rage of Apedemak, the Devil-Channels).
 
 Older ones are in `docs/anarchs-design.md` §7.
 

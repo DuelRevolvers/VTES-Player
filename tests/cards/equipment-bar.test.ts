@@ -451,6 +451,9 @@ describe("every static that built equipment has", () => {
     "locksOnEquip", "startsWithCounters", "superiorVersion", "masterPhaseBearerBlood",
     "cannotHunt", "unlockDamageOwnMinion", "burnDamagesBearer", "immovableWhileReady", "barsCardsRequiring",
     "replaceBonusDraw",
+    // "He or she is one generation older" (Akunanse Remains): the vampire's
+    // age, not something that the bearer uses in the combat.
+    "capacityBonusIfClan",
   ];
 
   it("is withheld, counted as a credit, or listed here with a reason", () => {

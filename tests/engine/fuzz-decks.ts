@@ -146,8 +146,8 @@ export const RED_LIST: FuzzTable = {
 
 /** Bundle K's four decks (docs/laibon-design.md), whose crypts share no
  *  vampire, and what the bundle built. Tatu Sawosa, Amavi, Batsheva, Aren,
- *  Shasa Abu Badr, and Jibade el-Bahrawi aren't listed, because no option
- *  names them.
+ *  Shasa Abu Badr, Jibade el-Bahrawi, and Kamiri wa Itherero aren't listed,
+ *  because no option names them.
  *
  *  `preconDeck` finds a deck only once every card in it is built, so the seeds'
  *  files come with the wave that finishes the last deck. */
@@ -161,6 +161,9 @@ export const LAIBON: FuzzTable = {
   cards: [
     "The Parthenon", "Enforcer", "Ancestor's Insight", "Cesewayo (G4)", "Nangila Were (G4)", "Khalu (G3)",
     "Marijava Ghoul", "The Guruhi Are the Land", "Psychic Projection", "New in Town", "Legendary Vampire", "Ganhuru (G4)",
+    "Devil-Channel: Hands", "Devil-Channel: Throat", "Invoking the Beast", "Predator's Mastery", "Unseen Hibernation",
+    "Secret Passage", "Palace Hunting Ground", "Jungle Hunting Ground", "Ugadja (G4)", "Uchenna (G4)",
+    "Reliquary: Biague", "Reliquary: Akunanse Remains",
   ],
 };
 
