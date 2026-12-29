@@ -251,6 +251,80 @@ describe("superior is refused", () => {
   });
 });
 
+/** Why the versions of Bonding (or another card) that aren't offered aren't. */
+const missing = (engine: VtesEngine, id = "a0") => engine.decision()!.modeRefusals?.[id];
+
+/** Pass until Alice is offered the card named `name`. The first window after
+ *  an action is announced is for "as announced" cards only. */
+const offeredToAlice = (engine: VtesEngine, name = "Bonding"): void =>
+  passUntil(engine, (dp) => dp.seat === "Alice" && dp.options.some((o) => o.id.startsWith(`play:${name}:`)));
+
+describe("the decision says why superior isn't offered beside basic (meialua-ideas §4.6.2)", () => {
+  it("no block attempt, and then an attempt that makes both playable", () => {
+    const { engine } = game({});
+    take(engine, "Alice", "bleed:V1");
+    offeredToAlice(engine);
+    expect(bonding(engine)).toEqual(["basic"]);
+    expect(missing(engine)).toEqual({
+      superior: { code: "window", detail: "stealth not needed: no block attempt" },
+    });
+    // Beside, not instead of: the card itself is playable.
+    expect(engine.decision()!.unplayable?.["a0"]).toBeUndefined();
+    take(engine, "Bob", "block:M");
+    expect(bonding(engine)).toEqual(["basic", "superior"]);
+    expect(missing(engine)).toBeUndefined();
+  });
+
+  it("stealth already ahead of the blocker", () => {
+    const { engine } = game({ v1: { dom: "superior", obf: "basic" }, alice: ["Lost in Crowds"] });
+    take(engine, "Alice", "bleed:V1");
+    take(engine, "Bob", "block:M");
+    take(engine, "Alice", "play:Lost in Crowds:basic");
+    inAttempt(engine);
+    expect(bonding(engine)).toEqual(["basic"]);
+    expect(missing(engine)).toEqual({ superior: { code: "window", detail: "stealth not needed" } });
+  });
+
+  it("only basic Dominate", () => {
+    const { engine } = game({ v1: { dom: "basic" } });
+    take(engine, "Alice", "bleed:V1");
+    take(engine, "Bob", "block:M");
+    expect(bonding(engine)).toEqual(["basic"]);
+    expect(missing(engine)).toEqual({ superior: { code: "discipline", detail: "superior dom" } });
+  });
+
+  it("limited increase used: Bonding has no version left, so the card has the one reason", () => {
+    const { engine } = game({
+      v1: { dom: "superior", pre: "superior" },
+      alice: ["Threats", "Visions of Gehenna"],
+      change: (v1) => Object.assign(v1, { clan: "Ravnos" }),
+    });
+    take(engine, "Alice", "bleed:V1");
+    offeredToAlice(engine, "Visions of Gehenna");
+    expect(missing(engine, "a2")).toBeUndefined();
+    take(engine, "Alice", "play:Threats:basic");
+    offeredToAlice(engine, "Visions of Gehenna");
+    expect(bonding(engine)).toEqual([]);
+    expect(missing(engine)).toBeUndefined();
+    expect(engine.decision()!.unplayable?.["a0"]?.code).toBe("limit");
+    // Only the superior of Visions of Gehenna is a limited increase.
+    expect(ids(engine).some((id) => id.startsWith("play:Visions of Gehenna:basic"))).toBe(true);
+    expect(missing(engine, "a2")).toEqual({
+      superior: { code: "limit", detail: "one limited bleed increase per action" },
+    });
+  });
+
+  it("changes no option and no state", () => {
+    const { engine, state } = game({});
+    take(engine, "Alice", "bleed:V1");
+    offeredToAlice(engine);
+    const before = JSON.stringify(state);
+    expect(missing(engine)).toBeDefined();
+    expect(JSON.stringify(state)).toBe(before);
+    expect(before).not.toContain("stealth not needed");
+  });
+});
+
 describe("the player is asked, and the screen shows both modes", () => {
   const config = playtestDecks as unknown as { seed: number; decks: DeckDef[] };
   const setup: GameSetup = { decks: config.decks, seed: config.seed, maxTurns: 40 };
@@ -287,17 +361,11 @@ describe("the player is asked, and the screen shows both modes", () => {
     }
   });
 
-  it("draws a Basic and a Superior button on the card", () => {
-    const { engine } = game({});
-    take(engine, "Alice", "bleed:V1");
-    take(engine, "Bob", "block:M");
-    const t = table(engine);
-    const dp = t.decision()!;
-    const plays = playsByCard(dp).get("a0")!;
-    expect(plays.map((o) => o.id)).toEqual([expect.stringMatching(BASIC), expect.stringMatching(SUPERIOR)]);
+  /** The screen from Bonding's slot on, with its menu open. */
+  function menuOf(t: LocalTransport): string {
     const html = render({
       state: t.view(),
-      dp,
+      dp: t.decision(),
       eventFilter: "",
       canUndo: false,
       canRewind: true,
@@ -329,11 +397,37 @@ describe("the player is asked, and the screen shows both modes", () => {
       emojiCategory: "vtes",
       moderation: null,
     });
-    const menu = html.slice(html.indexOf('data-card="a0"'));
+    return html.slice(html.indexOf('data-card="a0"'));
+  }
+
+  it("draws a Basic and a Superior button on the card", () => {
+    const { engine } = game({});
+    take(engine, "Alice", "bleed:V1");
+    take(engine, "Bob", "block:M");
+    const t = table(engine);
+    const plays = playsByCard(t.decision()!).get("a0")!;
+    expect(plays.map((o) => o.id)).toEqual([expect.stringMatching(BASIC), expect.stringMatching(SUPERIOR)]);
+    const menu = menuOf(t);
     for (const [o, word] of [[plays[0]!, "Basic"], [plays[1]!, "Superior"]] as const) {
       const at = menu.indexOf(`data-opt="${o.id}"`);
       expect(at).toBeGreaterThan(-1);
       expect(menu.slice(at, menu.indexOf("</button>", at))).toContain(word);
     }
+    expect(menu).not.toContain("pcant");
+  });
+
+  it("draws the missing Superior as a line of text after the Basic button, not a button", () => {
+    const { engine } = game({});
+    take(engine, "Alice", "bleed:V1");
+    offeredToAlice(engine);
+    const menu = menuOf(table(engine));
+    const line = /<(\w+) class="pcant">(.*?)<\/\1>/.exec(menu);
+    expect(line?.[1]).toBe("div");
+    expect(line![2]).toBe("<b>Superior</b> Needs stealth to matter: nobody is trying to block.");
+    expect(menu.indexOf(`data-opt="${BASIC}`)).toBeGreaterThan(-1);
+    expect(line!.index).toBeGreaterThan(menu.indexOf(`data-opt="${BASIC}`));
+    // The clicks and the number keys both read `data-opt`.
+    expect(menu).not.toContain(`data-opt="${SUPERIOR}`);
+    expect(line![0]).not.toMatch(/button|data-|class="[^"]*\bopt\b/);
   });
 });

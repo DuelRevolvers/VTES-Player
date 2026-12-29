@@ -731,8 +731,15 @@ export interface DecisionPoint {
   /** Each of the deciding seat's hand cards that no option names, and
    *  why. Derived on every `decision()`, never stored. Only the deciding
    *  seat's own hand: a reason names card text and the public board.
-   *  docs/meialua-ideas-design.md §4.6 */
+   *  docs/meialua-ideas-design.md §4.6. A built card whose only options are
+   *  plays by hand (`playedByHand`) is here too, with the reason why its
+   *  built version can't be played (docs/hand-play-built-cards-design.md §8). */
   unplayable?: Record<CardInstanceId, Refusal>;
+  /** For a hand card with some versions on offer, why each other version
+   *  isn't, by `versionKey`. Derived, and only the deciding seat's hand, as
+   *  above. A version with no recorded reason is left out.
+   *  docs/meialua-ideas-design.md §4.6.2 */
+  modeRefusals?: Record<CardInstanceId, Record<string, Refusal>>;
 }
 
 /** The param of a play that uses an optional cost reducer: the name of the

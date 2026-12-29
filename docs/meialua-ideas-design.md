@@ -1649,6 +1649,38 @@ The tally after 0.12.29, counting 956,796 hand cards over 200 games:
   `tests/ui/render.test.ts` (no note until the card is clicked, then the
   note with the reason).
 
+#### 4.6.2 Why one version can't be played
+
+**Built** (approved by the owner on December 28, 2026). When one version of
+a card is on offer and another isn't, the card's menu says why, after the
+playable ones: "**Superior** Needs stealth to matter: nobody is trying to
+block." The case that raised it is Bonding [TOM 19951109].
+
+- **`eachMode` in `compile.ts` runs every loop that asks `modeRefusal`.**
+  While the loop is on a mode, the reasons it records name that version
+  (`versionKey`: the level, and the variant if there is one). The sink keeps
+  the best reason for each version, and the card's own reason is unchanged.
+- **`DecisionPoint.modeRefusals`** is derived in `dp()` with `unplayable`,
+  for the deciding seat's hand only, and goes through `wire.ts` the same
+  way. It lists a version only when no minion can play it and another
+  version of the card is on offer.
+- **The ranks differ from a card's in two ways** (`versionRank`). The
+  Discipline ranks last, because any other reason comes from a minion that
+  has it. A window reason with a detail ranks first, because it's about the
+  game and not one minion.
+- **No reason is better than a wrong one.** A version that the gates let
+  through and a later filter dropped isn't listed, and
+  `versionRefusalText` returns null for a reason that says too little, such
+  as a reaction half while you act. A combat version that belongs to another
+  step isn't listed either.
+- **The line is plain text,** with no `data-opt`, so neither a click nor a
+  number key reaches it. Clicking a playable card always opens the menu, so
+  the line also shows when only one play is left.
+- **Not covered:** masters, events, and cards with their own `options` in
+  `cards.ts`. A minion that can't act or react at all is dropped before the
+  loop, so if it's the only one with the superior Discipline, the line
+  still says "Needs superior Dominate."
+
 ### 4.7 A Wait button on the pass clock
 
 **From:** comparison §3.4. **Cost:** low. **Messages:** one. **Owner:**

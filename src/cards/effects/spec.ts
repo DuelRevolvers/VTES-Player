@@ -2834,8 +2834,10 @@ export type EffectPrimitive =
    *  environmental damage, so there is no prevention window to open and no
    *  combat. §4 With `any`, "…on ANY minion OR RETAINER" (Shadow Twin): one
    *  list of both, in torpor or not. A retainer rides as `targetPermanent`,
-   *  as Cryptic Mission's does. docs/lasombra-design.md §8.10 */
-  | { kind: "actionDamageMinion"; amount: number; any?: true }
+   *  as Cryptic Mission's does. docs/lasombra-design.md §8.10
+   *  `namedOnly`: the target is only named, for a card played by hand, whose
+   *  player deals the damage (docs/hand-play-built-cards-design.md §5). */
+  | { kind: "actionDamageMinion"; amount: number; any?: true; namedOnly?: true }
   /** "Ⓓ Send a younger vampire with 0 or 1 blood to torpor" (Sleep of
    *  Reason); `youngerOnly: false` is its superior's "the same age or
    *  older". A READY vampire (one in torpor cannot be sent there), named at
@@ -2909,7 +2911,24 @@ export type EffectPrimitive =
    */
   /** `damage`: the damage the line prints outside a strike, which the
    *  window's damage tool deals (docs/hand-play-design.md §12.2). */
-  | { kind: "handWindow"; beforeBurn?: true; polling?: true; asPlayed?: true; damage?: HandDamage; skipUnlock?: true }
+  /** `builtCard`: the window of a BUILT card played by hand
+   *  (docs/hand-play-built-cards-design.md §2), with the text of the card
+   *  that the hand tools can't do ("" when they can do all of it), for the
+   *  window to name (§12 question 1). Such a play is also free of the one
+   *  "would it do something now" gate a hand line still meets, the locked
+   *  blocker of `afterBlockResolution`. `gate`: a built effect whose own
+   *  gate is printed timing ("only usable if a younger vampire is bleeding
+   *  you"), asked in `effectsRefusal` and never applied. `leavesTorpor`: the
+   *  action takes its actor out of torpor, which a hostage can't do. */
+  | {
+      kind: "handWindow";
+      beforeBurn?: true;
+      polling?: true;
+      asPlayed?: true;
+      damage?: HandDamage;
+      skipUnlock?: true;
+      builtCard?: { cantDo: string; gate?: EffectPrimitive; leavesTorpor?: true };
+    }
   /** A COMBAT card played by hand (docs/hand-play-design.md §9.5 step 4):
    *  played in `window`, as `combatWindowFor` reads it, where its player's
    *  hand window opens with the combat tools. `strike`: the line is the
@@ -2920,6 +2939,13 @@ export type EffectPrimitive =
    *  opposing minion burns N blood or life after combat ends", which rides
    *  the combat-ends strike Done hands over and opens a window after
    *  combat ends (§14.4, §14.13). */
+  /** `builtCard`: a line of a BUILT card played by hand
+   *  (docs/hand-play-built-cards-design.md §2, "As built (step 5)").
+   *  `cantDo` is the text the tools can't do, for the window to name.
+   *  `line` is what the built line does. Nothing applies it: it gives the
+   *  line its windows, its printed timing and limits, and what its strike
+   *  is, wherever the built line would be asked (`asBuiltLine`). `enters`:
+   *  the line also puts its card in play, as built (§5). */
   | {
       kind: "handCombat";
       window:
@@ -2927,11 +2953,15 @@ export type EffectPrimitive =
         | "combat.range"
         | "combat.beforeStrikes"
         | "combat.chooseStrike"
+        | "combat.beforeResolution"
         | "combat.press"
-        | "combat.damageResolution";
+        | "combat.damageResolution"
+        | "combat.endOfRound"
+        | "card.asPlayed";
       strike?: true;
       unblocked?: HandUnblockedIf;
       afterCombatBurn?: number;
+      builtCard?: { cantDo: string; line: readonly EffectPrimitive[]; enters?: true };
     }
   /** "Ⓓ Burn a location" / "Ⓓ Burn an equipment" / "Ⓓ Steal a location" —
    *  an action card from hand that targets a CARD IN PLAY, chosen at

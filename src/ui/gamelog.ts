@@ -24,6 +24,7 @@
  */
 
 import type { CommandLogEntry, GameState } from "../engine/index.ts";
+import { isHandPlaySwitch } from "../engine/index.ts";
 import type { GameSetup } from "./decks.ts";
 import { narrate } from "./narrate.ts";
 
@@ -101,10 +102,14 @@ export class GameLog {
     // next. Without this the counters would sit ahead of the game forever
     // and the log would silently stop.
     if (state.commandLog.length < this.commands || state.eventLog.length < this.events) {
-      this.write(`\n  ~~ rewound to decision ${state.commandLog.length} ~~\n\n`);
-      this.commands = state.commandLog.length;
-      this.events = state.eventLog.length;
-      return;
+      // An undo that took back the "Play cards by hand" switch sent it again
+      // (`undo` in history.ts). That command is new, so it is written below
+      // like any other, or the ids in this file would no longer replay. A
+      // switch that was there all along reads the same when written twice.
+      const switched = isHandPlaySwitch(state.commandLog.at(-1)?.option ?? "") ? 1 : 0;
+      this.commands = state.commandLog.length - switched;
+      this.events = state.eventLog.length - (state.eventLog.at(-1)?.type === "HandPlaySwitched" ? switched : 0);
+      this.write(`\n  ~~ rewound to decision ${this.commands} ~~\n\n`);
     }
 
     for (; this.commands < state.commandLog.length; this.commands++) {

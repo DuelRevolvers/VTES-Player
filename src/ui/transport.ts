@@ -36,8 +36,11 @@ import type {
 import { botOptions } from "../cards/effects/handplay.ts";
 import {
   AGREED_DRAW,
+  HAND_PLAY_OFF,
+  HAND_PLAY_ON,
   TIME_UP,
   concedeTo,
+  handPlayBuiltOn,
   redactFor,
   turnSeatOf,
   type VtesEngine,
@@ -52,7 +55,7 @@ import { dealtDecks } from "./deckcopy.ts";
 import type { GameLog } from "./gamelog.ts";
 import type { SavedGame } from "./history.ts";
 import { difficultyOf, playstyleOf } from "./botagent.ts";
-import { freshEngine, replay, toSave, undo, undoToActionStart } from "./history.ts";
+import { decisionsIn, eventsKept, freshEngine, replay, toSave, undo, undoToActionStart } from "./history.ts";
 import type { GameResult } from "./results.ts";
 import { resultFrom } from "./results.ts";
 
@@ -75,12 +78,12 @@ export interface GameHistory {
   restart(): Promise<void>;
   /**
    * Where a rewind of this kind WOULD land, without going there: how many
-   * commands and events the game would have. A shared game asks the table
+   * decisions (`decisionsIn`) and how many of today's events would be left. A shared game asks the table
    * first and shows each player how far back it reaches, as an event count,
    * so the preview sends no new text (docs/meialua-ideas-design.md §2.1).
    * Optional, so a history with no preview keeps the interface.
    */
-  rewindTarget?(kind: RewindKind): { commands: number; events: number };
+  rewindTarget?(kind: RewindKind): { decisions: number; events: number };
   /** Setup + command log — replays to this exact position anywhere. */
   snapshot(): SavedGame;
   load(save: SavedGame): Promise<void>;
@@ -530,6 +533,33 @@ export class LocalTransport implements GameTransport {
    *  §9.4.9). */
   concede(winner: SeatId): Promise<void> {
     return this.choose(concedeTo(winner));
+  }
+
+  /**
+   * Turn "Play cards by hand" on or off for the whole table: the host's
+   * switch for built cards (docs/hand-play-built-cards-design.md §7). A
+   * guest's transport has no such method, and no message asks for it. The
+   * current setting is `handPlayBuiltOn(view())`, never a stored preference.
+   * The Settings switch calls this.
+   *
+   * The question on the table stays the same question (`seq` is unchanged),
+   * so whatever is being timed on it runs on:
+   * - A bot's held move, or the opening beat, keeps its timer. Stepping here
+   *   would cut the pause short and move the bot at the click.
+   * - The pass clock keeps its time, and a Wait that was used stays used.
+   * - A waiting auto-pass keeps its wait, unless the seat now has something
+   *   to play. A seat left with a lone pass starts waiting.
+   */
+  setHandPlay(on: boolean): void {
+    if (this.closed || !this.engine.decision()) return;
+    if (handPlayBuiltOn(this.engine.state) === on) return;
+    this.engine.choose(on ? HAND_PLAY_ON : HAND_PLAY_OFF);
+    if (this.pump === null) {
+      const dp = this.engine.decision();
+      if (dp && !this.agents[dp.seat] && !this.autoPassOption(dp)) this.cancelPump();
+      this.pumpLoop();
+    }
+    this.emit();
   }
 
   /** The table is left: no clock, bot or pass fires after this. */
@@ -1037,9 +1067,10 @@ export class LocalTransport implements GameTransport {
   }
 
   readonly history: GameHistory = {
-    canUndo: () => this.engine.state.commandLog.length > 0,
+    canUndo: () => decisionsIn(this.engine.state.commandLog) > 0,
     undo: async (count = 1) => {
-      this.engine = undo(this.setup, this.commands(), count);
+      const before = this.commands();
+      this.engine = undo(this.setup, before, count);
       this.recorded = false;
       // EVERY PATH THAT REPLACES THE ENGINE drops the pass clock, because
       // the decision seq it is keyed on can come round again attached to a
@@ -1051,15 +1082,16 @@ export class LocalTransport implements GameTransport {
       // Wait record goes with it (`resetPassClock`): a rewound decision is
       // a fresh one, with its Wait to press (§4.7).
       this.resetPassClock();
-      this.rewindPastAutomatic();
+      this.rewindPastAutomatic(before);
       this.stepAutomatic();
       this.emit();
     },
     undoToActionStart: async () => {
-      this.engine = undoToActionStart(this.setup, this.commands());
+      const before = this.commands();
+      this.engine = undoToActionStart(this.setup, before);
       this.recorded = false;
       this.resetPassClock();
-      this.rewindPastAutomatic();
+      this.rewindPastAutomatic(before);
       this.stepAutomatic();
       this.emit();
     },
@@ -1071,7 +1103,9 @@ export class LocalTransport implements GameTransport {
       // A restart IS a new game — it deals the same setup from the top —
       // so it re-arms the opening beat, exactly as the deal did. Undo and
       // load do not: those land mid-game, where a hold before the next
-      // move would read as the rewind having broken something.
+      // move would read as the rewind having broken something. For the same
+      // reason, "Play cards by hand" is off again, as in every new game
+      // (docs/hand-play-built-cards-design.md §12, question 4).
       this.openingOwed = this.openingDelayMs > 0;
       this.stepAutomatic();
       this.emit();
@@ -1079,17 +1113,18 @@ export class LocalTransport implements GameTransport {
     // THE SAME WALK the rewind takes, on a throwaway engine, so the count
     // the table is shown is the count the rewind lands on.
     rewindTarget: (kind: RewindKind) => {
+      const before = this.commands();
       const engine =
         kind === "restart"
           ? freshEngine(this.setup)
           : this.pastAutomatic(
               kind === "undo"
-                ? undo(this.setup, this.commands(), 1)
-                : undoToActionStart(this.setup, this.commands()),
+                ? undo(this.setup, before, 1)
+                : undoToActionStart(this.setup, before),
             );
       return {
-        commands: engine.state.commandLog.length,
-        events: engine.state.eventLog.length,
+        decisions: decisionsIn(engine.state.commandLog),
+        events: eventsKept(before, engine.state),
       };
     },
     // WHO THE BOTS WERE goes in the save, because only this side knows.
@@ -1479,9 +1514,9 @@ export class LocalTransport implements GameTransport {
    * decision would land right back where it started and the button would
    * look broken. Keep stepping back until a human is being asked something.
    */
-  private rewindPastAutomatic(): void {
+  private rewindPastAutomatic(before: readonly CommandLogEntry[]): void {
     this.engine = this.pastAutomatic(this.engine);
-    this.dropReasonsAfter(this.engine.state.eventLog.length);
+    this.dropReasonsAfter(eventsKept(before, this.engine.state));
   }
 
   /** The walk itself, on any engine — `history.rewindTarget` previews a
@@ -1492,7 +1527,9 @@ export class LocalTransport implements GameTransport {
       if (!dp) return engine;
       if (!this.agents[dp.seat] && !this.autoPassOption(dp, engine.state)) return engine;
       const commands = [...engine.state.commandLog];
-      if (commands.length === 0) return engine;
+      // Decisions, not commands: `undo` puts the "Play cards by hand" switch
+      // back, so the log may never be empty and this would never end.
+      if (decisionsIn(commands) === 0) return engine;
       engine = undo(this.setup, commands, 1);
     }
   }

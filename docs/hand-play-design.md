@@ -28,7 +28,8 @@ applies today:
   `tests/cards/no-partial-cards.test.ts` and `widenedCrypt` still
   enforce it, unchanged.
 - **Whole cards only** tables, the default, play exactly as they do
-  today.
+  today, unless the host turns on hand play for built cards
+  (`hand-play-built-cards-design.md`).
 
 But **Any card** tables (§3) deal cards that aren't whole. The rule's
 own words, "all cards added to this platform working at 100%", can be
@@ -156,6 +157,10 @@ It's in the setup rather than in preferences, because it changes the
 rules, and a replay must know it. `SavedGame` already holds the setup,
 so a save records it for free.
 
+The "Play cards by hand" switch for built cards changes the rules too,
+but it can change during a game, so it's a logged command instead
+(`hand-play-built-cards-design.md` §7).
+
 The lobby shows the setting on every table, and the table shows it in
 its header, so nobody joins an Any card game by surprise.
 
@@ -170,6 +175,8 @@ bot moves with cards the engine didn't enforce. So:
   a clan that isn't open.
 - **A bot is never offered a hand tool**, because only the card's player
   gets the window.
+- **A bot never plays a built card by hand:** `botOptions` drops those
+  plays too (`hand-play-built-cards-design.md` §9).
 - **A bot can be the TARGET** of a hand-played card. The player applies
   the effect, and the bot plays on from the state that results.
 - **The AI must survive seeing one.** A hand-played card has no handler,
@@ -177,6 +184,10 @@ bot moves with cards the engine didn't enforce. So:
   item for the build (§9, step 3).
 
 ## 5. Where a hand-played card's data comes from
+
+For a built card played by hand, the source is the generated file
+`src/cards/hand-built.json` (`hand-play-built-cards-design.md` §3). For
+an unbuilt card, it's the deck, as follows.
 
 The engine must never import `catalog.json`. A crypt card already solves
 this: `importDeck` builds a `CryptCardDef` for each crypt card, and the

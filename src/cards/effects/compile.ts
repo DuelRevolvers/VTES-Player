@@ -183,7 +183,7 @@ import type {
 import { applyPairPlan, pairMoves, pairPlanned, pairPlanText } from "./pairmoves.ts";
 import { summariseMode } from "./summary.ts";
 import { disciplineName } from "../catalog.ts";
-import type { Refusal, RefusalCode } from "../../engine/refusals.ts";
+import { versionKey, type Refusal, type RefusalCode } from "../../engine/refusals.ts";
 
 // ---------------------------------------------------------------------------
 // Refusals (docs/meialua-ideas-design.md §4.6.1): a gate that drops a minion,
@@ -208,6 +208,33 @@ export function refused(ctx: PlayContext, r: Refusal | null): boolean {
   if (r === null) return false;
   ctx.refuse?.(r);
   return true;
+}
+
+/**
+ * The modes to try, in order. While the loop's body runs on one, each reason
+ * it records also names that version, so a card with another version on offer
+ * can say why this one isn't (docs/meialua-ideas-design.md §4.6.2). Every
+ * loop that asks `modeRefusal` goes through here. When nobody is listening it
+ * is the plain list.
+ */
+function eachMode(ctx: PlayContext, modes: readonly CardMode[]): Iterable<CardMode> {
+  return ctx.refuse ? namedModes(ctx, ctx.refuse, modes) : modes;
+}
+
+function* namedModes(
+  ctx: PlayContext,
+  record: NonNullable<PlayContext["refuse"]>,
+  modes: readonly CardMode[],
+): Generator<CardMode, void> {
+  try {
+    for (const m of modes) {
+      const mode = versionKey(m.level, m.variant);
+      ctx.refuse = (r) => record({ ...r, mode });
+      yield m;
+    }
+  } finally {
+    ctx.refuse = record;
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -242,6 +269,12 @@ export function raiseHandWindow(
     actionId?: string | null;
     beforeBurn?: boolean;
     voter?: MinionId;
+    /** "Gain 3 votes in that referendum" (Vox Senis): the votes tool adds to
+     *  the player's own votes, and no vampire casts them. */
+    ownVotes?: boolean;
+    /** The vampire whose burn the card answers (Reform Body): the torpor
+     *  tool sends it to torpor instead of being burned. */
+    burning?: MinionId;
     pending?: CardInstanceId;
     /** A combat card's window (step 4): its combatant, the window, the
      *  strike being shaped, and what Done needs to rebuild the play. Plain
@@ -266,6 +299,10 @@ export function raiseHandWindow(
      *  Methuselah being bled" (Courier): that Methuselah, and the card the
      *  window's look showed, once it has looked. */
     bled?: { seat: SeatId; looked?: CardInstanceId };
+    /** A built card played by hand: the text that the tools can't do, for
+     *  the window to name, a line for each sentence
+     *  (docs/hand-play-built-cards-design.md §12, question 1). */
+    cantDo?: string;
   },
 ): void {
   const d = args.damage;
@@ -291,11 +328,25 @@ export function raiseHandWindow(
       ...(args.bled ? { bled: args.bled.seat, ...(args.bled.looked ? { bledLooked: args.bled.looked } : {}) } : {}),
       ...(args.beforeBurn ? { beforeBurn: "1" } : {}),
       ...(args.voter ? { voter: args.voter } : {}),
+      ...(args.ownVotes ? { ownVotes: "1" } : {}),
+      ...(args.burning ? { burning: args.burning } : {}),
       ...(args.pending ? { pending: args.pending } : {}),
+      ...(args.cantDo ? { cantDo: args.cantDo } : {}),
       ...(args.combat ?? {}),
     },
     optional: false,
   });
+}
+
+/** What a `handWindow` effect tells the window about its card's text. */
+function printedInWindow(
+  e: Extract<EffectPrimitive, { kind: "handWindow" }>,
+): Pick<Parameters<typeof raiseHandWindow>[1], "damage" | "skipUnlock" | "cantDo"> {
+  return {
+    ...(e.damage ? { damage: e.damage } : {}),
+    ...(e.skipUnlock ? { skipUnlock: true } : {}),
+    ...(e.builtCard?.cantDo ? { cantDo: e.builtCard.cantDo } : {}),
+  };
 }
 
 /** The params of the window that opens after combat ends (§14.13), as
@@ -336,7 +387,7 @@ export function asAnnouncedOpen(ctx: PlayContext, af: ActionFrame): boolean {
     const h = ctx.registry?.[ev.name];
     const types = h?.costTypes?.(ev.mode, undefined) ?? [];
     if (!types.includes("actionModifier") && !types.includes("reaction")) continue;
-    if (h?.playedAsAnnounced?.(ev.mode)) continue;
+    if (h?.playedAsAnnounced?.(ev.mode, ev.variant)) continue;
     return false;
   }
   return true;
@@ -390,7 +441,7 @@ export function interceptNeeded(
  * predicate both readers ask — the polling branch, and the action loop that
  * keeps such a mode out of the action windows.
  */
-function isPollingOnly(e: EffectPrimitive): boolean {
+export function isPollingOnly(e: EffectPrimitive): boolean {
   return POLLING_ONLY_EFFECTS.has(e.kind) || (e.kind === "handWindow" && e.polling === true);
 }
 
@@ -2656,6 +2707,19 @@ function applyReferendumPayout(
   const rf = ops.state.frames.find((f) => f.kind === "referendum");
   if (rf?.kind !== "referendum") return;
   const margin = rf.margin ?? 0;
+  if (e.kind === "handWindow") {
+    // A built card played by hand: its player applies the payout. No action
+    // is left for the window to touch
+    // (docs/hand-play-built-cards-design.md §3).
+    raiseHandWindow(ops, {
+      seat: play.seat,
+      cardName: play.card.name,
+      cardId: play.card.id,
+      actor: play.minion,
+      ...printedInWindow(e),
+    });
+    return;
+  }
   if (e.kind === "burnActingSeatPool") {
     // "The controller of the acting vampire burns N pool" (Political
     // Backlash). A referendum's acting seat is its caller's; there is no
@@ -2727,10 +2791,11 @@ function referendumPayoutOptions(
   const margin = rf.margin ?? 0;
   const out: LegalOption[] = [];
   for (const e of mode.effects) {
-    if (e.kind === "autoPassNextNow") {
+    if (e.kind === "autoPassNextNow" || e.kind === "handWindow") {
       // No margin condition and nothing to choose (Cryptic Rider): the
       // window itself is the card's whole "only usable on a successful
-      // referendum".
+      // referendum". The same for a built card played by hand, whose player
+      // applies the payout.
       out.push(makeOption(spec, card, caller, mode, {}));
     } else if (e.kind === "bloodPerVoteMargin") {
       if (margin <= 0) continue;
@@ -2948,8 +3013,19 @@ function combinedMode(spec: CardSpec, m: MinionState): CardMode {
   return {
     level: "basic",
     discipline: null,
-    effects: clausesFor(spec, m).flatMap((mode) => mode.effects),
+    effects: oneHandWindow(clausesFor(spec, m).flatMap((mode) => mode.effects)),
   };
+}
+
+/** Each clause of a built card played by hand has its hand window; the
+ *  clauses together get one, which names what the tools can't do for all of
+ *  them. */
+function oneHandWindow(effects: EffectPrimitive[]): EffectPrimitive[] {
+  const windows = effects.flatMap((e) => (e.kind === "handWindow" ? [e] : []));
+  const first = windows[0];
+  if (!first || windows.length === 1) return effects;
+  const cantDo = [...new Set(windows.map((w) => w.builtCard?.cantDo ?? "").filter((t) => t !== ""))].join("\n");
+  return [...effects.filter((e) => e.kind !== "handWindow"), { ...first, builtCard: { ...first.builtCard, cantDo } }];
 }
 
 /** The printed clauses of a `multiDiscipline` card that this minion gets. */
@@ -4276,7 +4352,11 @@ function compileActionCard(spec: CardSpec): CardHandler {
       const fromTorpor = spec.usable.includes("byTorporVampire");
       const torporOpts = {
         allowLocked: spec.usable.includes("alsoByLockedMinion"),
-        leavesTorpor: spec.modes.some((md) => md.effects.some((e) => e.kind === "leaveTorpor")),
+        leavesTorpor: spec.modes.some((md) =>
+          md.effects.some(
+            (e) => e.kind === "leaveTorpor" || (e.kind === "handWindow" && e.builtCard?.leavesTorpor === true),
+          ),
+        ),
       };
       const torporTax = fromTorpor ? torporActionTax(ctx.state) : 0;
       // "Only usable by a LOCKED vampire" (Force of Will).
@@ -4355,7 +4435,7 @@ function compileActionCard(spec: CardSpec): CardHandler {
         }
         // "Requires a prince or justicar" / "…an Anarch" etc.
         if (refused(ctx, requirementRefusal(m, spec))) continue;
-        for (const mode of modesFor(spec, m)) {
+        for (const mode of eachMode(ctx, modesFor(spec, m))) {
           if (refused(ctx, modeRefusal(m, mode, spec, ctx.state))) continue;
           const bleeds = mode.effects.some((e) => e.kind === "actionBleed");
           // An enhanced bleed is still a bleed action: once per turn (p. 20).
@@ -5414,6 +5494,7 @@ function compileActionCard(spec: CardSpec): CardHandler {
             break;
           }
           case "actionDamageMinion": {
+            if (e.namedOnly) break;
             // "…or retainer" (Shadow Twin), if it's still in play.
             if (e.any && af.targetPermanent) {
               if (ops.controllerOfEntry(af.targetPermanent) !== null) ops.burnRetainerLife(af.targetPermanent, e.amount);
@@ -5843,8 +5924,7 @@ function compileActionCard(spec: CardSpec): CardHandler {
               cardId: af.card.instance.id,
               actionId: af.actionId,
               actor: af.acting,
-              ...(e.damage ? { damage: e.damage } : {}),
-              ...(e.skipUnlock ? { skipUnlock: true } : {}),
+              ...printedInWindow(e),
             });
             break;
           }
@@ -5872,8 +5952,7 @@ function compileActionCard(spec: CardSpec): CardHandler {
               actionId: af.actionId,
               beforeBurn: true,
               actor: af.acting,
-              ...(w.damage ? { damage: w.damage } : {}),
-              ...(w.skipUnlock ? { skipUnlock: true } : {}),
+              ...printedInWindow(w),
             });
           },
         }
@@ -6156,7 +6235,9 @@ function alsoByLocked(spec: CardSpec, mode: CardMode): boolean {
 
 /** The "[REFLEX] Cancel a frenzy card played on this vampire" line. */
 function isFrenzyReflex(mode: CardMode): boolean {
-  return mode.effects.some((e) => e.kind === "cancelFrenzyOnSelf");
+  return mode.effects.some(
+    (e) => e.kind === "cancelFrenzyOnSelf" || (e.kind === "handWindow" && e.builtCard?.gate?.kind === "cancelFrenzyOnSelf"),
+  );
 }
 
 /**
@@ -6216,7 +6297,7 @@ function addFrenzyReflex(spec: CardSpec, handler: CardHandler): void {
         continue;
       }
       if (refused(ctx, requirementRefusal(m, spec))) continue;
-      for (const mode of reflexes) {
+      for (const mode of eachMode(ctx, reflexes)) {
         if (refused(ctx, modeRefusal(m, mode, spec, ctx.state))) continue;
         const { blood } = costOf(spec, ctx, m, mode);
         if (m.blood < blood) {
@@ -6230,8 +6311,23 @@ function addFrenzyReflex(spec: CardSpec, handler: CardHandler): void {
   };
   const baseResolve = handler.resolve.bind(handler);
   handler.resolve = (play, ops) => {
-    if (!isFrenzyReflex(modeOf(spec, play.mode, play.params["variant"]))) {
+    const line = modeOf(spec, play.mode, play.params["variant"]);
+    if (!isFrenzyReflex(line)) {
       baseResolve(play, ops);
+      return;
+    }
+    // Played by hand: the window names the frenzy card for the cancel tool.
+    const hand = line.effects.find((e) => e.kind === "handWindow");
+    if (hand?.kind === "handWindow") {
+      const top = ops.state.frames.at(-1);
+      raiseHandWindow(ops, {
+        seat: play.seat,
+        cardName: spec.name,
+        cardId: play.card.id,
+        ...(top?.kind === "cardPlay" && !top.canceled ? { pending: top.card.id } : {}),
+        actor: play.minion,
+        ...printedInWindow(hand),
+      });
       return;
     }
     // A canceled card that isn't an action card has paid its cost, and nothing
@@ -6258,7 +6354,32 @@ function equipmentBarred(state: GameState, cf: CombatFrame, minion: MinionId, ta
   return cardUseBarred(state, cf, cf.acting === minion ? "acting" : "opposing", tags);
 }
 
-function combatWindowFor(mode: CardMode): WindowId | null {
+/**
+ * A line of a built combat card played by hand, as the built line: the same
+ * level, Disciplines, and timing, with the effects that its player applies
+ * by hand put back. Every question about WHEN the line can be played asks
+ * this, so the built version and the by-hand one get one answer. Any other
+ * line is returned as it is.
+ * docs/hand-play-built-cards-design.md §2, "As built (step 5)"
+ */
+function asBuiltLine(mode: CardMode): CardMode {
+  for (const e of mode.effects) {
+    if (e.kind === "handCombat" && e.builtCard) return { ...mode, effects: [...e.builtCard.line] };
+  }
+  return mode;
+}
+
+/** Does this line cancel the block and the combat that the block started,
+ *  built or played by hand (whose window has it as its gate)? */
+function cancelsBlockCombat(mode: CardMode): Extract<EffectPrimitive, { kind: "cancelBlockCombat" }> | null {
+  for (const e of mode.effects) {
+    const it = e.kind === "handWindow" ? e.builtCard?.gate : e;
+    if (it?.kind === "cancelBlockCombat") return it;
+  }
+  return null;
+}
+
+export function combatWindowFor(mode: CardMode): WindowId | null {
   for (const e of mode.effects) {
     switch (e.kind) {
       // A combat card played by hand: its window is DATA, read from the
@@ -6435,7 +6556,8 @@ function combatWindowFor(mode: CardMode): WindowId | null {
  *  strike nor a maneuver, press, or prevention (Infernal Pursuit superior)
  *  fits the determine range, before strikes, and press steps.
  *  docs/brujah-camarilla-design.md §14.6, reading 3 */
-function combatWindowsFor(mode: CardMode): WindowId[] {
+function combatWindowsFor(played: CardMode): WindowId[] {
+  const mode = asBuiltLine(played);
   if (mode.effects.some((e) => e.kind === "extraOnReplace")) {
     return ["combat.range", "combat.beforeStrikes", "combat.press"];
   }
@@ -6483,7 +6605,7 @@ function strikeManeuverOf(mode: CardMode): { reaches: boolean; onlyToClose: bool
 /** Does this effect choose the minion's strike? An additional strike, an
  *  aim and a swapped order share the step and don't
  *  (`CardHandler.setsStrike`). */
-function setsStrike(e: EffectPrimitive): boolean {
+export function setsStrike(e: EffectPrimitive): boolean {
   switch (e.kind) {
     // A line with an additional strike opens in the same step.
     case "handCombat":
@@ -6566,6 +6688,8 @@ function outsidePreventOptions(
   cf: CombatFrame,
   v: MinionState,
   mode: CardMode,
+  /** Played by hand: the blood an effect burns is its player's to burn. */
+  byHand: boolean,
 ): LegalOption[] {
   const eff = mode.effects.find((e) => e.kind === "preventForOther") as
     | Extract<EffectPrimitive, { kind: "preventForOther" }>
@@ -6586,7 +6710,7 @@ function outsidePreventOptions(
   if (victims.length === 0) refuse(ctx, "target", "no damage to prevent");
   const out: LegalOption[] = [];
   for (const victim of victims) {
-    if (eff.perBlood) {
+    if (eff.perBlood && !byHand) {
       const most = Math.min(eff.perBlood.max, v.blood - costOf(spec, ctx, v, mode).blood);
       if (most < 0) refuse(ctx, "cost", `${costOf(spec, ctx, v, mode).blood} blood`);
       for (let x = 0; x <= most; x++) {
@@ -6645,6 +6769,11 @@ function handCombatRefusal(
     }
     case "combat.beforeRange":
     case "combat.beforeStrikes":
+    // Only a built card's line is played in these, and the built line's own
+    // gates answer for it (`asBuiltLine`).
+    case "combat.beforeResolution":
+    case "combat.endOfRound":
+    case "card.asPlayed":
       return null;
   }
 }
@@ -6690,7 +6819,8 @@ function compileCombatCard(spec: CardSpec): CardHandler {
       // combatant; its controller may well be one.
       // docs/outside-combat-design.md
       const outside: LegalOption[] = [];
-      for (const mode of spec.modes) {
+      for (const printed of eachMode(ctx, spec.modes)) {
+        const mode = asBuiltLine(printed);
         const needsUnlocked = mode.usable?.includes("byOutsideUnlockedVampire") ?? false;
         const needsReady = mode.usable?.includes("byOutsideVampire") ?? false;
         if (!needsUnlocked && !needsReady) continue;
@@ -6705,7 +6835,7 @@ function compileCombatCard(spec: CardSpec): CardHandler {
           }
           if (refused(ctx, requirementRefusal(v, spec))) continue;
           if (refused(ctx, modeRefusal(v, mode, spec, ctx.state))) continue;
-          outside.push(...outsidePreventOptions(spec, card, ctx, cf, v, mode));
+          outside.push(...outsidePreventOptions(spec, card, ctx, cf, v, mode, mode !== printed));
           // "Put this card on a Nosferatu IN COMBAT. … You may play this
           // card even if you are not involved in the current combat."
           // The bearer is a combatant, not this vampire, so it rides in
@@ -6782,7 +6912,15 @@ function compileCombatCard(spec: CardSpec): CardHandler {
       // (docs/hand-play-design.md §14.17.9, fixed §14.17.13).
       const inThisWindow = (x: CardMode): boolean => combatWindowsFor(x).includes(ctx.window);
       const modeInThisWindow = spec.modes.some(inThisWindow);
-      for (const mode of spec.modes) {
+      for (const printed of eachMode(ctx, spec.modes)) {
+        // A built card's line played by hand meets every gate of the built
+        // line that is its timing, its limit, or a bar on it. `byHand`
+        // leaves out the rest: whether the effect has a target or anything
+        // to do, and the blood that an effect burns. A line that puts the
+        // card in play has all of them, because the entry is the built one.
+        // docs/hand-play-built-cards-design.md §2, "As built (step 5)"
+        const mode = asBuiltLine(printed);
+        const byHand = mode !== printed && !printed.effects.some((e) => e.kind === "handCombat" && e.builtCard?.enters);
         if (!inThisWindow(mode)) {
           if (!modeInThisWindow) refuse(ctx, "window");
           continue;
@@ -6821,14 +6959,14 @@ function compileCombatCard(spec: CardSpec): CardHandler {
         if (incap?.kind === "strikeIncapacitate" && (incap.vampireOnly || incap.allyOnly)) {
           const opp = findMinion(ctx.state, side === "acting" ? cf.opposing : cf.acting);
           const wanted = incap.vampireOnly ? "vampire" : "ally";
-          if (opp?.kind !== wanted) {
+          if (opp?.kind !== wanted && !byHand) {
             refuse(ctx, "target", `an opposing ${wanted}`);
             continue;
           }
           // "The bearer cannot … be the target of cards requiring …
           // Dementation" (Martinelli's Ring): the opposing vampire is what
           // Coma is used on. docs/malkavian-design.md §10.2
-          if (bearerBarsCard(opp, specRequirement(spec))) {
+          if (opp && bearerBarsCard(opp, specRequirement(spec))) {
             refuse(ctx, "barred");
             continue;
           }
@@ -6972,7 +7110,7 @@ function compileCombatCard(spec: CardSpec): CardHandler {
         // minion cannot afford to burn the blood" [ANK 20210226].
         const hands = mode.effects.find((e) => e.kind === "handStrikesAggravated");
         const burn = hands?.kind === "handStrikesAggravated" ? (hands.bloodCost ?? 0) : 0;
-        if (burn > 0) {
+        if (burn > 0 && !byHand) {
           const needed = costOf(spec, ctx, m, mode).blood + burn;
           if (m.blood < needed) {
             refuse(ctx, "cost", `${needed} blood`);
@@ -7077,7 +7215,7 @@ function compileCombatCard(spec: CardSpec): CardHandler {
               // top of the card's cost, so it gates the option (§2).
               const ce = mode.effects.find((e) => e.kind === "strikeCombatEnds");
               const extra = ce?.kind === "strikeCombatEnds" ? (ce.bloodCost ?? 0) : 0;
-              if (extra > 0 && m.blood < costOf(spec, ctx, m, mode).blood + extra) {
+              if (extra > 0 && !byHand && m.blood < costOf(spec, ctx, m, mode).blood + extra) {
                 refuse(ctx, "cost", `${costOf(spec, ctx, m, mode).blood + extra} blood`);
                 continue;
               }
@@ -7120,7 +7258,7 @@ function compileCombatCard(spec: CardSpec): CardHandler {
                 refuse(ctx, "limit", "one limited additional strike each round");
                 continue;
               }
-              if (addl.perBloodX) {
+              if (addl.perBloodX && !byHand) {
                 // "Burn X blood to get X additional strikes" — X beyond the
                 // card's own blood cost.
                 const maxX = m.blood - costOf(spec, ctx, m, mode).blood;
@@ -7137,7 +7275,8 @@ function compileCombatCard(spec: CardSpec): CardHandler {
             const hb = mode.effects.find((x) => x.kind === "strikeHandBonus");
             // "Cannot use equipment" (Terror Frenzy), or weapons (Count
             // Germaine): neither weapon clause.
-            const mayArm = !equipmentBarred(ctx.state, cf, m.id, ["weapon"]);
+            // By hand, no tool strikes with a weapon in play.
+            const mayArm = !byHand && !equipmentBarred(ctx.state, cf, m.id, ["weapon"]);
             if (hb?.kind === "strikeHandBonus" && hb.orMeleeWeapon && mayArm) {
               for (const p of m.attached) {
                 if (!p.tags.includes("weapon") || !p.tags.includes("melee")) continue;
@@ -7196,6 +7335,10 @@ function compileCombatCard(spec: CardSpec): CardHandler {
                 refuse(ctx, "barred");
                 break;
               }
+              if (byHand) {
+                options.push(makeOption(spec, card, m, mode, {}));
+                break;
+              }
               const before = options.length;
               if (foe?.kind === "ally" && !minionHasTag(foe, burnOne.notTag)) {
                 options.push(makeOption(spec, card, m, mode, {}));
@@ -7214,6 +7357,7 @@ function compileCombatCard(spec: CardSpec): CardHandler {
             // option per weapon; with none there is nothing to choose and
             // the card is not offered at all.
             if (
+              !byHand &&
               mode.effects.some(
                 (x) => x.kind === "strikeWeaponCost" || x.kind === "strikeWeaponDamage",
               )
@@ -7231,7 +7375,7 @@ function compileCombatCard(spec: CardSpec): CardHandler {
             // Glimmer) — one option per affordable X, the `prevent` shape (§2).
             {
               const sdx = mode.effects.find((x) => x.kind === "strikeDamage");
-              if (sdx?.kind === "strikeDamage" && sdx.perBloodX) {
+              if (sdx?.kind === "strikeDamage" && sdx.perBloodX && !byHand) {
                 const maxX = Math.max(0, m.blood - costOf(spec, ctx, m, mode).blood);
                 for (let x = 0; x <= maxX; x++) {
                   options.push(makeOption(spec, card, m, mode, { x: String(x) }));
@@ -7256,7 +7400,7 @@ function compileCombatCard(spec: CardSpec): CardHandler {
                 refuse(ctx, "barred", m.name);
                 break;
               }
-              if (strip) {
+              if (strip && !byHand) {
                 const foe = findMinion(ctx.state, side === "acting" ? cf.opposing : cf.acting);
                 // Destroying takes any EQUIPMENT; stealing takes a WEAPON.
                 const wants =
@@ -7320,7 +7464,7 @@ function compileCombatCard(spec: CardSpec): CardHandler {
               // "The card cannot be played if the minion cannot afford to
               // burn the blood" [ANK 20210226] — a gate on the OPTION,
               // which is what that ruling means in a legal-move engine.
-              if (m.blood < (cc.bloodCost ?? 0)) {
+              if (!byHand && m.blood < (cc.bloodCost ?? 0)) {
                 refuse(ctx, "cost", `${cc.bloodCost ?? 0} blood`);
                 continue;
               }
@@ -7333,7 +7477,7 @@ function compileCombatCard(spec: CardSpec): CardHandler {
               !pending ||
               pending.isStrike !== true ||
               pending.minion !== foe ||
-              m.blood < cs.bloodCost
+              (!byHand && m.blood < cs.bloodCost)
             ) {
               if (!pending || pending.isStrike !== true || pending.minion !== foe) {
                 refuse(ctx, "target", "no opposing strike card to cancel");
@@ -7403,10 +7547,11 @@ function compileCombatCard(spec: CardSpec): CardHandler {
                 else refuse(ctx, "barred", "cannot press to continue");
                 continue;
               }
-              options.push(makeOption(spec, card, m, mode, { press: "continue" }));
+              // By hand, the press tool's own window asks which way.
+              options.push(makeOption(spec, card, m, mode, byHand ? {} : { press: "continue" }));
             } else if (!press.continueOnly && !pressBarred(cf, side, false)) {
               // Cancel the standing press to continue (p. 32).
-              options.push(makeOption(spec, card, m, mode, { press: "cancel" }));
+              options.push(makeOption(spec, card, m, mode, byHand ? {} : { press: "cancel" }));
             } else if (press.continueOnly) {
               refuse(ctx, "other", "only to continue combat");
             } else {
@@ -7443,7 +7588,7 @@ function compileCombatCard(spec: CardSpec): CardHandler {
             // one option per legal (hand card × version × payment split),
             // all of it in the option id (docs/play-from-hand-design.md).
             const from = mode.effects.find((e) => e.kind === "playFromHand");
-            if (from?.kind === "playFromHand") {
+            if (from?.kind === "playFromHand" && !byHand) {
               const before = options.length;
               for (const c of playFromHandChoices(ctx, from, m)) {
                 options.push(makeOption(spec, card, m, mode, c.params));
@@ -7550,7 +7695,7 @@ function compileCombatCard(spec: CardSpec): CardHandler {
           }
           case "combat.beforeResolution": {
             if (mode.effects.some(makesHandsAggravated)) {
-              if (!handStrikeChosen(cf, side)) {
+              if (!byHand && !handStrikeChosen(cf, side)) {
                 refuse(ctx, "other", "needs a hand strike");
                 continue;
               }
@@ -7653,7 +7798,7 @@ function compileCombatCard(spec: CardSpec): CardHandler {
                 refuse(ctx, "window", "an about-to-end card was played");
                 continue;
               }
-              if (m.blood < (restart.bloodCost ?? 0)) {
+              if (!byHand && m.blood < (restart.bloodCost ?? 0)) {
                 refuse(ctx, "cost", `${restart.bloodCost ?? 0} blood`);
                 continue;
               }
@@ -7701,6 +7846,17 @@ function compileCombatCard(spec: CardSpec): CardHandler {
             // Fortitude" — a gate on the OPTION, so the card is never
             // offered against damage it cannot touch (§3).
             if (blockedByNoPrevent(mode, pd)) { refuse(ctx, "barred", "this damage"); continue; }
+            // By hand, what the line would do to THIS damage isn't asked. X
+            // is still the card's cost [LSJ 19970224], so it's still chosen
+            // here, and priced.
+            if (byHand) {
+              const x = mode.effects.some((e) => e.kind === "prevent" && e.perBloodX);
+              for (let n = 0; n <= (x ? m.blood : 0); n++) {
+                if (m.blood < costOf(spec, ctx, m, mode, null, n).blood) break;
+                options.push(makeOption(spec, card, m, mode, x ? { x: String(n) } : {}));
+              }
+              break;
+            }
             // "Prevent ALL damage from the opposing minion's strike"
             // (Touch of Valeren basic combat) and "…all damage from their
             // strikes THIS ROUND" (Rolling with the Punches superior) are
@@ -7818,13 +7974,36 @@ function compileCombatCard(spec: CardSpec): CardHandler {
             // hand a strike to `chooseCardStrike` rides in the window.
             if (!play.minion) break;
             const variant = play.params["variant"];
+            // A built card's line: what it says besides its effect. "No more
+            // than one ammo card can be used on a gun each combat" and "one
+            // aim each strike" count this card, so the gun and the strike are
+            // marked with it, and nothing it does is on the mark.
+            const built = e.builtCard;
+            const kinds = new Set((built?.line ?? []).map((x) => x.kind));
+            const mark = { cardId: play.card.id, cardName: play.card.name };
+            if (kinds.has("loadAmmo")) ops.loadAmmo(play.params["gun"] ?? "", { cardId: mark.cardId, name: mark.cardName });
+            if (kinds.has("aimRider")) ops.addAimRider(play, mark);
+            // Played in another card's as-played window, the window names
+            // that card for the cancel tool, as a modifier's does.
+            const top = ops.state.frames.at(-1);
+            const pending = e.window === "card.asPlayed" && top?.kind === "cardPlay" && !top.canceled ? top.card.id : undefined;
+            // "To use a maneuver from a strike card, the minion plays the
+            // strike card during this step" (p. 29): Done makes the
+            // maneuver, once there's a strike to hold.
+            const cf = [...ops.state.frames].reverse().find((f) => f.kind === "combat");
+            const forManeuver = built !== undefined && e.strike === true && cf?.step === "range";
             raiseHandWindow(ops, {
               seat: play.seat,
               cardName: spec.name,
               cardId: play.card.id,
+              ...(pending !== undefined ? { pending } : {}),
+              ...(built?.cantDo ? { cantDo: built.cantDo } : {}),
               combat: {
-                combatant: play.minion,
+                // "Prevent 1 damage to a minion in combat", by a vampire
+                // outside it: the tools reach the minion that was chosen.
+                combatant: play.params["victim"] ?? play.minion,
                 window: e.window,
+                ...(forManeuver ? { forManeuver: "1" } : {}),
                 ...(play.mode ? { mode: play.mode } : {}),
                 ...(variant !== undefined ? { variant } : {}),
                 ...(mode.discipline !== null ? { disciplines: modeDisciplines(mode).join(",") } : {}),
@@ -8602,6 +8781,19 @@ function effectsRefusal(
 ): Refusal | null {
   for (const e of effects) {
     switch (e.kind) {
+      case "handWindow": {
+        // A built card played by hand: its built effects aren't here to keep
+        // it to its printed timing, so the one that does is asked instead
+        // (docs/hand-play-built-cards-design.md §2, "As built").
+        if (!e.builtCard) break;
+        if (ctx.window === "card.asPlayed" && !e.asPlayed && !isWake(e)) return { code: "window" };
+        // A wake's own gate is "this minion is locked", which only asks
+        // whether it would do something: its timing is the window above.
+        const gate = isWake(e) ? undefined : e.builtCard.gate;
+        const why = gate ? effectsRefusal([gate], ctx, af, minion) : null;
+        if (why) return why;
+        break;
+      }
       case "noBloodHunt":
         // Rebirth with no hunt due and nobody to unlock would do nothing
         // (docs/futile-options-design.md).
@@ -8641,7 +8833,7 @@ function effectsRefusal(
         // Stealth only "when needed": an ongoing block attempt whose
         // blocker currently has enough intercept (p. 26).
         const ba = ctx.blockAttempt;
-        if (!ba) return { code: "window", detail: "no block attempt" };
+        if (!ba) return { code: "window", detail: "stealth not needed: no block attempt" };
         if (!stealthNeeded(ctx.state, af, ba)) {
           return { code: "window", detail: "stealth not needed" };
         }
@@ -8671,7 +8863,7 @@ function effectsRefusal(
         // Intercept only "when needed", and only by the blocking minion
         // itself (p. 26).
         const ba = ctx.blockAttempt;
-        if (!ba) return { code: "window", detail: "no block attempt" };
+        if (!ba) return { code: "window", detail: "intercept not needed: no block attempt" };
         if (ba.blocker !== minion.id) return { code: "actor", detail: "the blocking minion" };
         if (!interceptNeeded(ctx.state, af, ba, minion.id)) {
           return { code: "window", detail: "intercept not needed" };
@@ -8683,7 +8875,7 @@ function effectsRefusal(
         // when needed (p. 26), so the one minion it can help is the one
         // attempting the block — and the reactor is someone else.
         const ba = ctx.blockAttempt;
-        if (!ba) return { code: "window", detail: "no block attempt" };
+        if (!ba) return { code: "window", detail: "intercept not needed: no block attempt" };
         if (ba.blocker === minion.id) return { code: "actor", detail: "not the blocking minion" };
         const blocker = findMinion(ctx.state, ba.blocker);
         if (!blocker || !isReady(blocker)) return { code: "target", detail: "a ready blocking minion" };
@@ -8921,12 +9113,17 @@ function effectsRefusal(
   return null;
 }
 
+/** A wake, or a built wake played by hand, whose window keeps it as its
+ *  `gate`. Waking somebody ELSE is still a wake (Shadow Sentinel's
+ *  superior). */
+function isWake(e: EffectPrimitive): boolean {
+  if (e.kind === "handWindow") return e.builtCard?.gate !== undefined && isWake(e.builtCard.gate);
+  return e.kind === "wake" || e.kind === "wakeOther";
+}
+
 function compileModifierOrReaction(spec: CardSpec): CardHandler {
-  // p. 7 allows wakes in another card's as-played window. Waking somebody
-  // ELSE is still a wake, so Shadow Sentinel's superior belongs there too.
-  const hasWake = spec.modes.some((m) =>
-    m.effects.some((e) => e.kind === "wake" || e.kind === "wakeOther"),
-  );
+  // p. 7 allows wakes in another card's as-played window.
+  const hasWake = spec.modes.some((m) => m.effects.some(isWake));
 
   const handler: CardHandler = {
     name: spec.name,
@@ -8963,11 +9160,9 @@ function compileModifierOrReaction(spec: CardSpec): CardHandler {
         // modifiers and both say "play before combat", which in this
         // engine is the first window of the combat the block produced.
         // docs/no-combat-design.md §1
-        const cbcMode = spec.modes.find((mo) =>
-          mo.effects.some((e) => e.kind === "cancelBlockCombat"),
-        );
+        const cbcMode = spec.modes.find((mo) => cancelsBlockCombat(mo) !== null);
         if (cbcMode && cf?.fromBlock && cf.round === 1 && ctx.seat === cf.actingSeat) {
-          const eff = cbcMode.effects.find((e) => e.kind === "cancelBlockCombat");
+          const eff = cancelsBlockCombat(cbcMode);
           const actor = findMinion(ctx.state, cf.acting);
           const blocker = findMinion(ctx.state, cf.opposing);
           if (!actor || !blocker) return refuseAll(ctx, "actor");
@@ -8975,8 +9170,7 @@ function compileModifierOrReaction(spec: CardSpec): CardHandler {
           const cbcCost = costOf(spec, ctx, actor, cbcMode).blood;
           if (actor.blood < cbcCost) return refuseAll(ctx, "cost", `${cbcCost} blood`);
           if (
-            eff?.kind === "cancelBlockCombat" &&
-            eff.requiresSameClanBlocker &&
+            eff?.requiresSameClanBlocker &&
             (blocker.kind !== "vampire" ||
               blocker.clan === null ||
               blocker.clan !== actor.clan)
@@ -9006,7 +9200,7 @@ function compileModifierOrReaction(spec: CardSpec): CardHandler {
               refuse(ctx, "actor", "a ready unlocked minion");
               continue;
             }
-            for (const em of entryModes) {
+            for (const em of eachMode(ctx, entryModes)) {
               if (refused(ctx, modeRefusal(m, em, spec, ctx.state))) continue;
               const emCost = costOf(spec, ctx, m, em).blood;
               if (m.blood < emCost) {
@@ -9037,11 +9231,14 @@ function compileModifierOrReaction(spec: CardSpec): CardHandler {
         // "Only usable by a VAMPIRE who successfully blocks" (Veil of Silence).
         if (spec.usable.includes("byVampire") && m.kind !== "vampire") return refuseAll(ctx, "actor", "vampire");
         const abrOptions: LegalOption[] = [];
-        for (const abrMode of abrModes) {
+        for (const abrMode of eachMode(ctx, abrModes)) {
           // The cards that undo the blocker's lock need one to undo. Cardinal
           // Sin doesn't: Read the Winds can leave its blocker unlocked.
           const onBlocked = abrMode.effects.some((e) => e.kind === "attachToBlockedActor");
-          if (!onBlocked && !m.locked) {
+          // A built card played by hand doesn't ask whether its effect would
+          // do something now (docs/hand-play-built-cards-design.md §2).
+          const builtByHand = abrMode.effects.some((e) => e.kind === "handWindow" && e.builtCard !== undefined);
+          if (!onBlocked && !builtByHand && !m.locked) {
             refuse(ctx, "actor", "locked blocker");
             continue;
           }
@@ -9148,10 +9345,14 @@ function compileModifierOrReaction(spec: CardSpec): CardHandler {
           );
         }
         if (candidates.length === 0) refuse(ctx, "actor");
+        // "Requires a prince, justicar or Inner Circle member" (Closed
+        // Session, played by hand): what `restrictMode` asks above. No other
+        // card here has a requirement on its Methuselah.
+        if (refused(ctx, controllerRefusal(ctx.state, ctx.seat, spec))) return [];
         const voteOptions: LegalOption[] = [];
         for (const m of candidates) {
           if (refused(ctx, requirementRefusal(m, spec))) continue;
-          for (const mode of voteModes) {
+          for (const mode of eachMode(ctx, voteModes)) {
             if (refused(ctx, modeRefusal(m, mode, spec, ctx.state))) continue;
             // The same clause printed on one line only (a card played by
             // hand; no built mode carries it). §9.4 gap 1
@@ -9263,7 +9464,7 @@ function compileModifierOrReaction(spec: CardSpec): CardHandler {
             continue;
           }
           if (refused(ctx, requirementRefusal(m, spec))) continue;
-          for (const mode of spec.modes) {
+          for (const mode of eachMode(ctx, spec.modes)) {
             if (!mode.usable?.includes("whenReferendumFails")) {
               refuse(ctx, "window");
               continue;
@@ -9294,7 +9495,7 @@ function compileModifierOrReaction(spec: CardSpec): CardHandler {
         const caller = findMinion(ctx.state, rf.callingMinion);
         if (!caller) return refuseAll(ctx, "actor", "the calling vampire");
         const out: LegalOption[] = [];
-        for (const mode of spec.modes) {
+        for (const mode of eachMode(ctx, spec.modes)) {
           if (!mode.usable?.includes("afterReferendumPassed")) {
             refuse(ctx, "window");
             continue;
@@ -9527,7 +9728,7 @@ function compileModifierOrReaction(spec: CardSpec): CardHandler {
           refuse(ctx, "limit", "one each action");
           continue;
         }
-        for (const mode of spec.modes) {
+        for (const mode of eachMode(ctx, spec.modes)) {
           // Polling-only modes belong to the branch above; offered here
           // they would resolve with no referendum to touch. This list has
           // now been the source of the same bug three times (modifyVotes,
@@ -10121,12 +10322,15 @@ function compileModifierOrReaction(spec: CardSpec): CardHandler {
       // has no action to touch, and its votes tool grants to the vampire
       // that played it — "This vampire gets +N votes" — as `modifyVotes`
       // does just above.
-      if (mode.effects.some((e) => e.kind === "handWindow" && e.polling)) {
+      const pollingWindow = mode.effects.find((e) => e.kind === "handWindow" && e.polling);
+      if (pollingWindow?.kind === "handWindow") {
+        const { cantDo } = printedInWindow(pollingWindow);
         raiseHandWindow(ops, {
           seat: play.seat,
           cardName: spec.name,
           cardId: play.card.id,
           ...(play.minion !== null ? { voter: play.minion } : {}),
+          ...(cantDo ? { cantDo } : {}),
         });
         return;
       }
@@ -10182,8 +10386,7 @@ function compileModifierOrReaction(spec: CardSpec): CardHandler {
               actionId: af.actionId,
               ...(pending !== undefined ? { pending } : {}),
               actor: play.minion,
-              ...(e.damage ? { damage: e.damage } : {}),
-              ...(e.skipUnlock ? { skipUnlock: true } : {}),
+              ...printedInWindow(e),
             });
             break;
           }
@@ -11927,6 +12130,16 @@ function compileMasterCard(spec: CardSpec): CardHandler {
               seat: play.seat,
               amount: pool <= e.atOrBelow ? e.ifAtOrBelow : e.otherwise,
             });
+          } else if (e.kind === "handWindow") {
+            // Played by hand: its player gains the pool, with the card in
+            // play (docs/hand-play-built-cards-design.md §5).
+            raiseHandWindow(ops, {
+              seat: play.seat,
+              cardName: spec.name,
+              cardId: play.card.id,
+              actor: play.minion,
+              ...printedInWindow(e),
+            });
           }
         }
         const attaches =
@@ -12054,8 +12267,7 @@ function compileMasterCard(spec: CardSpec): CardHandler {
               cardName: spec.name,
               cardId: play.card.id,
               actor: play.minion,
-              ...(e.damage ? { damage: e.damage } : {}),
-              ...(e.skipUnlock ? { skipUnlock: true } : {}),
+              ...printedInWindow(e),
             });
             break;
           case "lockMinion": {
@@ -13688,7 +13900,7 @@ function compileEquipment(spec: CardSpec): CardHandler {
           continue;
         }
         const plain = { level: "basic" as const, discipline: null, effects: [] };
-        for (const mode of spec.modes.length > 0 ? spec.modes : [plain]) {
+        for (const mode of eachMode(ctx, spec.modes.length > 0 ? spec.modes : [plain])) {
           // Equipment that requires a Discipline (Tinglestripe): the level
           // it's equipped at fixes its version (p. 22).
           if (mode.discipline !== null && refused(ctx, modeRefusal(m, mode, spec, ctx.state))) continue;
@@ -14213,7 +14425,7 @@ function permanentActionOptions(
     // to any minion at all. Nothing threw, and the fuzz structurally
     // cannot see a too-permissive option list.
     if (refused(ctx, requirementRefusal(m, spec))) continue;
-    for (const mode of spec.modes) {
+    for (const mode of eachMode(ctx, spec.modes)) {
       if (refused(ctx, modeRefusal(m, mode, spec, ctx.state))) continue;
       // "Only a Methuselah with enough pool can play a card with a pool
       // cost" (p. 9); paid at resolution for action cards.
@@ -15146,7 +15358,7 @@ function compilePoliticalAction(spec: CardSpec): CardHandler {
         // political action prints one mode, so its options are unchanged.
         const modes: CardMode[] =
           spec.modes.length > 0 ? spec.modes : [{ level: "basic", discipline: null, effects: [] }];
-        for (const mode of modes) {
+        for (const mode of eachMode(ctx, modes)) {
           // The Discipline the mode prints, and any card that bars this one
           // by name — the one per-minion gate every other compiler asks
           // (p. 10). Never asked here before: no built political action
@@ -15454,8 +15666,7 @@ function compilePoliticalAction(spec: CardSpec): CardHandler {
             seat: frame.caller,
             cardName: spec.name,
             cardId: frame.cardInstanceId ?? "",
-            ...(primitive.damage ? { damage: primitive.damage } : {}),
-            ...(primitive.skipUnlock ? { skipUnlock: true } : {}),
+            ...printedInWindow(primitive),
           });
           break;
         case "refBurnPerMinion": {
@@ -16297,7 +16508,7 @@ export function compileSpec(spec: CardSpec): CardHandler {
   // "The 'X' in card text refers to the cost of the card" [LSJ 19970224]
   // (Hidden Strength). Every other `perBloodX` is a "burn X blood" effect,
   // which is no part of the price.
-  const xIsCost = (m: CardMode): boolean => m.effects.some((e) => e.kind === "prevent" && e.perBloodX);
+  const xIsCost = (m: CardMode): boolean => asBuiltLine(m).effects.some((e) => e.kind === "prevent" && e.perBloodX);
   if (spec.modes.some(xIsCost)) {
     handler.printedXBlood = (mode, params) =>
       xIsCost(modeOf(spec, mode, params["variant"])) ? Number(params["x"] ?? "0") : 0;
@@ -16362,8 +16573,8 @@ export function compileSpec(spec: CardSpec): CardHandler {
   const asAnn = (rules: UsabilityRule[] | undefined) =>
     (rules ?? []).some((r) => asAnnouncedRules.includes(r));
   if (asAnn(spec.usable) || spec.modes.some((m) => asAnn(m.usable))) {
-    handler.playedAsAnnounced = (mode) =>
-      asAnn(spec.usable) || (spec.modes.length > 0 && asAnn(modeOf(spec, mode, undefined).usable));
+    handler.playedAsAnnounced = (mode, variant) =>
+      asAnn(spec.usable) || (spec.modes.length > 0 && asAnn(modeOf(spec, mode, variant).usable));
   }
   // "The blocking minion's controller can burn 1 pool to cancel this card
   // as it is played" (True Love's Face). Computed from the STATE, not the
@@ -17121,7 +17332,7 @@ export function compileSpec(spec: CardSpec): CardHandler {
             });
             return;
           }
-          ops.emit({ type: "CardBurned", cardId: frame.cardId, name: spec.name });
+          ops.emit({ type: "CardBurned", cardId: frame.cardId, name: spec.name, seat: frame.seat });
         },
       };
     }

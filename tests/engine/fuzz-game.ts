@@ -36,6 +36,7 @@ import {
   rngInt,
   VtesEngine,
 } from "../../src/engine/index.ts";
+import { versionKey } from "../../src/engine/refusals.ts";
 import { makeMinion, testRegistry } from "./fixtures.ts";
 
 /** The built action cards that are "only usable by a locked vampire". */
@@ -2980,6 +2981,20 @@ export function playFuzzGame(
       for (const id of Object.keys(reasons)) {
         if (!hand.includes(id)) {
           throw new Error(`[seed ${seed}] step ${steps}: unplayable names ${id}, not in ${dp.seat}'s hand`);
+        }
+      }
+      // …and a version with a reason is never also on offer, and its card
+      // has another version that is (§4.6.2).
+      for (const [id, why] of Object.entries(dp.modeRefusals ?? {})) {
+        const offered = dp.options.flatMap((o) =>
+          o.kind === "playCard" && o.card === id && o.mode !== null ? [versionKey(o.mode, o.params["variant"])] : [],
+        );
+        const both = Object.keys(why).filter((k) => offered.includes(k));
+        if (!hand.includes(id) || offered.length === 0 || both.length > 0) {
+          throw new Error(
+            `[seed ${seed}] step ${steps}: modeRefusals of ${id} in ${dp.window}: ` +
+              `offered ${offered.join(", ") || "nothing"}, refused ${Object.keys(why).join(", ")}`,
+          );
         }
       }
     }

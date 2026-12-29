@@ -129,18 +129,21 @@ import type {
   EngineOps,
   HandlerRegistry,
   PlayContext,
+  RegistryBuilder,
   VoteGrantTo,
 } from "./handlers.ts";
 import {
   deckGatedIndex,
   isGehennaCard,
   isMinionCardPlay,
+  playedByHand,
+  playedVersion,
   pricedCardOf,
   type DeckGatedWindow,
 } from "./handlers.ts";
 import type { DecisionPoint, LegalOption, WindowId } from "./options.ts";
 import { COST_CREDIT, passOption } from "./options.ts";
-import { RefusalSink, type Refusal } from "./refusals.ts";
+import { RefusalSink, versionKey, type Refusal } from "./refusals.ts";
 import type {
   ActionFrame,
   ActionKind,
@@ -200,6 +203,7 @@ import type {
 } from "./state.ts";
 import {
   CONCEDE,
+  HAND_PLAY_ON,
   HAND_STRIKE,
   NO_STRIKE,
   TIME_UP,
@@ -216,6 +220,8 @@ import {
   strikeChosen,
   strikeGiftsOf,
   takeBackStrike,
+  handPlayBuiltOn,
+  isHandPlaySwitch,
   isTableCommand,
   resolvePerSeat,
   secretSeat,
@@ -635,8 +641,20 @@ function isCombatCard(h: CardHandler): boolean {
 export class VtesEngine implements EngineOps {
   constructor(
     public readonly state: GameState,
-    readonly registry: HandlerRegistry,
-  ) {}
+    registry: HandlerRegistry,
+    private readonly buildRegistry?: RegistryBuilder,
+  ) {
+    this.handlers = registry;
+  }
+
+  /** Replaced only by `tableCommand`, through `buildRegistry`. */
+  private handlers: HandlerRegistry;
+
+  /** Read it each time, and never keep it: the "Play cards by hand" switch
+   *  replaces it in the middle of a game (`RegistryBuilder`). */
+  get registry(): HandlerRegistry {
+    return this.handlers;
+  }
 
   /** Fresh action ids. The counter lives in `GameState`, NOT in a module
    *  variable: two engines in one process (a replay for undo, a batch of
@@ -1594,6 +1612,9 @@ export class VtesEngine implements EngineOps {
         break;
       case "TimeCalled":
         this.state.timeCalled = { turnNumber: ev.turnNumber, phase: ev.phase };
+        break;
+      case "HandPlaySwitched":
+        this.state.handPlayBuilt = { on: ev.on };
         break;
       case "PoolDebtChanged": {
         const s = getSeat(this.state, ev.seat);
@@ -3716,6 +3737,10 @@ export class VtesEngine implements EngineOps {
   private tableCommand(id: string): void {
     const dp = this.decide(false);
     if (!dp) throw new Error(`${id}: the game is over`);
+    if (isHandPlaySwitch(id)) {
+      this.switchHandPlay(dp.seat, id);
+      return;
+    }
     if (!this.state.tournament) throw new Error(`${id}: this table has no tournament rules`);
     if (id === TIME_UP && this.state.timeCalled) throw new Error(`${id}: time was already called`);
     const winner = id.startsWith(CONCEDE) ? id.slice(CONCEDE.length) : null;
@@ -3740,6 +3765,22 @@ export class VtesEngine implements EngineOps {
       this.emit({ type: "DrawAgreed" });
       this.endOnTime();
     }
+    this.settle();
+  }
+
+  /**
+   * The host's "Play cards by hand" switch
+   * (docs/hand-play-built-cards-design.md §7). It changes which handlers
+   * the game runs on and nothing else, so it isn't tied to tournament
+   * rules. The setting it already has does nothing and logs nothing.
+   */
+  private switchHandPlay(seat: SeatId, id: string): void {
+    const on = id === HAND_PLAY_ON;
+    if (handPlayBuiltOn(this.state) === on) return;
+    this.state.commandLog.push({ seq: this.state.decisionSeq, seat, option: id });
+    this.emit({ type: "HandPlaySwitched", on });
+    // After the event, so the builder reads the new setting.
+    if (this.buildRegistry) this.handlers = this.buildRegistry(this.state);
     this.settle();
   }
 
@@ -9805,6 +9846,10 @@ export class VtesEngine implements EngineOps {
     this.applyManeuver(play);
   }
 
+  maneuverWithChosenStrike(play: CardPlayFrame): void {
+    this.maneuverWithStrikeCard(play, this.requireCombat());
+  }
+
   applyPressCard(play: CardPlayFrame, toContinue: boolean): void {
     const cf = this.requireCombat();
     const side = this.sideOf(cf, play.minion);
@@ -13690,7 +13735,9 @@ export class VtesEngine implements EngineOps {
   private enterPermanentFromAction(af: ActionFrame): boolean {
     if (!af.card) return false;
     const handler = this.handler(af.card.instance.name);
-    this.noteSuccessfulPlay(handler, af.acting);
+    // "If this action is successful, unlock the acting minion": the player's
+    // to apply when the card is played by hand, so asked of that version.
+    this.noteSuccessfulPlay(playedVersion(handler, af.card.params), af.acting);
     if (handler.becomesVampireOnSuccess) {
       // "Put this card in play. It becomes a 1-capacity vampire" — the
       // ally machinery with `kind: "vampire"`. Its own card rides as a
@@ -14079,7 +14126,8 @@ export class VtesEngine implements EngineOps {
     // An action whose actor is gone will not succeed, so there is nothing
     // to ask before its success (`actorGone`).
     if (this.actorGone(af)) return false;
-    const card = af.card ? this.registry[af.card.instance.name] : undefined;
+    const built = af.card ? this.registry[af.card.instance.name] : undefined;
+    const card = built && playedVersion(built, af.card?.params);
     // "If she hunts, you may move 1 of the blood she gains to your pool"
     // (Rabbat): the hunter's own cards, about the blood `payHunt` is about to
     // give. Asked here so that all of it has moved before anything reads her
@@ -14652,7 +14700,9 @@ export class VtesEngine implements EngineOps {
     if (af.card && success && holdsCardForOutcome(af.combatOutcome)) {
       entered = true;
     }
-    if (af.card && !entered) {
+    // A card's own effect can have put it in play ("Put this card on a younger
+    // vampire", Puppet Master), and that path doesn't set `entered`.
+    if (af.card && !entered && !this.findEntry(af.card.instance.id)) {
       // The action card is burned at resolution — successful or blocked
       // (p. 27). It was already out of hand (set aside at announcement).
       this.emit({
@@ -15250,6 +15300,10 @@ export class VtesEngine implements EngineOps {
     const refSource = this.referendumSourceOf(af);
     if (refSource) {
       const cardName = refSource.cardName;
+      // A card played by hand calls its by-hand version's referendum. A
+      // card in play that calls one is always the built card.
+      const byHand = refSource.fromCardInPlay !== true && playedByHand(af.card?.params);
+      const version = byHand ? playedVersion(this.handler(cardName), af.card?.params) : this.handler(cardName);
       this.emit({
         type: "ReferendumCalled",
         actionId: af.actionId,
@@ -15264,6 +15318,7 @@ export class VtesEngine implements EngineOps {
         cardInstanceId: refSource.cardInstanceId,
         variant: "political",
         ...(refSource.fromCardInPlay ? { fromCardInPlay: true } : {}),
+        ...(byHand ? { byHand: true as const } : {}),
         ...(this.handler(cardName)?.referendumRequiresTitle?.(refSource.fromCardInPlay === true)
           ? { requiresTitledCaller: true as const }
           : {}),
@@ -15273,12 +15328,8 @@ export class VtesEngine implements EngineOps {
         // What this referendum does to pool, declared by the card's
         // referendum primitive. Read HERE, once, rather than on every
         // view: the handler is already in hand at this line.
-        ...(this.handler(cardName)?.referendumEffect
-          ? { effectKind: this.handler(cardName)!.referendumEffect! }
-          : {}),
-        ...(this.handler(cardName)?.referendumSeats
-          ? { seatMap: this.handler(cardName)!.referendumSeats! }
-          : {}),
+        ...(version.referendumEffect ? { effectKind: version.referendumEffect } : {}),
+        ...(version.referendumSeats ? { seatMap: version.referendumSeats } : {}),
         step: "terms",
         terms: {},
         votes: [],
@@ -15374,7 +15425,7 @@ export class VtesEngine implements EngineOps {
               this.handlerOptions(seat, window),
               (o) =>
                 o.kind === "playCard" &&
-                this.registry[o.name]?.playableWhenActionWouldSucceed?.(o.mode) === true,
+                this.registry[o.name]?.playableWhenActionWouldSucceed?.(o.mode, o.params["variant"]) === true,
               { code: "barred", detail: "Major Boon" },
             ),
           ]);
@@ -15546,6 +15597,7 @@ export class VtesEngine implements EngineOps {
     return new VtesEngine(
       { ...structuredClone(rest), eventLog: [...eventLog], commandLog: [...commandLog] },
       this.registry,
+      this.buildRegistry,
     );
   }
 
@@ -15638,19 +15690,39 @@ export class VtesEngine implements EngineOps {
     // A hand card is named by a play, a discard or a burn-option discard;
     // every other hand card of the deciding seat gets its reason (§4.6.1).
     const named = new Set<string>();
+    // The versions each card is offered at (§4.6.2).
+    const offered = new Map<string, Set<string>>();
     for (const o of options) {
+      // The built versions only: a by-hand play of one doesn't explain, or
+      // hide, why the built one isn't offered, so a card with nothing but
+      // by-hand plays keeps its reason
+      // (docs/hand-play-built-cards-design.md §8).
+      if (o.kind === "playCard" && playedByHand(o.params)) continue;
       if (o.kind === "playCard" || o.kind === "discard" || o.kind === "burnOptionDiscard") {
         named.add(o.card);
       }
+      if (o.kind !== "playCard" || o.mode === null) continue;
+      let versions = offered.get(o.card);
+      if (!versions) offered.set(o.card, (versions = new Set()));
+      versions.add(versionKey(o.mode, o.params["variant"]));
     }
     const unplayable: Record<string, Refusal> = {};
     let any = false;
+    const modeRefusals: Record<string, Record<string, Refusal>> = {};
+    let anyMode = false;
     for (const c of getSeat(this.state, seat).hand) {
+      const versions = offered.get(c.id);
+      const why = versions ? sink.versionsRefused(c.id, versions) : null;
+      if (why) {
+        modeRefusals[c.id] = why;
+        anyMode = true;
+      }
       if (named.has(c.id)) continue;
       unplayable[c.id] = sink.reasonFor(c.id);
       any = true;
     }
     if (any) dp.unplayable = unplayable;
+    if (anyMode) dp.modeRefusals = modeRefusals;
     return dp;
   }
 
@@ -15665,10 +15737,11 @@ export class VtesEngine implements EngineOps {
     const out = options.filter(keep);
     const sink = this.refusals;
     if (sink && out.length !== options.length) {
-      const kept = new Set(out.flatMap((o) => (o.kind === "playCard" ? [o.card] : [])));
-      for (const o of options) {
-        if (o.kind === "playCard" && !kept.has(o.card)) sink.set(o.card, r);
-      }
+      // The built plays only, as in `dp`.
+      const cards = (from: LegalOption[]) =>
+        new Set(from.flatMap((o) => (o.kind === "playCard" && !playedByHand(o.params) ? [o.card] : [])));
+      const kept = cards(out);
+      for (const card of cards(options)) if (!kept.has(card)) sink.set(card, r);
     }
     return out;
   }
@@ -16771,7 +16844,7 @@ export class VtesEngine implements EngineOps {
       const h = this.registry[o.name];
       const m = o.minion ? findMinion(this.state, o.minion) : null;
       if (!m || !h?.isActionCard) return true;
-      const kind = h.huntAction ? "hunt" : h.entersCombat?.(o.mode) ? "enterCombat" : "other";
+      const kind = h.huntAction ? "hunt" : h.entersCombat?.(o.mode, o.params["variant"]) ? "enterCombat" : "other";
       // "Cost: X blood" (Bloodlust) rides in the option beside the printed cost.
       const cost = (o.cost?.blood ?? 0) + Number(o.params["xBlood"] ?? "0") + (o.more?.blood ?? 0);
       return this.tollAffordable(m, kind, cost, o.surcharge);
@@ -16896,7 +16969,9 @@ export class VtesEngine implements EngineOps {
     ctx: PlayContext,
   ): LegalOption[] {
     const seatMap = handler.referendumSeats;
-    const first = plays.find((o) => o.kind === "playCard");
+    // Not a by-hand play: its referendum has no terms and does nothing by
+    // itself, so the built card's says nothing about it.
+    const first = plays.find((o) => o.kind === "playCard" && !playedByHand(o.params));
     if (!handler.isPoliticalAction || !seatMap || first?.kind !== "playCard") return plays;
     // Asked once for the card, for its first caller: which vampire calls it
     // can change what else a choice does (Cold War), but not the pool.
@@ -16935,7 +17010,7 @@ export class VtesEngine implements EngineOps {
         .reduce((sum, m) => sum + standingVotes(this.state, m, auras), 0);
     }
     const referendum = { choices: [...choices.values()], votes };
-    return plays.map((o) => (o.kind === "playCard" ? { ...o, referendum } : o));
+    return plays.map((o) => (o.kind === "playCard" && !playedByHand(o.params) ? { ...o, referendum } : o));
   }
 
   private handlerOptions(seat: SeatId, window: WindowId): LegalOption[] {
@@ -16998,6 +17073,9 @@ export class VtesEngine implements EngineOps {
       // minion the option names, so a card the same seat plays with another
       // minion is untouched. docs/equip-unlocks-design.md §4
       for (const opt of this.playsOf(handler, card, ctx)) {
+        if (sink && opt.kind === "playCard" && opt.mode !== null && !playedByHand(opt.params)) {
+          sink.allow(card.id, versionKey(opt.mode, opt.params["variant"]));
+        }
         if (opt.kind === "playCard" && this.bannedInCombat(opt.minion, card.name)) {
           sink?.record(card.id, { code: "barred" });
           continue;
@@ -17035,6 +17113,9 @@ export class VtesEngine implements EngineOps {
         if (barred.includes(c.name) || this.printedPlayLimit(handler, seat)) continue;
         for (const opt of this.playsOf(handler, c, ctx)) {
           if (opt.kind !== "playCard") continue;
+          // Only a card in hand can be played by hand; a stored card is
+          // played as the built card (docs/hand-play-built-cards-design.md §2).
+          if (playedByHand(opt.params)) continue;
           if (sp.bearerOnly && opt.minion !== owner.minion) continue;
           if (this.bannedInCombat(opt.minion, c.name)) continue;
           if (this.barOnPlay(handler, opt) || this.strikeCardBarred(handler, opt)) continue;
@@ -20118,6 +20199,7 @@ export class VtesEngine implements EngineOps {
       // Which line, when two share a level: a hand card's "only one at
       // [val] each action" reads it (docs/hand-play-design.md §9.5 answer 7).
       ...(variant !== undefined ? { variant } : {}),
+      ...(playedByHand(option.params) ? { byHand: true as const } : {}),
     });
     this.noteCardPlayedInCombat(seat.id);
     this.notifyCardPlayed(card, seat.id, {

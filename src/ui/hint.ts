@@ -16,6 +16,7 @@
 import { HeuristicAgent } from "../ai/heuristic.ts";
 import { PLAYSTYLES, type Playstyle } from "../ai/playstyles.ts";
 import { viewFor, type DecisionPoint, type GameState } from "../engine/index.ts";
+import { builtPlays } from "./byhandplays.ts";
 
 /** How many options the panel lists. */
 export const HINT_COUNT = 5;
@@ -40,10 +41,14 @@ export interface HintEntry {
  * decision to the next: only the distance from the best does.
  */
 export function hintsFor(state: GameState, dp: DecisionPoint, style: Playstyle): HintEntry[] {
-  if (dp.options.length === 0) return [];
+  // A hint never suggests a by-hand play, and none is scored against one
+  // (docs/hand-play-built-cards-design.md §9).
+  const options = builtPlays(dp.options);
+  if (options.length === 0) return [];
+  const asked = options.length === dp.options.length ? dp : { ...dp, options };
   const agent = new HeuristicAgent({ weights: PLAYSTYLES[style] });
   const view = viewFor(state, dp.seat);
-  const scored = dp.options.map((o, i) => ({ o, i, s: agent.score(o, dp, view) }));
+  const scored = options.map((o, i) => ({ o, i, s: agent.score(o, asked, view) }));
   scored.sort((a, b) => (b.s === a.s ? a.i - b.i : b.s - a.s));
   const finite = scored.map((x) => x.s).filter(Number.isFinite);
   const hi = finite.length > 0 ? Math.max(...finite) : 0;

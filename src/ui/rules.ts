@@ -574,6 +574,27 @@ export const RULE_SECTIONS: RuleSection[] = [
       <b>even if they were ousted</b>. A tie means nobody wins.</p>`,
   },
   {
+    id: "byhand",
+    title: "Play cards by hand",
+    pages: "",
+    body: `
+      <p>Use this switch when a built card doesn't work as it should. It's
+      in <b>Settings</b> during a game. The host controls it for the whole
+      table, and every new game starts with it off.</p>
+      <ul>
+        <li><b>Play by hand</b> is the last button in a card's menu. You
+        still need the right moment, the cost, and the requirements.</li>
+        <li>A card with a hand mark can only be played by hand now. Click it
+        to see why.</li>
+        <li>You apply the effect yourself with the tools, then choose
+        <b>Done</b>. The window names any text that the tools can't do.</li>
+        <li>A card that stays in play goes into play by hand, then works as
+        it normally does.</li>
+        <li>The log and the header show the table that you're using it. Bots
+        never play by hand.</li>
+      </ul>`,
+  },
+  {
     id: "client",
     title: "Playing in this client",
     pages: "",

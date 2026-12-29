@@ -14,7 +14,7 @@
 
 import type { Agent } from "../engine/agent.ts";
 import { redactFor, viewFor } from "../engine/agent.ts";
-import { registryFor } from "../cards/effects/handplay.ts";
+import { botOptions, registryFor } from "../cards/effects/handplay.ts";
 import { VtesEngine } from "../engine/engine.ts";
 import type { HandlerRegistry } from "../engine/handlers.ts";
 import type { DecisionPoint } from "../engine/options.ts";
@@ -104,7 +104,8 @@ export function runGame(
       // sent (docs/ai-v2-design.md §2). A policy agent ignores it.
       const choice = agent.decide(
         dp,
-        dp.options,
+        // As the transport asks it: a bot never plays a card by hand.
+        botOptions(engine.state, engine.registry, dp.options),
         viewFor(engine.state, dp.seat),
         redactFor(engine.state, dp.seat),
       );

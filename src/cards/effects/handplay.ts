@@ -47,7 +47,8 @@ import type {
   SeatId,
   VampireTitle,
 } from "../../engine/index.ts";
-import { RED_LIST_TAG, SLAVE_TAG_PREFIX, TITLE_SECT, blockedActionOf, canAct, capacityOf, combatEndsBarred, currentBleed, findMinion, isMergedCard, isOwnCard, isReady, newCycle, preyOf, rangeAlreadySet } from "../../engine/index.ts";
+import { RED_LIST_TAG, SLAVE_TAG_PREFIX, TITLE_SECT, blockedActionOf, canAct, capacityOf, combatEndsBarred, currentBleed, findMinion, handPlayBuiltOn, isMergedCard, isOwnCard, isReady, newCycle, playedByHand, preyOf, rangeAlreadySet } from "../../engine/index.ts";
+import { builtHandDef, withBuiltByHand } from "./byhand.ts";
 import { backfillCentralQueries } from "./cards.ts";
 import {
   HAND_WINDOW_KEY,
@@ -849,7 +850,7 @@ function limitDetail(l: HandLimit): string {
 
 /** Enforces the limits no built rule spells: a play whose limit is spent
  *  is not offered, and the refusal says why (code `limit`). */
-function withHandLimits(def: HandCardDef, h: CardHandler): CardHandler {
+export function withHandLimits(def: HandCardDef, h: CardHandler): CardHandler {
   const type = cardTypeOf(def);
   const limits = (def.limits ?? []).filter((l) => builtLimit(type, l) === null);
   if (limits.length === 0) return h;
@@ -936,6 +937,11 @@ function pendingPlay(state: GameState, frame: ChoiceFrame): CardPlayFrame | null
   const below = state.frames[(at >= 0 ? at : state.frames.length - 1) - 1];
   return below?.kind === "cardPlay" && below.card.id === id && !below.canceled ? below : null;
 }
+
+/** Is this the vampire whose burn the window's card answers, still waiting to
+ *  be burned? Torpor then replaces the burn, which would come after it. */
+const answersBurn = (frame: ChoiceFrame, m: MinionState): boolean =>
+  frame.params["burning"] === m.id && m.burnPending !== undefined;
 
 /** The name of a card in play: a seat's, or on a minion. */
 function inPlayEntryName(state: GameState, id: string): string | undefined {
@@ -1063,7 +1069,11 @@ export function handToolOptions(frame: ChoiceFrame, state: GameState): LegalOpti
       // so attached cards burn with the minion (p. 11) and a combat it was
       // in ends (p. 30). Torpor is a vampire's, and not one already there
       // or on the way (`sendToTorpor` would change nothing).
-      if (m.kind === "vampire" && !m.inTorpor && !m.torporPending) {
+      // "Instead, this vampire goes to torpor" (Reform Body): in that card's
+      // window, for the vampire whose burn it answers, in torpor or not.
+      if (answersBurn(frame, m)) {
+        opt(`torpor:${m.id}`, `${m.name} goes to torpor instead of being burned`, tool("torpor", m.id, null));
+      } else if (m.kind === "vampire" && !m.inTorpor && !m.torporPending) {
         opt(`torpor:${m.id}`, `send ${m.name} to torpor`, tool("torpor", m.id, null));
       }
       // Offered for a minion whose own card is still being played too: that
@@ -1109,7 +1119,7 @@ export function handToolOptions(frame: ChoiceFrame, state: GameState): LegalOpti
   // younger than the first chosen vampire, by capacity (p. 5).
   const turn = state.frames.find((f) => f.kind === "turn");
   if (
-    state.handPlay?.cards[frame.cardName]?.spotBar === true &&
+    handDefOf(state, frame.cardName)?.spotBar === true &&
     turn?.kind === "turn" &&
     !(turn.minionBars ?? []).some((b) => b.card === frame.cardId)
   ) {
@@ -1271,7 +1281,7 @@ export function handToolOptions(frame: ChoiceFrame, state: GameState): LegalOpti
   // §13.2: the counter the window's card gives a Methuselah, one at a
   // time and never past the cap it prints; and burning one from a seat
   // that has one ("burn the Edge to burn his or her target counter").
-  const sc = state.handPlay?.cards[frame.cardName]?.seatCounter;
+  const sc = handDefOf(state, frame.cardName)?.seatCounter;
   if (sc) {
     for (const s of standing) {
       const have = s.counters?.[sc.name]?.count ?? 0;
@@ -1291,6 +1301,10 @@ export function handToolOptions(frame: ChoiceFrame, state: GameState): LegalOpti
   if (voter !== undefined && pollingOpen(state)) {
     const v = findMinion(state, voter);
     if (v && isReady(v)) opt(`votes:${voter}:+1`, `+1 vote to ${v.name}`, tool("votes", voter, 1));
+  }
+  // "…to gain 3 votes in that referendum" (Vox Senis): the player's own.
+  if (frame.params["ownVotes"] === "1" && pollingOpen(state)) {
+    opt(`votes:${me.id}:+1`, `+1 vote to ${me.id}`, tool("votes", me.id, 1));
   }
   combatToolOptions(frame, state, opt, tool);
   return out;
@@ -1356,7 +1370,21 @@ const COMBAT_PARAMS = [
   // §14.4: what the opposing minion burns after combat ends, put on the
   // combat-ends strike at Done.
   "burnAfter",
+  // A built strike card played by hand for its maneuver (p. 29): Done holds
+  // the strike and makes the maneuver.
+  "forManeuver",
 ];
+
+/** Can the strike that this window shapes still be its minion's? In the
+ *  choose strike step, or in the range step for a card played for its
+ *  maneuver. The one question for the strike tool and for Done. */
+function strikeOpen(frame: ChoiceFrame, cf: CombatFrame, side: "acting" | "opposing"): boolean {
+  if (frame.params["strike"] !== "1" || cf.strikes[side] !== null) return false;
+  if (cf.step === "chooseStrike") return true;
+  return (
+    cf.step === "range" && !cf.endedPrematurely && frame.params["forManeuver"] === "1" && cf.committedStrike[side] === null
+  );
+}
 
 /**
  * "If this vampire was blocked while performing <a non-bleed non-political
@@ -1426,7 +1454,7 @@ function combatToolOptions(
   const { cf, side, m } = wc;
   if (cf.step === "endOfRound" || cf.endedPrematurely) return;
   // The card's own strike, while it can still be the strike (p. 30).
-  if (frame.params["strike"] === "1" && cf.step === "chooseStrike" && cf.strikes[side] === null) {
+  if (strikeOpen(frame, cf, side)) {
     const s = strikeOf(frame);
     // "Strikes that are not hand strikes cannot be used this round" (Immortal
     // Grapple) and the combat-ends bars hold for a strike by hand too.
@@ -1461,7 +1489,7 @@ function combatToolOptions(
   opt(`press:${m.id}`, `an optional press for ${who} this round`, tool("press", m.id, null));
   // "With an optional press" is this round only (owner, §9.5 answer 11);
   // a press that lasts is offered only when the card prints one that does.
-  const def = Object.values(state.handPlay?.cards ?? {}).find((d) => d.name === frame.cardName);
+  const def = handDefOf(state, frame.cardName);
   if (def && PRESS_ALL_COMBAT.test(def.text)) {
     opt(`press:${m.id}:combat`, `an optional press for ${who} this combat`, tool("pressCombat", m.id, null));
   }
@@ -1543,7 +1571,8 @@ function rebuiltPlay(frame: ChoiceFrame, minion: string): CardPlayFrame {
  *  built strike card uses, while it can still be this minion's strike. */
 function submitStrike(frame: ChoiceFrame, ops: EngineOps): void {
   const wc = windowCombat(ops.state, frame);
-  if (!wc || wc.cf.step !== "chooseStrike" || wc.cf.strikes[wc.side] !== null) return;
+  if (!wc || !strikeOpen(frame, wc.cf, wc.side)) return;
+  const forManeuver = wc.cf.step === "range";
   const s = strikeOf(frame);
   const first = s.first ? { firstStrike: true } : {};
   const params: CardStrikeParams =
@@ -1594,7 +1623,9 @@ function submitStrike(frame: ChoiceFrame, ops: EngineOps): void {
   if (riders.length) params.ridersOnResolve = riders;
   // A weapon played by hand strikes as that weapon (step 6).
   const weapon = frame.params["weapon"];
-  ops.chooseCardStrike(rebuiltPlay(frame, wc.m.id), weapon !== undefined ? { ...params, weaponCard: weapon } : params);
+  const play = rebuiltPlay(frame, wc.m.id);
+  ops.chooseCardStrike(play, weapon !== undefined ? { ...params, weaponCard: weapon } : params);
+  if (forManeuver) ops.maneuverWithChosenStrike(play);
 }
 
 /** The window's combat params after a strike tool: what the re-raised
@@ -1914,12 +1945,16 @@ export function applyHandTool(
     beforeBurn: frame.params["beforeBurn"] === "1",
     ...(bledSeat !== undefined ? { bled: { seat: bledSeat, ...(looked !== undefined ? { looked } : {}) } } : {}),
     ...(voter !== undefined ? { voter } : {}),
+    ownVotes: frame.params["ownVotes"] === "1",
+    ...(frame.params["burning"] !== undefined ? { burning: frame.params["burning"] } : {}),
     ...(pending !== undefined ? { pending } : {}),
     // The damage tool's bound and tally, and whose damage it is (§12.2).
     actor: frame.params["actor"] ?? null,
     ...(damage ? { damage } : {}),
     ...(dealt ? { dealt } : {}),
     skipUnlock: frame.params["skipUnlock"] === "1",
+    // A built card's window still names the text the tools can't do.
+    ...(frame.params["cantDo"] !== undefined ? { cantDo: frame.params["cantDo"] } : {}),
     ...(afterCombat ? { afterCombat } : {}),
     // A combat card's window keeps its combatant and the strike it is
     // shaping, which a strike tool changes (§9.5 step 4).
@@ -2027,7 +2062,10 @@ export function applyHandTool(
       // Offered only in the polling step, for the card's own vampire; the
       // grant sits on the referendum frame, as `modifyVotes`'s does.
       if (!target) return;
-      ops.grantVotes({ minion: target }, delta);
+      ops.grantVotes(
+        target === voter ? { minion: target } : { seat: frame.seat, card: frame.cardId, name: frame.cardName },
+        delta,
+      );
       return;
     // §9.4 gap 4. Each was offered only while `reachableAction` held, so
     // the innermost action and block attempt the ops reach are the
@@ -2060,9 +2098,13 @@ export function applyHandTool(
     case "burnEdge":
       ops.burnEdge(frame.seat);
       return;
-    case "torpor":
-      if (target) ops.sendToTorpor(target);
+    case "torpor": {
+      const m = target ? findMinion(ops.state, target) : null;
+      if (!m) return;
+      if (answersBurn(frame, m)) ops.replaceBurn(m.id, 0);
+      else ops.sendToTorpor(m.id);
       return;
+    }
     case "burnMinion":
       if (target) ops.burnMinion(target);
       return;
@@ -2188,7 +2230,7 @@ export function applyHandTool(
 
 /** Puts the window's tools on a compiled handler, beside whatever choice
  *  frames its spec raises under other keys. */
-function withHandWindow(h: CardHandler): CardHandler {
+export function withHandWindow(h: CardHandler): CardHandler {
   const options = h.choiceOptions;
   const apply = h.applyChoice;
   h.choiceOptions = (frame, state, registry) =>
@@ -2207,13 +2249,18 @@ function withHandWindow(h: CardHandler): CardHandler {
 }
 
 /** The choice that names what a library look showed (§13.3). */
-const HAND_LOOK_KEY = "handLook";
+export const HAND_LOOK_KEY = "handLook";
+
+/** The def of the card that a hand window is for: the game's own for an
+ *  unbuilt card, and the generated one for a built card played by hand
+ *  (docs/hand-play-built-cards-design.md §4). The one place that asks. */
+function handDefOf(state: GameState, name: string): HandCardDef | undefined {
+  return state.handPlay?.cards[name] ?? (state.handPlayBuilt ? builtHandDef(name) : undefined);
+}
 
 /** The look a hand card or vampire prints, by the window's card name. */
 function handLookOf(state: GameState, name: string): HandLook | undefined {
-  const hp = state.handPlay;
-  if (!hp) return undefined;
-  return hp.cards[name]?.look ?? Object.values(hp.vampires ?? {}).find((v) => v.name === name)?.look;
+  return handDefOf(state, name)?.look ?? Object.values(state.handPlay?.vampires ?? {}).find((v) => v.name === name)?.look;
 }
 
 /**
@@ -2258,7 +2305,7 @@ function bledLookOptions(frame: ChoiceFrame, state: GameState, me: GameState["se
   const courier = findMinion(state, frame.cardId);
   const top = pile.library[0]!;
   if (
-    state.handPlay?.cards[frame.cardName]?.bledLook?.lockToDiscard === true &&
+    handDefOf(state, frame.cardName)?.bledLook?.lockToDiscard === true &&
     top.id === looked &&
     courier !== null &&
     courier.controller === me.id &&
@@ -3069,14 +3116,16 @@ const handHandlers = new WeakSet<CardHandler>();
  * hands mid-game — a player leaves and the host's bot takes over, or a seat
  * is handed to the AI from the table — and its hand comes with it. The
  * engine can't know who answers a seat, so the transport asks this before
- * it asks any agent. A Whole cards only table is returned untouched.
+ * it asks any agent. A Whole cards only table is returned untouched, unless
+ * its host has used the "Play cards by hand" switch: a bot plays a built
+ * card as built, and never by hand (docs/hand-play-built-cards-design.md §9).
  */
 export function botOptions(
   state: GameState,
   registry: HandlerRegistry,
   options: LegalOption[],
 ): LegalOption[] {
-  if (!state.handPlay) return options;
+  if (!state.handPlay && !state.handPlayBuilt) return options;
   // §13.2: a bot named by a hand card's own-phase clause lets the card's
   // player apply it, the one thing it can do with it. The clause is
   // mandatory ("burns 1 pool", "takes 2 unpreventable damage"), so it is
@@ -3087,6 +3136,7 @@ export function botOptions(
   const inWindow = top?.kind === "choice" && top.key === HAND_WINDOW_KEY;
   const kept = options.filter((o) => {
     if (o.kind === "playCard") {
+      if (playedByHand(o.params)) return false;
       const h = registry[o.name];
       return !(h !== undefined && handHandlers.has(h));
     }
@@ -3106,8 +3156,23 @@ export function botOptions(
  * cards only table, else a NEW object holding `base`'s handlers plus one
  * per hand card. A def whose name `base` already has (a card built since
  * the game was saved) keeps the built handler.
+ *
+ * THE SEAM FOR PLAYING BUILT CARDS BY HAND
+ * (docs/hand-play-built-cards-design.md §4, §7). `engineOn` (history.ts)
+ * gives the engine this function as its `RegistryBuilder`, so it runs again
+ * each time the host's switch is used, with `state.handPlayBuilt` already
+ * set. Until then no built handler is wrapped. `withBuiltByHand` (byhand.ts)
+ * does the wrapping, and three things must stay true:
+ * - Wrap when `handPlayBuilt` is PRESENT, not only when it's on: an action
+ *   or a window that is open by hand finishes by hand after the switch goes
+ *   off (§7). Only the by-hand OPTIONS go by `handPlayBuiltOn`.
+ * - The result must not depend on when it was called. A search and a report's
+ *   Back button build an engine straight from a state in mid-game.
+ * - `withBuiltByHand` caches its registry by `shared` and the setting, and
+ *   `cache` below is keyed on what it returns.
  */
-export function registryFor(state: GameState, base: HandlerRegistry): HandlerRegistry {
+export function registryFor(state: GameState, shared: HandlerRegistry): HandlerRegistry {
+  const base = state.handPlayBuilt ? withBuiltByHand(shared, handPlayBuiltOn(state)) : shared;
   const hand = state.handPlay;
   if (!hand) return base;
   const defs = Object.values(hand.cards).filter((d) => base[d.name] === undefined);

@@ -47,9 +47,10 @@ All of these are from 2026-12-24.
 
 ## Hand play
 
-- **"Any card" tables fit the no-partial-cards rule** (2026-12-04), because a hand-played card is never called built, counted as built, or marked Playable (`docs/hand-play-design.md` §0).
-- **Only the card's player gets the hand tools,** and bots hold built cards only (2026-12-04).
-- **A lasting clause that loosens a rule or restricts an opponent is enforced through a built rule, or the card is refused** (2026-12-06). Players can decline a move the engine offers, but they can't make one it never offers (`docs/hand-play-design.md` §9.5).
+- **"Any card" tables fit the no-partial-cards rule** (2026-12-04), because an unbuilt card played by hand is never called built, counted as built, or marked Playable (`docs/hand-play-design.md` §0).
+- **Only the card's player gets the hand tools,** and bots hold built cards only (2026-12-04). Bots never play a built card by hand either.
+- **The host's "Play cards by hand" switch lets built cards be played by hand** (2026-12-28), as a way around a bug in a built card. It covers built cards and cards hand play already supports. Play by hand is offered even when the tools can't do all of the text, and the window names what's missing. A permanent already in play has no by-hand button, because a second way to use an ability could give its effect twice. Auto-pass stops for a by-hand option, because a player is never skipped. Every new game starts with the switch off, so no table finds it on by surprise (`docs/hand-play-built-cards-design.md` §12).
+- **A lasting clause on an unbuilt card that loosens a rule or restricts an opponent is enforced through a built rule, or the card is refused** (2026-12-06). Players can decline a move the engine offers, but they can't make one it never offers (`docs/hand-play-design.md` §9.5).
 - **Combat cards, any vampire, and allies are in** (2026-12-04; allies since 2026-12-19, §14.9).
 
 ## Product

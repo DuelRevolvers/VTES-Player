@@ -19,6 +19,11 @@
 .handmenu .hmtitle { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .handmenu .hmtitle b { color: var(--gold); }
 .handmenu .hmmerged { margin-top: 2px; font-size: 12px; }
+/* What the tools can't do with a built card played by hand. */
+.handmenu .hmcant {
+  margin-top: 2px; max-height: 3.9em; overflow-y: auto;
+  font-size: 12px; white-space: pre-line;
+}
 /* Three lines of the card's text, and the rest by scrolling. */
 .handmenu .hmtext {
   margin-top: 2px; max-height: 3.9em; overflow-y: auto;

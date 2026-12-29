@@ -34,6 +34,10 @@ Nothing.
 - The extra blood hunt votes from Cloak of Blood stay on a diablerist who can't be hunted (Archon), so they could count in a later hunt. Found by reading the code, and not confirmed by a test.
 - Communal Haven: Cathedral moves only one thing for each lock (`docs/red-list-design.md` §7). `src/cards/effects/pairmoves.ts` would make the fix small.
 - Libertas prints "an Anarch", but only your own can be chosen.
+- One minion can play two copies of the same action modifier or reaction in one action (p. 12): superior Hide the Mind and basic Approximation of Loyalty are offered again. Reproduced with two copies in hand.
+- Organized Resistance is refused to an unlocked baron, though "usable by a locked baron" only adds locked ones. Found by reading the code, and not confirmed by a test.
+- Expulsion and Corruption's Purge seem to ask for their title on any vampire you control (`requiresControlledTitle`), though a minion card's requirement is on the vampire that plays it. Found by comparing the specs with the card text, and not confirmed by a test.
+- Monstrous Form and Touch of Valeren played in combat cost nothing, and the card ends in no zone, because `compileActionOrCombat` leaves `isActionCard` true. Neither has a by-hand version until this is fixed (`misfiled` in `src/cards/effects/byhand.ts`).
 - Break the Bonds loses its [ani] +1 bleed when it is also played with [obf] or [pre]. With [pre] and another Discipline, it is not offered while your uncontrolled region is empty.
 - Contesting a built title card, such as Regent or a Praxis Seizure, seems to cost 1 pool instead of 1 blood from the vampire (p. 18). Found by reading the code, and not confirmed by a test (`docs/laibon-design.md` §7).
 - Szlachta Bodyguard's burn is offered during a block attempt, which [ANK 20260316] forbids.

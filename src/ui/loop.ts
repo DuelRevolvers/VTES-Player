@@ -40,6 +40,7 @@ import { guardNow, type GuardKeep } from "./misclick.ts";
 import { stageWindowKey } from "./stagewindow.ts";
 import { menuHidesPreview, placeMenu } from "./menuplace.ts";
 import { dropChoice, targetsOf } from "./dropchoice.ts";
+import { builtPlays } from "./byhandplays.ts";
 import { staleScrolls } from "./viewstate.ts";
 import { livePlan, nudgePlan, runPlan, transfersLeft, type TransferPlan } from "./transferplan.ts";
 import { catchUp, sceneMs, type Playback, type Scene } from "./playback.ts";
@@ -977,6 +978,8 @@ export class DebugApp {
       ...(this.table.localSeat && !(this.transport instanceof ReplayTransport)
         ? { passSwitches: this.ownSwitches() }
         : {}),
+      // The host, or a local game: a guest's transport has no switch.
+      handPlaySwitch: this.transport instanceof LocalTransport,
       aiSeats:
         this.transport instanceof LocalTransport
           ? this.transport.agentSeats
@@ -2030,7 +2033,10 @@ export class DebugApp {
         slot.classList.add("dragsource");
         // Light up only the targets this card can legally be played at.
         // An unplayable card lights nothing, and can still be sorted.
-        for (const t of this.dropTargetsFor(plays)) t.classList.add("droptarget");
+        // By-hand options light nothing beside built ones; alone, their
+        // targets open the menu.
+        const built = builtPlays(plays);
+        for (const t of this.dropTargetsFor(built.length > 0 ? built : plays)) t.classList.add("droptarget");
       });
       slot.addEventListener("dragend", () => this.clearDragMarks());
 
@@ -2498,6 +2504,14 @@ export class DebugApp {
         const at = pair.indexOf("=");
         if (at <= 0) return;
         this.playNarrow[pair.slice(0, at)] = pair.slice(at + 1);
+        this.paint();
+      });
+    }
+    // "Play by hand" opens that card's by-hand versions, in place of whatever
+    // had been answered about the built ones.
+    for (const btn of Array.from(this.root.querySelectorAll<HTMLElement>("[data-byhand]"))) {
+      btn.addEventListener("click", () => {
+        this.playNarrow = { byHand: "1" };
         this.paint();
       });
     }
@@ -3261,6 +3275,15 @@ export class DebugApp {
       return;
     }
     const t = this.transport;
+
+    // "Play cards by hand" (docs/hand-play-built-cards-design.md §7). It is
+    // the game's own state, so nothing is stored here.
+    const handPlay = this.root.querySelector<HTMLInputElement>("#handplay-built");
+    handPlay?.addEventListener("change", () => {
+      t.setHandPlay(handPlay.checked);
+      // A change the game refused puts the box back.
+      this.paint();
+    });
 
     // Debug reveal — only a local/host client can have one, since only it
     // holds the unredacted state to reveal.

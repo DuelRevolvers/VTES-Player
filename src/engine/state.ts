@@ -2787,8 +2787,11 @@ export type GameEvent =
    *  [LSJ 20100130]. Never its ID: the card itself isn't shown yet. */
   | { type: "ActionAnnounced"; actionId: ActionId; actionKind: ActionKind; acting: MinionId; seat: SeatId; target: SeatId | null; directed: boolean; targetSeats?: SeatId[]; targetMinion?: MinionId | null; targetMinions?: MinionId[]; cardName?: string; cardTypes?: PlayCostCardType[]; cardTags?: string[]; cardDisciplines?: string[]; playsCard?: string }
   /** `variant`: which of two lines at one level was played ("[aus]" or
-   *  "[val]"), when the card has two; a limit "at [val]" reads it. */
-  | { type: "CardPlayed"; cardId: CardInstanceId; name: string; seat: SeatId; minion: MinionId | null; mode: DisciplineLevel | null; variant?: string }
+   *  "[val]"), when the card has two; a limit "at [val]" reads it.
+   *  `byHand`: a built card played by hand, for the log to say so. Absent
+   *  on every other play, so a game without the switch is unchanged.
+   *  docs/hand-play-built-cards-design.md §6 */
+  | { type: "CardPlayed"; cardId: CardInstanceId; name: string; seat: SeatId; minion: MinionId | null; mode: DisciplineLevel | null; variant?: string; byHand?: true }
   | { type: "CardResolved"; cardId: CardInstanceId; name: string; seat?: SeatId }
   | { type: "CardCanceled"; cardId: CardInstanceId; name: string }
   /** The minion playing the card left play before it resolved, so the card
@@ -3057,6 +3060,10 @@ export type GameEvent =
    *  `table:concede:<winner>`. `conceded` is in prey order from `winner`,
    *  the "sequence" they are recorded as ousted in. */
   | { type: "ConcessionAgreed"; winner: SeatId; conceded: SeatId[] }
+  /** The host turned "Play cards by hand" on or off for the whole table:
+   *  `table:handPlay:on` or `:off`. The reducer keeps it in
+   *  `GameState.handPlayBuilt`. docs/hand-play-built-cards-design.md §7 */
+  | { type: "HandPlaySwitched"; on: boolean }
   /**
    * One seat was SHOWN cards it does not own (Revelations' "look at your
    * prey's hand"). An event rather than a direct write, so the knowledge
@@ -6135,6 +6142,10 @@ export interface ReferendumFrame {
    *  handler can tell its own two referendums apart (War of Ages).
    *  docs/pool-drain-design.md §6 */
   fromCardInPlay?: boolean;
+  /** The political action card was played by hand, so its referendum hooks
+   *  are the by-hand version's: no terms, and a pass opens the caller's hand
+   *  window. docs/hand-play-built-cards-design.md §4 */
+  byHand?: true;
   /** The vampire that called this political action — the "acting minion"
    *  for the polling-step action-modifier/reaction split (p. 28). Null
    *  for blood-hunt referendums (no calling minion). */
@@ -7539,6 +7550,11 @@ export interface GameState {
      *  a game saved before 0.12.46 still loads. */
     vampires?: Record<string, HandVampireDef>;
   };
+  /** The host's "Play cards by hand" switch, for BUILT cards. Absent until
+   *  it is first used, which means off. Apart from `handPlay`, which means an
+   *  Any card table in many places. Set only by `HandPlaySwitched`.
+   *  docs/hand-play-built-cards-design.md §7 */
+  handPlayBuilt?: { on: boolean };
   edge: SeatId | null;
   frames: Frame[];
   eventLog: GameEvent[];
@@ -7646,8 +7662,20 @@ export const CONCEDE = "table:concede:";
 export function concedeTo(winner: SeatId): string {
   return `${CONCEDE}${winner}`;
 }
+/** The host's "Play cards by hand" switch, on any table, with or without
+ *  tournament rules. docs/hand-play-built-cards-design.md §7 */
+export const HAND_PLAY_ON = "table:handPlay:on";
+export const HAND_PLAY_OFF = "table:handPlay:off";
+/** Is this command the switch? A rewind steps over it: it is not a move. */
+export function isHandPlaySwitch(id: string): boolean {
+  return id === HAND_PLAY_ON || id === HAND_PLAY_OFF;
+}
 export function isTableCommand(id: string): boolean {
-  return id === TIME_UP || id === AGREED_DRAW || id.startsWith(CONCEDE);
+  return id === TIME_UP || id === AGREED_DRAW || id.startsWith(CONCEDE) || isHandPlaySwitch(id);
+}
+/** Is the switch on? Absent means it was never used, which is off. */
+export function handPlayBuiltOn(state: GameState): boolean {
+  return state.handPlayBuilt?.on ?? false;
 }
 
 /**

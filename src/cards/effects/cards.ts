@@ -28626,7 +28626,7 @@ const layLow: CardHandler = {
  * play this card during your minion phase", Emergency Preparations;
  * Absolution of the Diabolist). One gate, so the cards cannot disagree.
  */
-function outOfTurnOpen(ctx: PlayContext, opts: { ownTurn?: boolean } = {}): boolean {
+export function outOfTurnOpen(ctx: PlayContext, opts: { ownTurn?: boolean } = {}): boolean {
   if (getSeat(ctx.state, ctx.seat).outOfTurnMasterUsed) return false;
   if (opts.ownTurn) return true;
   const turn = ctx.state.frames[0];
@@ -28821,7 +28821,7 @@ const wash = outOfTurnCancel({
 });
 
 /** Gehenna cards in play, anywhere at the table. */
-function gehennaCardsInPlay(state: GameState): number {
+export function gehennaCardsInPlay(state: GameState): number {
   let n = 0;
   for (const s of state.seats) {
     for (const p of s.permanents) if (p.tags.includes("gehenna")) n++;
@@ -29394,7 +29394,7 @@ const taintedVitae: CardHandler = {
 // --- Victory points (docs/victory-points-design.md) ---
 
 /** A master put in play with nothing else to do as it lands. */
-function putMasterInPlay(play: CardPlayFrame, ops: EngineOps): void {
+export function putMasterInPlay(play: CardPlayFrame, ops: EngineOps): void {
   ops.putPermanentInPlay({
     card: play.card,
     seat: play.seat,
@@ -31765,7 +31765,7 @@ function smallOrAlly(m: MinionState): boolean {
  *  the printed capacity requirement, then the shared gate (§4.6.1) for
  *  Presence, Concoction of Vitality's bar and the 1-blood cost, which this
  *  never checked. */
-function approximationActor(
+export function approximationActor(
   ctx: PlayContext,
   superior: boolean,
   handler: CardHandler,
@@ -32882,7 +32882,7 @@ function titleGrant(opts: {
       // clause, "ready" only where it prints it (the Justicars) (§6.7).
       if (!m || !eligible(m, frame) || !cardId) {
         // No valid target (none chosen, or it left play): burn the held card.
-        if (cardId) ops.emit({ type: "CardBurned", cardId, name: opts.name });
+        if (cardId) ops.emit({ type: "CardBurned", cardId, name: opts.name, seat: frame.caller });
         return;
       }
       ops.emit({
@@ -38061,19 +38061,10 @@ export function backfillCentralQueries(h: CardHandler): void {
   if (!h.modesPlayableBy) h.modesPlayableBy = () => [null];
 }
 
-export function buildHandlerRegistry(): HandlerRegistry {
-  const registry: HandlerRegistry = {};
-  for (const spec of cardSpecs) {
-    registry[spec.name] = compileSpec(spec);
-  }
-  // The crypt. Keyed by name like every other handler — verified to have
-  // no duplicate crypt names and no collisions with library card names
-  // (docs/crypt-plan.md §3), so this needs no namespacing.
-  for (const spec of cryptSpecs) {
-    registry[spec.name] = compileSpec(spec);
-  }
-  // Bespoke handlers and spec-plus-bespoke overlays override compiled specs.
-  for (const bespoke of [
+/** The bespoke handlers and the spec-plus-bespoke overlays. A card named
+ *  here isn't fully described by its `CardSpec`, if it has one. */
+export function bespokeHandlers(): CardHandler[] {
+  return [
     flamingCandle,
     giantsBlood,
     golcondaInnerPeace,
@@ -38238,9 +38229,22 @@ export function buildHandlerRegistry(): HandlerRegistry {
     lutzVonHohenzollern,
     malkavianGame,
     gameOfMalkav,
-  ]) {
-    registry[bespoke.name] = bespoke;
+  ];
+}
+
+export function buildHandlerRegistry(): HandlerRegistry {
+  const registry: HandlerRegistry = {};
+  for (const spec of cardSpecs) {
+    registry[spec.name] = compileSpec(spec);
   }
+  // The crypt. Keyed by name like every other handler — verified to have
+  // no duplicate crypt names and no collisions with library card names
+  // (docs/crypt-plan.md §3), so this needs no namespacing.
+  for (const spec of cryptSpecs) {
+    registry[spec.name] = compileSpec(spec);
+  }
+  // Bespoke handlers and spec-plus-bespoke overlays override compiled specs.
+  for (const bespoke of bespokeHandlers()) registry[bespoke.name] = bespoke;
   for (const h of Object.values(registry)) backfillCentralQueries(h);
   return registry;
 }

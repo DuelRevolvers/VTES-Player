@@ -178,6 +178,8 @@ const SECT_CODES: ReadonlySet<string> = new Set(["Camarilla", "Anarch", "Sabbat"
 /** "Requires a ready non-titled, non-Anarch vampire" (Go Anarch, §13.12):
  *  a requirement word that names a sect the vampire must not be. */
 const NOT_SECT: ReadonlyMap<string, string> = new Map([...SECT_CODES].map((s) => [`non-${s.toLowerCase()}`, s]));
+/** The same sects, by the word a requirement prints. */
+const SECT_BY_WORD: ReadonlyMap<string, string> = new Map([...SECT_CODES].map((s) => [s.toLowerCase(), s]));
 
 /** Go Anarch's placement rider (§13.12), exactly as printed: the built
  *  sect change, unlock and burn rule. Group 1 is the sect. */
@@ -4024,6 +4026,161 @@ export function readSeatPhase(text: string): SeatPhaseRead {
 }
 
 /**
+ * Effects of built cards that no hand tool applies, beside `LOOSENING` and
+ * `NO_TOOL`. The readers refuse these cards for another reason first, a
+ * timing or a requirement, so neither list had to name them. Not added to
+ * `NO_TOOL`, whose reasons the refused cards show.
+ */
+const BUILT_NO_TOOL: readonly RegExp[] = [
+  /\bwakes?\b|\babstains\b/i,
+  /\btarget of the bleed\b|\bis now bleeding\b|\bignore the excess\b/i,
+  /\b(?:inflicts?|takes?|deals?) (?:only )?(?:\d+|X|an?|one|two|three)R? (?:points? of )?(?:[\w-]+ )*damage\b/i,
+  /\bunlock as normal\b|\bcannot unlock\b/i,
+  /\b(?:cannot|may not) (?:attempt to )?block\b|\bcannot be blocked\b|\bmay attempt to block in addition\b/i,
+  /\bmust burn\b[^.]*\bto attempt to block\b|\bNo blood hunt\b/i,
+  /\bresulting combat\b|\bnew combat\b|\bcannot strike\b|\bhand strikes are\b|\bstrength this action\b|^As above, with an optional press\b/i,
+  /\b(?:in|during|of) that combat\b|\bcombatant\b|\bends? combat\b|\bchosen vampires enter combat\b|\bconsidered the acting minion\b/i,
+  /\bcancel (?:the|a) (?:block|referendum|frenzy)\b|\bcannot perform (?:the|that) same\b/i,
+  /\bpasses automatically\b|\breferendum fails\b|\bvotes and ballots\b|\bwhen the results\b/i,
+  /\bif (?:they|this \w+) (?:did|do|does) not block\b/i,
+  /\bat the end of the (?:turn|action)\b|\b(?:after|before) action resolution\b|\bAfter resolution\b/i,
+  /\bcan burn (?:\d+|a|this) (?:blood|card)[^.]*\bto (?:get|unlock)\b/i,
+  /\bblock with \+\d+ intercept\b|\bnot lock for\b|\bprey may take the Edge\b/i,
+  /\bbecomes? Red List\b|\bleaves torpor\b/i,
+  // Undoing a block from inside its combat (Horrific Countenance, Clan
+  // Loyalty).
+  /\baction is not blocked\b|\baction continues as normal\b/i,
+];
+
+/** Taken out of a sentence before `handCantDo` scans it, beside
+ *  `NOT_LOOSENING`: a search filter, not a Discipline grant. */
+const SEARCH_FILTER = /\bwith up to one level of \w+/gi;
+
+/** Sentences the engine keeps for a built card played by hand, so its player
+ *  has nothing to do for them (docs/hand-play-built-cards-design.md §2): its
+ *  timing, requirements, limits, replacement, stealth as an action, the
+ *  price another player can pay to cancel it, and a rush with its maneuver
+ *  and press, which the action itself is. */
+const ENGINE_KEEPS =
+  /^(?:Ⓓ\s*)?(?:Enter combat with [^.;]*\.|(?:As above, and )?this [\w ]+ gets 1 optional (?:maneuver|press)(?:, only usable to continue combat,)? during that combat\.|Requires\b|Do not replace\b|Only one\b|\+\d+ stealth (?:hunt )?action\.|This is a \+\d+ stealth action\.|Unique\.|Trifle\.|Master\b|Title\.|Frenzy\b|Boon\.|A (?:vampire|minion) can play only one\b|A vampire cannot play both\b|Each Methuselah may play only one\b|[^.]*\bto cancel this card as it is played\b|As above, but canceling\b)/i;
+
+/** One printed line of a card, or its text outside any line (`at` is ""),
+ *  with the sentences on it that no hand tool can apply. */
+export interface HandCantDo {
+  /** The line's icons, such as "[dom]" or "[ANI][AUS]". */
+  at: string;
+  text: string;
+}
+
+/** Sentences on a combat line that the engine keeps for a built card played
+ *  by hand: its timing, limits, replacement, and keywords. A sentence that
+ *  goes on to do something ("Only usable …, this vampire burns") isn't one. */
+const COMBAT_KEEPS =
+  /^(?:(?:Only usable|Usable|Not usable|Play|Do not replace|Requires)\b[^.]*\.|(?:Grapple|Frenzy|Aim|Ammo)\.|A (?:vampire|minion) (?:can|may) (?:play|use) only\b[^.]*\.|No more than (?:one|1) ammo card can be used\b[^.]*\.|(?:They|The opposing minion) (?:can|may) discard (?:a|two) combat cards?(?: \[COMBAT\])? to cancel this card(?: as it is played)?\.)$/;
+
+/** Sentences of built combat cards that the tools do in full, in words that
+ *  the readers don't take. What the tools leave to the player stays with
+ *  them, as for an unbuilt card: the X they burn, or the way an optional
+ *  maneuver may go. */
+const COMBAT_DOES: readonly RegExp[] = [
+  /^(?:Additional strike|\d+ additional strikes)(?: \(limited\)| that does not count against the limit)?\.$/,
+  /^Burn X blood to get X additional strikes \(limited\)\.$/,
+  /^Strike(?:: ranged;|, ranged:) steal \d+ blood(?: or life \(becoming blood\))?(?:, with 1 optional maneuver)?\.$/,
+  /^Strike: ranged\.$/,
+  /^Steal \d+ blood\.$/,
+  /^Strike: hand strike \(at strength damage\) with first strike\.$/,
+  /^Strike: \d+R damage; only usable at long range\.$/,
+  /^Strike: this vampire burns 1 blood to end combat\.$/,
+  /^(?:Press, or )?maneuver,? with (?:an|1) optional press\.$/i,
+  /^Press, or prevent 1 damage with 1 optional press\.$/,
+  /^Prevent (?:four|X\+1) (?:non-aggravated )?damage(?: from the opposing minion's strike)?\.$/,
+  /^Prevent all aggravated damage from the opposing minion's strike\.$/,
+  /^Prevent all damage to that minion from the opposing minion's strike\.$/,
+  /^This vampire has \+1 strength for the remainder of combat\.$/,
+  /^This vampire gets a strength of \d+ this combat\.$/,
+  /^This vampire gets an additional strike \(limited\) with \+1 strength during this round of combat\.$/,
+  /^This round, this vampire gets 1 optional maneuver, only usable to get to close range\.$/,
+  // The cancel tool, with the blood tool for its price.
+  /^(?:Alternatively, )?(?:Maneuver or press or )?(?:burn 1 blood to )?cancel (?:an?|the opposing minion's) [^.]*\bas it is played\b[^.]*\.$/i,
+];
+
+/** What an "As above" sentence can add that the tools do, beside
+ *  `AS_ABOVE_TAIL`. */
+const COMBAT_ADDS =
+  /^,? (?:but with \+\d+ strength|but for the remainder of combat|and this hand strike is at \+\d+ damage|and this vampire gets \+\d+ strength this combat|and prevent 1 damage|with 1 optional maneuver, only usable to get to close range|with an optional press this round)\.$/;
+
+/**
+ * A sentence on a combat line of a built card that the combat tools can't do
+ * in full. The other way round from the scan of a non-combat line: a combat
+ * tool does an exact thing, so a sentence is named unless it's one that the
+ * tools do.
+ */
+function combatCantDo(sentence: string): boolean {
+  if (COMBAT_TIMING.has(sentence) || COMBAT_LIMIT.test(sentence) || COMBAT_KEEPS.test(sentence)) return false;
+  let s = sentence;
+  const above = AS_ABOVE.exec(s);
+  if (above?.index === 0) {
+    s = s.slice(above[0].length);
+    if (COMBAT_ADDS.test(s)) return false;
+    for (let t = AS_ABOVE_TAIL.exec(s); t; t = AS_ABOVE_TAIL.exec(s)) s = s.slice(t[0].length);
+    if (/^[\s.,]*$/.test(s)) return false;
+  }
+  return !(
+    readStrike(s) ||
+    SHAPES.some(([re]) => re.test(s)) ||
+    COMBAT_DOES.some((re) => re.test(s)) ||
+    UNBLOCKED_CLAUSE.test(s) ||
+    AFTER_COMBAT_BURN.test(s)
+  );
+}
+
+/** A line of a card with the Combat type that isn't played in a combat: it
+ *  names its other type, or it's an action. */
+const OTHER_TYPE_LINE = /^\s*(?:\[(?:ACTION MODIFIER|REACTION|ACTION)\]|Ⓓ|(?:This is a )?\+\d+ stealth\b)/;
+
+/**
+ * The text of a built card that the hand tools can't do, for its window to
+ * name when the card is played by hand (docs/hand-play-built-cards-design.md
+ * §12 question 1). Only names text: it refuses nothing. A line that says "As
+ * above" repeats what the line before it can't do. `read`: the readers
+ * accept the card, so the only text without a tool is what the engine
+ * applies for an unbuilt card, and doesn't for this one: a bar on a chosen
+ * vampire, or a card put into play. A clause in a Methuselah's own unlock
+ * phase runs from the counter, so it isn't named. `combat`: the card is a
+ * combat card, or one of its types is, and `combatCantDo` reads its lines.
+ */
+export function handCantDo(text: string, read: boolean, combat = false): HandCantDo[] {
+  const out: HandCantDo[] = [];
+  let above: string[] = [];
+  const clause = read ? readSeatPhase(text).phase?.clause : undefined;
+  for (const line of (clause ? text.replace(clause, " ") : text).split("\n")) {
+    const icons = /^(?:\[[a-zA-Z]{3}\]\s*(?:or\s+)?)+/.exec(line)?.[0] ?? "";
+    // "[REFLEX]": the cancel tool does all of it.
+    if (/^\s*\[REFLEX\]/.test(line.slice(icons.length))) continue;
+    const inCombat = combat && !OTHER_TYPE_LINE.test(line.slice(icons.length));
+    const printed = line.slice(icons.length).replace(/^\s*(?:\[[A-Z ]+\]\s*)+/, "");
+    const body = inCombat ? printed : printed.replace(SPOT_BAR, " ").replace(TIMING_SENTENCE, " ");
+    const found = sentencesOf(body).filter((s) => {
+      if (inCombat) return combatCantDo(s);
+      if (ENGINE_KEEPS.test(s)) return false;
+      // `NOT_LOOSENING` takes out a whole sentence, so `NO_TOOL` reads it
+      // first ("burn 1 of your corruption counters … to have their block
+      // attempt fail, and they cannot attempt to block this action again").
+      const effect = s.replace(SEARCH_FILTER, " ");
+      if (NO_TOOL.some(([re]) => re.test(effect))) return true;
+      let scan = s;
+      for (const re of NOT_LOOSENING) scan = scan.replace(re, " ");
+      return LOOSENING.some(([re]) => re.test(scan)) || (!read && BUILT_NO_TOOL.some((re) => re.test(scan)));
+    });
+    const repeats = /^\s*As\b[^.]*\babove\b/i.test(body);
+    const here = [...new Set([...(repeats ? above : []), ...found])];
+    if (icons !== "") above = here;
+    if (here.length > 0) out.push({ at: icons.replace(/\s+/g, ""), text: here.join(" ") });
+  }
+  return out;
+}
+
+/**
  * A library card read for an Any card table. A clause in a Methuselah's
  * own unlock phase (§13.2) is read first and taken out of the text, so the
  * rest of the card is read as before and the clause's damage is dealt only
@@ -4139,6 +4296,7 @@ function readHandCard(card: CatalogCard): HandVerdict {
   // fails both is refused for its requirement, as before.
   const requiresTitles = new Set<string>();
   let requiresTitled = false;
+  const titledSects = new Set<string>();
   let requiresUntitled = false;
   const requiresNotSects = new Set<string>();
   let requiresVampire = false;
@@ -4195,13 +4353,19 @@ function readHandCard(card: CatalogCard): HandVerdict {
       if (title) requiresTitles.add(title);
     }
     if (/inner circle/i.test(s[0])) requiresTitles.add("innerCircle");
-    if (words.includes("titled")) requiresTitled = true;
+    if (words.includes("titled")) {
+      requiresTitled = true;
+      // "Requires a titled Sabbat vampire" (Cold War): the catalogue doesn't
+      // parse a sect out of this one, so it's read here.
+      if (!words.includes("or")) for (const [w, sect] of SECT_BY_WORD) if (words.includes(w)) titledSects.add(sect);
+    }
     if (words.includes("vampire") || cap) requiresVampire = true;
     if (words.includes("non-sterile")) {
       requiresNonSterile = true;
       requiresVampire = true;
     }
   }
+  const requiresSects = [...new Set([...card.requiresSects, ...titledSects])];
   // §13.12's two bars, spread into every def below.
   const notReqs: Pick<HandCardDef, "requiresUntitled" | "requiresNotSects"> = {
     ...(requiresUntitled ? { requiresUntitled: true as const } : {}),
@@ -4243,7 +4407,7 @@ function readHandCard(card: CatalogCard): HandVerdict {
         : (c: CatalogCard, r: HandRequirements) => readMaster(c, r, masterKinds!);
     return read(card, {
       requiresClans: [...card.requiresClans],
-      requiresSects: [...card.requiresSects],
+      requiresSects,
       requiresTitles: [...requiresTitles],
       requiresTitled,
       ...notReqs,
@@ -4286,7 +4450,7 @@ function readHandCard(card: CatalogCard): HandVerdict {
         modes: read.modes,
         ...(read.timing.length > 0 ? { timing: read.timing } : {}),
         requiresClans: [...card.requiresClans],
-        requiresSects: [...card.requiresSects],
+        requiresSects,
         requiresTitles: [...requiresTitles],
         requiresTitled,
         ...notReqs,
@@ -4681,7 +4845,7 @@ function readHandCard(card: CatalogCard): HandVerdict {
       modes,
       ...(cardTiming.length > 0 ? { timing: cardTiming } : {}),
       requiresClans: [...card.requiresClans],
-      requiresSects: [...card.requiresSects],
+      requiresSects,
       requiresTitles: [...requiresTitles],
       requiresTitled,
       ...notReqs,

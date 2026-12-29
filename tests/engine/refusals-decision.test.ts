@@ -126,6 +126,99 @@ describe("unplayable: why a hand card has no option", () => {
   });
 });
 
+/** §4.6.2: another version of the card is on offer, so the card isn't in
+ *  `unplayable`. Bonding's cases are in tests/cards/bonding.test.ts. */
+describe("modeRefusals: why one version isn't offered beside another", () => {
+  const versions = (engine: VtesEngine, id: string) =>
+    engine.decision()!.options.flatMap((o) => (o.kind === "playCard" && o.card === id ? [`${o.mode} ${o.minion}`] : []));
+  /** Pass until `seat` is offered `prefix`, and take it. */
+  const take = (engine: VtesEngine, seat: string, prefix: string): void => {
+    for (let i = 0; i < 60; i++) {
+      const dp = engine.decision()!;
+      const o = dp.seat === seat ? dp.options.find((x) => x.id.startsWith(prefix)) : undefined;
+      engine.choose(o?.id ?? "pass");
+      if (o) return;
+    }
+    throw new Error(`${seat} was never offered ${prefix}`);
+  };
+  /** Pass until `seat` decides with `card` on offer. */
+  const reach = (engine: VtesEngine, seat: string, card: string): void => {
+    for (let i = 0; i < 60; i++) {
+      if (engine.decision()!.seat === seat && offered(engine, card)) return;
+      engine.choose("pass");
+    }
+    throw new Error(`${seat} was never offered ${card}`);
+  };
+
+  /** Govern the Unaligned: [dom] bleed; [DOM] blood on a younger uncontrolled vampire. */
+  function governBoard(): GameState {
+    const s = threeSeatGame();
+    alice(s).hand = [{ id: "gu", name: "Govern the Unaligned" }];
+    alice(s).uncontrolled.push({ card: makeMinion("U1", "Alice", { capacity: 3 }), counters: 0 });
+    return s;
+  }
+
+  it("an action card: the superior needs the Discipline", () => {
+    const engine = new VtesEngine(governBoard(), testRegistry);
+    expect(new Set(versions(engine, "gu"))).toEqual(new Set(["basic V1"]));
+    expect(engine.decision()!.modeRefusals).toEqual({
+      gu: { superior: { code: "discipline", detail: "superior dom" } },
+    });
+  });
+
+  it("two minions, one with superior: every version is on offer, so nothing is said", () => {
+    const s = governBoard();
+    alice(s).minions.push(makeMinion("V2", "Alice", { disciplines: { dom: "superior" } }));
+    const engine = new VtesEngine(s, testRegistry);
+    expect(new Set(versions(engine, "gu"))).toEqual(new Set(["basic V1", "basic V2", "superior V2"]));
+    expect(engine.decision()!.modeRefusals).toBeUndefined();
+  });
+
+  it("two minions, one with superior and no target: the target, not the Discipline the other lacks", () => {
+    const s = governBoard();
+    alice(s).minions.push(makeMinion("V2", "Alice", { disciplines: { dom: "superior" } }));
+    alice(s).uncontrolled.length = 0;
+    const engine = new VtesEngine(s, testRegistry);
+    expect(versions(engine, "gu").some((v) => v.startsWith("superior"))).toBe(false);
+    expect(engine.decision()!.modeRefusals?.["gu"]?.["superior"]?.code).toBe("target");
+  });
+
+  it("a combat card: Majesty's superior needs the Discipline, and is offered with it", () => {
+    for (const level of ["basic", "superior"] as const) {
+      const s = threeSeatGame();
+      v1(s).disciplines = { pre: level };
+      alice(s).hand = [{ id: "mj", name: "Majesty" }];
+      const engine = new VtesEngine(s, testRegistry);
+      take(engine, "Alice", "bleed:V1");
+      take(engine, "Bob", "block:M");
+      reach(engine, "Alice", "mj");
+      expect(engine.decision()!.window).toBe("combat.chooseStrike");
+      expect(versions(engine, "mj")).toEqual(level === "basic" ? ["basic V1"] : ["basic V1", "superior V1"]);
+      expect(engine.decision()!.modeRefusals).toEqual(
+        level === "basic" ? { mj: { superior: { code: "discipline", detail: "superior pre" } } } : undefined,
+      );
+    }
+  });
+
+  it("a reaction: the minion with superior isn't the blocker, so the Discipline isn't the reason", () => {
+    const s = threeSeatGame();
+    v1(s).blood = 0;
+    const [w, m] = s.seats[1]!.minions;
+    w!.disciplines = { aus: "superior" };
+    m!.disciplines = { aus: "basic" };
+    s.seats[1]!.hand = [{ id: "es", name: "Enhanced Senses" }];
+    const engine = new VtesEngine(s, testRegistry);
+    // A hunt has +1 stealth, so the blocker needs intercept.
+    take(engine, "Alice", "hunt:V1");
+    take(engine, "Bob", "block:M");
+    reach(engine, "Bob", "es");
+    expect(versions(engine, "es")).toEqual(["basic M"]);
+    expect(engine.decision()!.modeRefusals).toEqual({
+      es: { superior: { code: "actor", detail: "the blocking minion" } },
+    });
+  });
+});
+
 /** The hand-written handlers in cards.ts (0.12.29): each gate that drops an
  *  option now says why, so none of these reads "other" any more. */
 describe("unplayable: hand-written handlers give a reason", () => {

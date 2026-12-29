@@ -47,4 +47,4 @@ The owner approves a mockup before each part is coded, and sees each part before
   - Discarding down to hand size shows the cards. "(not your decision)" has its own reserved line, so the hand doesn't move.
   - **Hand** on another player's mat is a button once you know a card in that hand.
   - Dropping a card where several plays fit, such as Basic and Superior, opens its menu (`src/ui/dropchoice.ts`). It used to play the first one, which looked as if Bonding had no superior.
-  - **Known gap:** when only one version of a card can be played, nothing says why the other can't. The engine keeps one reason for each card, so this needs an engine change. The owner approved building it (2026-12-28).
+  - When only one version of a card can be played, its menu says why the other can't (`docs/meialua-ideas-design.md` §4.6.2).

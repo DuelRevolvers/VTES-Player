@@ -11,6 +11,8 @@ Engine changes need a design doc that the owner has reviewed. Read the mechanic'
 ## Seams
 
 - `registryFor(state, base)` is the per-game registry for hand play. Every place that builds an engine must call it; the UI does so through `freshEngine(setup)`.
+- Once `state.handPlayBuilt` is there, `registryFor` also wraps built handlers. `tableCommand` asks for a new registry through `RegistryBuilder` when the switch changes, so read `engine.registry` each time and never keep it.
+- An engine hook call about a play must pass its variant or params (`playedVersion`).
 - A new event type must declare who saw its card, in `src/engine/wire.ts`.
 - A new combat cycle step must be listed in `settleCombat`, `combatDecision`, and `applyCombatPass`.
 - `src/ui/botagent.ts` is the one place a bot is built.

@@ -172,6 +172,21 @@
 .playmenu.tiled .ptiles .opt { background: var(--tile); border-color: var(--tile-line); }
 .playmenu.tiled .ptiles .opt:hover { background: var(--tile-hover); border-color: var(--gold); }
 .playmenu .ptiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 4px; }
+/* A version of the card that can't be played now, and why. Not a button: no
+   border, no fill, and the plain pointer. */
+.playmenu.stepped .pcant { flex: 1 0 100%; }
+.playmenu .pcant { padding: 4px 8px; font-size: 12px; line-height: 1.35; white-space: normal; color: var(--dim); cursor: default; }
+.playmenu .pcant b { font-weight: 600; margin-right: 4px; }
+/* Playing a built card by hand: the one button under a card's plays, and the
+   mark on a card that has nothing else. No glow: it claims less than a lit
+   card does. */
+.playmenu .opt.byhandopen { flex: 0 0 auto; width: 100%; margin-top: 3px; text-align: center; }
+.handslot.byhandonly { cursor: pointer; }
+.handmark {
+  position: absolute; right: -5px; top: -5px; z-index: 3;
+  background: var(--panel); color: var(--ink); border: 1px solid var(--dim);
+  border-radius: 9px; padding: 0 4px; font-size: 10px; line-height: 1.5;
+}
 .handslot.pointed { animation: pointed 0.6s ease-in-out 3; }
 @keyframes pointed { 50% { transform: translateY(-10px); } }
 

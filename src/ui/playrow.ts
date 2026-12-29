@@ -15,6 +15,7 @@
  */
 
 import type { DecisionPoint, LegalOption, WindowId } from "../engine/index.ts";
+import { builtPlays } from "./byhandplays.ts";
 
 /**
  * The windows that draw the row: the ones where a card play answers the
@@ -87,7 +88,9 @@ export function playRowFor(
 ): RowCard[] {
   if (!rowApplies(dp)) return [];
   const row: RowCard[] = [];
-  for (const [card, plays] of byCard) {
+  for (const [card, all] of byCard) {
+    // A card with only by-hand options isn't one you can play now.
+    const plays = builtPlays(all);
     if (plays.length === 0) continue;
     const named = plays.find((o) => o.kind === "playCard");
     const name = (named && named.kind === "playCard" ? named.name : null) ?? nameOf(card) ?? card;

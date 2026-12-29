@@ -29,6 +29,7 @@ import {
   type SeatId,
   type WindowId,
 } from "../engine/index.ts";
+import { isByHand } from "./byhandplays.ts";
 import { chainFor, type ChainLink } from "./chain.ts";
 import { answerWording, shortNames } from "./choices.ts";
 import { minionName, owned } from "./narrate.ts";
@@ -431,7 +432,8 @@ export function askFor(state: GameState, dp: DecisionPoint): AskView {
 function fullAsk(state: GameState, dp: DecisionPoint): AskView {
   const me = dp.seat;
   const base = ASK[dp.window];
-  const has = (kind: LegalOption["kind"]): boolean => dp.options.some((o) => o.kind === kind);
+  // The questions speak about built cards: a by-hand option changes none.
+  const has = (kind: LegalOption["kind"]): boolean => dp.options.some((o) => o.kind === kind && !isByHand(o));
   if (dp.options.length === 1 && exitOption(dp)) {
     return ask("Ready to go on?", "You have nothing to play right now.");
   }

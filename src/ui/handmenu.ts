@@ -744,12 +744,17 @@ export function handMenuMarkup(
       : `<b>${esc(category?.label ?? "")}</b>`;
 
   const text = cardText(menu.card) ?? state.handPlay?.cards[menu.card]?.text ?? "";
+  // A built card played by hand: the text that no tool here can do
+  // (docs/hand-play-built-cards-design.md §12, question 1).
+  const top = state.frames?.at(-1);
+  const cantDo = top && "params" in top ? (top.params as Record<string, string>)["cantDo"] : undefined;
   return `
     <div class="handmenu${small ? " hmsmall" : ""}" id="handmenu">
       <div class="hmhead">
         ${cardImage(menu.card, "tiny")}
         <div class="hmcard">
           <div class="hmtitle">Playing by hand: <b>${esc(menu.card)}</b></div>
+          ${cantDo ? `<div class="hmcant"><b>The tools can't do this:</b>\n${esc(cantDo)}</div>` : ""}
           ${mergedTextLine(menu, state, text)}
           ${text ? `<div class="hmtext" title="${esc(text)}">${esc(text)}</div>` : ""}
         </div>

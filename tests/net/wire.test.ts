@@ -326,6 +326,32 @@ describe("stand-in card IDs on the wire", () => {
     // A check over no keys proves nothing.
     expect(keyed).toBeGreaterThan(0);
   });
+
+  it("10. sends why a version can't be played only to the seat that holds the card", async () => {
+    const t = await table();
+    const re = idPattern(t.real);
+    let sent = 0;
+    await play(t, 400, () => {
+      const real = t.host.decision();
+      const expected = Object.values(real?.modeRefusals ?? {});
+      for (const seat of [...REMOTE, "spectator"]) {
+        const msg = lastSync(t, seat);
+        if (!real || real.seat !== seat) {
+          expect(JSON.stringify(msg), `${seat} on ${real?.seat}'s decision`).not.toContain("modeRefusals");
+          continue;
+        }
+        const mine = msg.decision?.modeRefusals ?? {};
+        const hand = new Set(seatOf(msg.state, seat).hand.map((c) => c.id));
+        for (const k of Object.keys(mine)) {
+          expect(re.exec(k)?.[0], `${seat} was sent a real ID as a key`).toBeUndefined();
+          expect(hand.has(k), `${seat}'s ${k} is not in its hand`).toBe(true);
+          sent += 1;
+        }
+        expect(Object.values(mine)).toEqual(expected);
+      }
+    });
+    expect(sent).toBeGreaterThan(0);
+  });
 });
 
 describe("traits on face-down cards (stand-in-ids-design §10)", () => {

@@ -28,12 +28,10 @@
  * still picture of the state that seat was sent: zero decisions, no step.
  */
 
-import { buildHandlerRegistry } from "../cards/effects/cards.ts";
-import { registryFor } from "../cards/effects/handplay.ts";
-import type { DecisionPoint, GameState, SeatId } from "../engine/index.ts";
-import { VtesEngine } from "../engine/index.ts";
+import type { DecisionPoint, GameState, SeatId, VtesEngine } from "../engine/index.ts";
+import { HAND_PLAY_ON, isHandPlaySwitch } from "../engine/index.ts";
 import type { SavedGame } from "./history.ts";
-import { freshEngine, loggedOption } from "./history.ts";
+import { engineOn, freshEngine, loggedOption } from "./history.ts";
 import type { GameTransport } from "./transport.ts";
 
 /** How far apart the opening pass keeps a copy of the state. */
@@ -77,7 +75,7 @@ export class ReplayTransport implements GameTransport {
     if ("state" in source) {
       this.save = null;
       this.still = true;
-      this.engine = new VtesEngine(source.state, registryFor(source.state, buildHandlerRegistry()));
+      this.engine = engineOn(source.state);
       this.pos = 0;
       this.total = 0;
       this.failure = null;
@@ -123,6 +121,11 @@ export class ReplayTransport implements GameTransport {
   nextMove(): NextMove | null {
     const cmd = this.save?.commands[this.pos];
     if (!cmd || this.pos >= this.total) return null;
+    // The switch is a step here, as the report recorded it, but no option.
+    if (isHandPlaySwitch(cmd.option)) {
+      const way = cmd.option === HAND_PLAY_ON ? "on" : "off";
+      return { seat: cmd.seat, label: `the host turns ${way} Play cards by hand` };
+    }
     const id = loggedOption(this.engine, cmd.option);
     const option = this.engine.decision()?.options.find((o) => o.id === id);
     return { seat: cmd.seat, label: option?.label ?? cmd.option };
@@ -163,7 +166,7 @@ export class ReplayTransport implements GameTransport {
     if (target < this.pos) {
       const from = Math.floor(target / CHECKPOINT_EVERY) * CHECKPOINT_EVERY;
       const kept = structuredClone(this.checkpoints.get(from)!);
-      this.engine = new VtesEngine(kept, registryFor(kept, buildHandlerRegistry()));
+      this.engine = engineOn(kept);
       this.pos = from;
     }
     while (this.pos < target) {

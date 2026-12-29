@@ -14,9 +14,9 @@ An advanced vampire played by hand can merge with its base card (December 24, 20
 
 When an action's text can target your own side or another Methuselah's, you say whom it's aimed at as you announce it (December 24, 2026; `docs/hand-play-design.md` §9.9).
 
-## Next
+Built cards can be played by hand (December 28, 2026; `docs/hand-play-built-cards-design.md`). A Settings switch, held by the host, adds Play by hand to built cards in hand. All steps of §11 are built. The cards with no by-hand version are listed in §10.
 
-**Playing built cards by hand** (owner, 2026-12-28): a Settings switch, held by the host, that adds a by-hand option to each built card in hand. It covers only built cards and cards hand play already supports. The owner approved `docs/hand-play-built-cards-design.md` and its recommended answers (§12). Next: the build steps in §11. Nothing is built yet.
+## Next
 
 Nothing else is approved yet. To propose the next tool, rank the refused clauses by how many blocked older decks each one would unblock (`src/ui/handprecons.ts`), and ask the owner.
 
@@ -29,3 +29,5 @@ Nothing else is approved yet. To propose the next tool, rank the refused clauses
 ## Where the code is
 
 The reader that decides what a hand card can do is `src/ui/handcards.ts`, and the handlers are in `src/cards/effects/handplay.ts`. What each reader refuses, and why, is in `PERMANENT_REFUSED` and `ALLY_REFUSED`. `readMergedLine` reads an advanced vampire's `[MERGED]` line, and `tests/cards/hand-play-merge-reader.test.ts` has the expected result for every one, written by hand. The hand window's categorized menu is `src/ui/handmenu.ts` with `handmenu.css` (`docs/hand-play-design.md`, "The hand play menu").
+
+For built cards, `src/cards/effects/byhand.ts` wraps the built handlers, `src/cards/effects/byhand-cards.ts` has the hand-written versions and the cards left out, and `src/ui/byhandplays.ts` is the UI side.

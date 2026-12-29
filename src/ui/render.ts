@@ -76,8 +76,11 @@ import { stackPermanents } from "./stacks.ts";
 import { BADGE_LABEL, seatBadge } from "./seatbadge.ts";
 import { glowingMinions } from "./glow.ts";
 import { handMenu, handMenuMarkup, type HandMenuView } from "./handmenu.ts";
+import { asByHandChoice, builtPlays, isByHand } from "./byhandplays.ts";
+import { handPlayBuiltOn } from "../engine/index.ts";
 import { phaseTipFor, type PhaseTip } from "./phasetips.ts";
-import { refusalText } from "./refusal.ts";
+import { refusalText, versionRefusalText } from "./refusal.ts";
+import { versionOf, type Refusal } from "../engine/refusals.ts";
 import { judgeDataNow, judgeMarkup, type HelpTab } from "./judge.ts";
 import { groupByOwner, optionTargets, tableCardName, tableOwner } from "./pointers.ts";
 import type { SeatStats } from "./stats.ts";
@@ -1881,7 +1884,7 @@ function decisionBar(a: {
   const handIds: string[] = [];
   let onCards = 0;
   for (const o of byHand ? [] : dp.options) {
-    if (skip.has(o.id)) continue;
+    if (skip.has(o.id) || isByHand(o)) continue;
     if (o.kind === "playCard" || o.kind === "discard" || o.kind === "burnOptionDiscard") {
       handCards.add(o.card);
       handIds.push(o.id);
@@ -1893,6 +1896,8 @@ function decisionBar(a: {
     }
     listed.push(o);
   }
+  // A card with only by-hand options isn't counted or lit
+  // (docs/hand-play-built-cards-design.md §8).
   const inHand = handCards.size;
 
   // A card with more than eight choices gets one tile, which opens its
@@ -2241,7 +2246,12 @@ function handStrip(
 
   const card = (c: { id: string; name: string }, i: number): string => {
     const plays = byCard.get(c.id) ?? [];
-    const playable = plays.length > 0;
+    // Lit and counted by the built plays alone. A card with only by-hand
+    // options gets a hand mark instead, and still has a menu
+    // (docs/hand-play-built-cards-design.md §8).
+    const built = builtPlays(plays);
+    const playable = built.length > 0;
+    const handOnly = !playable && plays.length > 0;
     // A card that is no longer playable goes back to its default state.
     // Without this a card clicked open stayed "selected" — lit and lifted
     // — after the decision moved on and greyed it out, so the table showed
@@ -2251,15 +2261,17 @@ function handStrip(
     // (docs/meialua-ideas-design.md §4.6). The engine gives reasons only
     // for the deciding seat's own hand.
     const why = !playable && mine && selected === c.id ? dp?.unplayable?.[c.id] : undefined;
+    const open = (isSelected || (handOnly && selected === c.id)) && plays.length > 0;
     return `
-      <div class="handslot ${playable ? "playable" : "unplayable"} ${isSelected ? "selected" : ""}${why ? " noted" : ""}${
-        hinted !== null && plays.some((o) => o.id === hinted) ? " hinted" : ""
-      }"
+      <div class="handslot ${playable ? "playable" : "unplayable"} ${isSelected ? "selected" : ""}${
+        why || (handOnly && open) ? " noted" : ""
+      }${handOnly ? " byhandonly" : ""}${hinted !== null && plays.some((o) => o.id === hinted) ? " hinted" : ""}"
            data-card="${esc(c.id)}" data-hand-index="${i}" draggable="true">
         ${cardImage(c.name, "hand-card")}
-        ${playable ? `<span class="playdot" title="${plays.length} legal play(s)">${plays.length}</span>` : ""}
-        ${isSelected && plays.length > 0 ? playMenu(plays, state, "up", null, narrow, { name: c.name, you: localSeat ?? dp!.seat }) : ""}
-        ${why ? `<div class="refusalnote" role="status">${esc(refusalText(why))}</div>` : ""}
+        ${playable ? `<span class="playdot" title="${built.length} legal play(s)">${built.length}</span>` : ""}
+        ${handOnly ? `<span class="handmark" role="img" aria-label="Can be played by hand" title="Can be played by hand">✋</span>` : ""}
+        ${open ? playMenu(plays, state, "up", null, narrow, { name: c.name, you: localSeat ?? dp!.seat }, dp?.modeRefusals?.[c.id], why) : ""}
+        ${why && !open ? `<div class="refusalnote" role="status">${esc(refusalText(why))}</div>` : ""}
       </div>`;
   };
 
@@ -2658,6 +2670,8 @@ function axisLabel(axis: string, value: string, state: GameState): string {
   if (axis === "mode") return value === "superior" ? "Superior" : "Basic";
   if (axis === "minion") return owned(state, value);
   if (axis === "fcut") return cutWord(value);
+  // A by-hand play of the card's one unnamed line, beside named ones.
+  if (axis === "variant" && value === "") return "Standard";
   if (axis === "seat" && value === UNDIRECTED) return "Nobody else (undirected)";
   // A card that spells "no second thing" as a literal — Vessel's `bd`.
   if (value === "none") return "None";
@@ -2680,7 +2694,47 @@ function playMenu(
   narrow: Record<string, string> = {},
   /** The card the menu is on, for its header, and who is reading it. */
   on: { name: string | null; you: string | null } = { name: null, you: null },
+  /** Why the card's other versions aren't here (`DecisionPoint.modeRefusals`). */
+  refusedModes?: Record<string, Refusal>,
+  /** Why the built card can't be played, when its only options are by hand. */
+  unplayable?: Refusal,
 ): string {
+  // PLAYING A BUILT CARD BY HAND (docs/hand-play-built-cards-design.md §8):
+  // the built plays first, as they are without it, and one button last that
+  // opens the by-hand versions as a group. The group is the answer
+  // `byHand=1` in `narrow`, so the way back is the menu's own.
+  const byHand = plays.filter(isByHand);
+  if (byHand.length > 0) {
+    const { byHand: group, ...answers } = narrow;
+    if (group === undefined) {
+      const built = builtPlays(plays);
+      const reason = unplayable ? `<div class="pcant" role="status">${esc(refusalText(unplayable))}</div>` : "";
+      const button = `<button class="opt byhandopen" data-byhand="1">✋ Play by hand</button>`;
+      const menu =
+        built.length > 0 || peek
+          ? playMenu(built, state, grow, peek, answers, on, refusedModes)
+          : `<div class="playmenu ${grow} tiled">${reason}${refusedVersions(refusedModes)}</div>`;
+      // Inside the menu, after everything else in it.
+      return menu.replace(/<\/div>\s*$/, () => `${button}</div>`);
+    }
+    return menuOf(byHand.map(asByHandChoice), state, grow, null, answers, on, undefined, true);
+  }
+  return menuOf(plays, state, grow, peek, narrow, on, refusedModes);
+}
+
+/** `playMenu` for one set of plays: the built ones, or (`handGroup`) the
+ *  by-hand ones. */
+function menuOf(
+  plays: LegalOption[],
+  state: GameState,
+  grow: "up" | "down",
+  peek: { id: string; count: number } | null,
+  narrow: Record<string, string>,
+  on: { name: string | null; you: string | null },
+  refusedModes?: Record<string, Refusal>,
+  handGroup = false,
+): string {
+  const cant = refusedVersions(refusedModes);
   const peekItem = peek
     ? `<button class="opt peek" data-peek="${esc(peek.id)}"
                title="Cards set aside on this card, out of play">
@@ -2702,14 +2756,16 @@ function playMenu(
   const chosen = sample
     ? Object.entries(narrow).filter(([k]) => axisValue(sample, k) !== null)
     : [];
+  // The by-hand group always says it is one, and always has the way back.
   const trail =
-    chosen.length === 0
+    chosen.length === 0 && !handGroup
       ? ""
       : `<div class="pcrumbs">
+          ${handGroup ? `<span class="pcrumb">Play by hand</span>` : ""}
           ${chosen
             .map((e) => `<span class="pcrumb">${esc(axisLabel(e[0], e[1], state))}</span>`)
             .join("")}
-          <button class="opt pback" data-narrow-reset="1">⟲ Start over</button>
+          <button class="opt pback" data-narrow-reset="1">${chosen.length === 0 ? "← Back" : "⟲ Start over"}</button>
         </div>`;
 
   // TOO MANY TO READ: ask the next question instead of listing the cross
@@ -2746,6 +2802,7 @@ function playMenu(
               .join("")}`,
         )
         .join("")}
+      ${cant}
     </div>`;
   }
 
@@ -2774,7 +2831,7 @@ function playMenu(
         })
         .join("")}</div>`,
     )
-    .join("")}</div>`;
+    .join("")}${cant}</div>`;
 }
 
 /** ` data-targets="…"`: the table cards an option names, outlined while
@@ -2815,6 +2872,28 @@ const PARAM_WORD: Record<string, string> = {
 /** Params that are plumbing, not a choice the player is making. */
 const PARAM_HIDDEN = new Set(["variant", "fmode", "mode", "act", "do"]);
 
+/** A printed version of a card, as its button and its refusal both name it. */
+function versionName(level: string | null, variant?: string): string {
+  const word = level === "superior" ? "Superior" : level === "basic" ? "Basic" : "Play";
+  return variant ? `${word} — ${variant}` : word;
+}
+
+/**
+ * The versions of a card that aren't on offer while another one is, each with
+ * its reason (docs/meialua-ideas-design.md §4.6.2). Plain text, not a button,
+ * and never `.opt` or `data-opt`: a button would claim that the card can do it.
+ */
+function refusedVersions(why: Record<string, Refusal> | undefined): string {
+  return Object.entries(why ?? {})
+    .map(([key, r]) => {
+      const text = versionRefusalText(r);
+      if (text === null) return "";
+      const { level, variant } = versionOf(key);
+      return `<div class="pcant"><b>${esc(versionName(level, variant))}</b> ${esc(text)}</div>`;
+    })
+    .join("");
+}
+
 /**
  * One play, in plain language: what it does on top, who and what it
  * touches underneath.
@@ -2836,8 +2915,7 @@ export function describePlay(
   }
 
   const variant = o.params["variant"];
-  const level = o.mode === "superior" ? "Superior" : o.mode === "basic" ? "Basic" : "Play";
-  const main = variant ? `${level} — ${variant}` : level;
+  const main = versionName(o.mode, variant);
 
   const bits: string[] = [];
   const who = whoPlays(o, state);
@@ -3080,6 +3158,36 @@ function standingSwitches(input: RenderInput): string {
         </p>`;
 }
 
+/**
+ * The host's "Play cards by hand" switch
+ * (docs/hand-play-built-cards-design.md §8). It shows the game's own state,
+ * never a stored preference, and says why when this client can't change it.
+ */
+function handPlaySetting(input: RenderInput): string {
+  const locked = input.replay
+    ? "A report can't be changed."
+    : input.handPlaySwitch !== true
+      ? "The host controls this."
+      : !input.dp && !input.waitingFor
+        ? "The game is over."
+        : null;
+  return `
+      <section>
+        <div class="sethead">This table</div>
+        <label class="toggle">
+          <input type="checkbox" id="handplay-built" ${handPlayBuiltOn(input.state) ? "checked" : ""} ${
+            locked ? "disabled" : ""
+          } />
+          Play cards by hand
+        </label>
+        <p class="setnote">
+          Adds Play by hand to each card you can play. You apply the effect
+          yourself. The whole table sees each use.
+        </p>
+        ${locked ? `<p class="setnote" id="handplay-locked">${esc(locked)}</p>` : ""}
+      </section>`;
+}
+
 function generalSettings(
   input: RenderInput,
   authority: boolean,
@@ -3088,6 +3196,7 @@ function generalSettings(
   seatRow: (id: string) => string,
 ): string {
   return `
+      ${handPlaySetting(input)}
       <section>
         <div class="sethead">Auto-pass</div>
         <p class="setnote">
@@ -3276,7 +3385,7 @@ export function judgeHandNotes(
   // can't be played now, whatever the hand strip lights.
   const playable = new Set<string>();
   for (const c of seat.hand) {
-    if ((byCard.get(c.id) ?? []).some((o) => o.kind === "playCard")) playable.add(c.name);
+    if (builtPlays(byCard.get(c.id) ?? []).some((o) => o.kind === "playCard")) playable.add(c.name);
   }
   for (const c of seat.hand) {
     if (out.has(c.name) && !playable.has(c.name)) continue;
@@ -3467,6 +3576,9 @@ export interface RenderInput {
   /** Your own seat's standing auto-pass switches
    *  (docs/meialua-ideas-design.md §4.4); absent with no seat of your own. */
   passSwitches?: PassSwitches;
+  /** This client is the authority on a live game, so it may change "Play
+   *  cards by hand". Absent reads as no. */
+  handPlaySwitch?: boolean;
   /** Seats an AI is playing (phase 5). */
   aiSeats: Record<string, boolean>;
   /** True while an AI's move is being held back so it can be watched. The
@@ -4010,6 +4122,12 @@ export function render(input: RenderInput): string {
         // Read from the state, because a peer never receives the setup.
         state.handPlay
           ? `<span class="tablekind" title="Cards that aren't built yet are played by hand at this table.">Any card table</span>`
+          : ""
+      }
+      ${
+        // Everybody at the table knows while the switch is on, guests too.
+        handPlayBuiltOn(state)
+          ? `<span class="tablekind handon" title="The host turned on Play cards by hand. Built cards can be played by hand at this table.">✋ By hand on</span>`
           : ""
       }
       ${timeLimitChip(input.timeLeft ?? null)}

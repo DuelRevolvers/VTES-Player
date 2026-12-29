@@ -434,7 +434,7 @@ function sentence(ev: GameEvent, state: GameState): LogLine | null {
       return {
         text: `${ev.minion ? M(ev.minion) : ev.seat} plays ${ev.name}${
           ev.mode === "superior" ? " (superior)" : ""
-        }.`,
+        }${ev.byHand ? " by hand" : ""}.`,
         weight: "normal",
       };
     case "CardCanceled":
@@ -520,7 +520,10 @@ function sentence(ev: GameEvent, state: GameState): LogLine | null {
           case "bleed":
             return `${n} bleed`;
           case "votes":
-            return `${n} ${Math.abs(d) === 1 ? "vote" : "votes"} to ${M(ev.target)}`;
+            // To a vampire, or to a Methuselah (Vox Senis).
+            return `${n} ${Math.abs(d) === 1 ? "vote" : "votes"} to ${
+              state.seats.some((s) => s.id === ev.target) ? ev.target : M(ev.target)
+            }`;
           // §9.4 gap 4 (0.12.36).
           case "endAction":
             return "the action ends";
@@ -1056,6 +1059,13 @@ function sentence(ev: GameEvent, state: GameState): LogLine | null {
           ev.phase === "minion"
             ? "Time is called. The game ends when the current minion action does."
             : `Time is called. The game ends at the end of the ${ev.phase} phase.`,
+        weight: "major",
+      };
+    case "HandPlaySwitched":
+      return {
+        text: ev.on
+          ? "The host turned on Play cards by hand for the whole table."
+          : "The host turned off Play cards by hand.",
         weight: "major",
       };
     case "DrawAgreed":

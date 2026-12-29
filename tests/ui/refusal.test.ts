@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import type { RefusalCode } from "../../src/engine/refusals.ts";
 import { REFUSAL_RANK } from "../../src/engine/refusals.ts";
-import { REFUSAL_TEXT, refusalText } from "../../src/ui/refusal.ts";
+import { REFUSAL_TEXT, refusalText, versionRefusalText } from "../../src/ui/refusal.ts";
 
 describe("refusalText", () => {
   it("has a sentence for every code, with and without a detail", () => {
@@ -36,5 +36,26 @@ describe("refusalText", () => {
     );
     expect(refusalText({ code: "title", detail: "any title" })).toBe("Needs a titled vampire.");
     expect(refusalText({ code: "capacity", detail: "5 or more" })).toBe("Needs capacity 5 or more.");
+  });
+});
+
+describe("versionRefusalText (§4.6.2)", () => {
+  it("says what stealth, intercept and a limited increase need", () => {
+    const say = (code: RefusalCode, detail: string) => versionRefusalText({ code, detail });
+    expect(say("window", "stealth not needed: no block attempt")).toMatch(/^Needs stealth to matter: nobody/);
+    expect(say("window", "stealth not needed")).toMatch(/^Needs stealth to matter: .*enough intercept\.$/);
+    expect(say("window", "intercept not needed")).toMatch(/^Needs intercept to matter: /);
+    expect(say("limit", "one limited bleed increase per action")).toMatch(/^Only one limited bleed increase/);
+    expect(say("discipline", "superior dom")).toBe(
+      "Needs superior Dominate on a minion that can play it now.",
+    );
+  });
+
+  it("says nothing when the reason says too little", () => {
+    for (const code of ["window", "actor", "other"] as const) {
+      expect(versionRefusalText({ code })).toBeNull();
+      expect(versionRefusalText({ code, detail: "x" })).toBeNull();
+    }
+    expect(versionRefusalText({ code: "cost", detail: "2 blood" })).toBe("You can't pay its cost.");
   });
 });

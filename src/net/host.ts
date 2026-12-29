@@ -44,6 +44,7 @@ import {
   openDropVote,
   waitWords,
 } from "../ui/dropseat.ts";
+import { decisionsIn } from "../ui/history.ts";
 import type { Asking, NudgeView } from "../ui/nudge.ts";
 import { NUDGE_AFTER_MS, nudgeNote, nudgeRefusal, trackAsking, withNudge } from "../ui/nudge.ts";
 import { colorProblem } from "../ui/profile.ts";
@@ -150,7 +151,7 @@ export class HostSession {
    */
   private rewind: {
     req: RewindRequest;
-    target: { commands: number; events: number };
+    target: { decisions: number; events: number };
     timer: ReturnType<typeof setTimeout>;
   } | null = null;
   private nextRewindId = 1;
@@ -320,7 +321,7 @@ export class HostSession {
     }
     const target = history.rewindTarget
       ? history.rewindTarget(kind)
-      : { commands: 0, events: 0 };
+      : { decisions: 0, events: 0 };
     const asked = [...this.peers.values()].filter((p) => p.channel.open).map((p) => p.seat);
     const req = openRewind(
       this.nextRewindId++,
@@ -364,7 +365,7 @@ export class HostSession {
     clearTimeout(open.timer);
     this.rewind = null;
     this.sendAll({ type: "rewindSettled", id: open.req.id, outcome });
-    if (rewinds(outcome)) await this.rewindTo(open.req.kind, open.target.commands);
+    if (rewinds(outcome)) await this.rewindTo(open.req.kind, open.target.decisions);
     const who = refuser(open.req);
     this.transport.note(rewindNote(open.req.kind, outcome, who ? this.nameOf(who) : null));
     this.emitRewind();
@@ -375,13 +376,15 @@ export class HostSession {
    * game is now: if somebody moved while the table was answering, the
    * marked lines grew to include it, and that is what the table agreed to.
    */
-  private async rewindTo(kind: RewindKind, commands: number): Promise<void> {
+  private async rewindTo(kind: RewindKind, decisions: number): Promise<void> {
     const history = this.transport.history;
     if (kind === "restart") {
       await history.restart();
       return;
     }
-    const count = history.snapshot().commands.length - commands;
+    // In decisions, as `undo` counts: the host may have used the "Play cards
+    // by hand" switch while the table was answering.
+    const count = decisionsIn(history.snapshot().commands) - decisions;
     if (count > 0) await history.undo(count);
   }
 

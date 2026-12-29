@@ -7,7 +7,7 @@ What's next, and what waits on the owner: `docs/status/cards.md`.
 - **No partial cards** (owner, 2026-09-08). A card is in the pool only when it does everything it prints, vampire abilities included. `tests/cards/no-partial-cards.test.ts` and `widenedCrypt` in `scripts/build-registry.mts` enforce this; don't weaken either.
 - **The library** is the V5 product line (`config/v5-sets.json`) plus every legacy card that's built. **The crypt** is the V5 sets plus the clans opened in `config/crypt-groups.json`. Opening a clan admits only the vampires that are already whole. Ask the owner before opening each one.
 - **`config/supported.json` is edited by hand.** Add a card only with an implementation and a passing scenario test.
-- **These files are generated; never edit them by hand:** `src/cards/registry.json`, `src/cards/catalog.json`, `src/cards/deck-norms.json`, and `src/cards/rulings.json` (all from `npm run cards:registry`), and `docs/card-status-by-set.md`.
+- **These files are generated; never edit them by hand:** `src/cards/registry.json`, `src/cards/catalog.json`, `src/cards/deck-norms.json`, `src/cards/rulings.json`, and `src/cards/hand-built.json` (all from `npm run cards:registry`; the last by `scripts/build-hand-built.mts`), and `docs/card-status-by-set.md`.
 - **`cards:registry` needs `data/vtes-raw.json`,** which isn't in Git. In a new worktree, copy it from the main folder first. To refresh the card data, run `npm run cards:fetch`, then `cards:sets`, then `cards:registry`.
 - **Deck import reports unsupported cards.** It never drops one silently.
 
@@ -18,6 +18,8 @@ What's next, and what waits on the owner: `docs/status/cards.md`.
 3. Write a deterministic scenario test in `tests/cards/`, including what must not be offered.
 4. Add it to `config/supported.json`, and run `npm run cards:registry`. `implementedIds` is only for a bespoke handler with no spec.
 5. Add it to the fuzz decks in `tests/engine/fuzz-game.ts`.
+
+A built card gets its by-hand version from the readers or its spec by itself. A new bespoke card needs a short by-hand spec in `src/cards/effects/byhand-cards.ts`, or a reason in `LEFT_OUT` there; the registry test (`hand-play-built-registry.test.ts`) fails until it has one. Sort a new `CardHandler` hook in `HOOKS` in `byhand.ts`, and a new `CardSpec` field in `SPEC_FIELDS`. A test's option list holds by-hand options only if the switch was used.
 
 ## Build a wave
 

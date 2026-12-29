@@ -11,8 +11,8 @@
 import { isPlaystyle } from "../ai/playstyles.ts";
 import { buildHandlerRegistry } from "../cards/effects/cards.ts";
 import { registryFor } from "../cards/effects/handplay.ts";
-import type { CommandLogEntry } from "../engine/index.ts";
-import { VtesEngine } from "../engine/index.ts";
+import type { CommandLogEntry, GameState, HandlerRegistry, RegistryBuilder } from "../engine/index.ts";
+import { HAND_PLAY_OFF, HAND_PLAY_ON, VtesEngine, handPlayBuiltOn, isHandPlaySwitch } from "../engine/index.ts";
 import type { GameSetup } from "./decks.ts";
 import { buildGame } from "./decks.ts";
 import { isDifficulty } from "./settings.ts";
@@ -81,12 +81,27 @@ export interface SavedGame {
   timeUsedMs?: number;
 }
 
-/** A brand new engine dealt from `setup`. On an Any card table it runs on
- *  the game's own registry, the shared one plus the cards played by hand
- *  (docs/hand-play-design.md §9.2) — the one place the UI builds one. */
+/** Built once: each undo builds an engine, and the by-hand versions are
+ *  cached by the registry they come from. Nothing writes on it. */
+let shared: HandlerRegistry | undefined;
+
+/**
+ * An engine on `state`, at the deal or in mid-game — the one place the UI
+ * builds one. On an Any card table it runs on the game's own registry, the
+ * shared one plus the cards played by hand (docs/hand-play-design.md §9.2).
+ *
+ * It also gives the engine the function that builds that registry, because
+ * the "Play cards by hand" switch changes it in the middle of a game and the
+ * engine can't import card code (docs/hand-play-built-cards-design.md §7).
+ */
+export function engineOn(state: GameState): VtesEngine {
+  const build: RegistryBuilder = (s) => registryFor(s, (shared ??= buildHandlerRegistry()));
+  return new VtesEngine(state, build(state), build);
+}
+
+/** A brand new engine dealt from `setup`. */
 export function freshEngine(setup: GameSetup): VtesEngine {
-  const state = buildGame(setup);
-  return new VtesEngine(state, registryFor(state, buildHandlerRegistry()));
+  return engineOn(buildGame(setup));
 }
 
 /** Replay `commands` (or a prefix of them) into a brand new engine. */
@@ -128,10 +143,43 @@ export function loggedOption(engine: VtesEngine, id: string): string {
   return !offered(id) && offered(ballot) ? ballot : id;
 }
 
-/** Step back `count` decisions. Returns a fresh engine. */
+/**
+ * How many commands a rewind can step back over: every one but the "Play
+ * cards by hand" switch, which is a setting and not a move
+ * (docs/hand-play-built-cards-design.md §7).
+ */
+export function decisionsIn(commands: readonly CommandLogEntry[]): number {
+  return commands.filter((c) => !isHandPlaySwitch(c.option)).length;
+}
+
+/**
+ * Step back `count` decisions. Returns a fresh engine.
+ *
+ * The switch keeps its last setting: it isn't counted, and if the commands
+ * taken back held it, it is sent again at the end, where the game now is.
+ */
 export function undo(setup: GameSetup, commands: CommandLogEntry[], count = 1): VtesEngine {
-  const keep = Math.max(0, commands.length - count);
-  return replay(setup, commands.slice(0, keep));
+  let keep = commands.length;
+  for (let left = count; left > 0 && keep > 0; keep--) {
+    if (!isHandPlaySwitch(commands[keep - 1]!.option)) left--;
+  }
+  const engine = replay(setup, commands.slice(0, keep));
+  const on = commands.filter((c) => isHandPlaySwitch(c.option)).at(-1)?.option === HAND_PLAY_ON;
+  if (handPlayBuiltOn(engine.state) !== on) engine.choose(on ? HAND_PLAY_ON : HAND_PLAY_OFF);
+  return engine;
+}
+
+/**
+ * How many of the old game's events are still in the log after a rewind
+ * from `before`: all of the new log, except the switch's own line when
+ * `undo` had to send it again. The command after the ones that are kept is
+ * always a decision, so a switch in its place is one sent again.
+ */
+export function eventsKept(before: readonly CommandLogEntry[], rewound: GameState): number {
+  const at = rewound.commandLog.length - 1;
+  const last = rewound.commandLog[at];
+  const sentAgain = last !== undefined && isHandPlaySwitch(last.option) && before[at]?.option !== last.option;
+  return rewound.eventLog.length - (sentAgain ? 1 : 0);
 }
 
 /**
@@ -145,13 +193,13 @@ export function undoToActionStart(
 ): VtesEngine {
   // Walk back through the log, replaying each prefix is too slow to do
   // naively; instead replay once and look at where actions began.
-  for (let n = 1; n < commands.length; n++) {
-    const candidate = commands.slice(0, commands.length - n);
-    const engine = replay(setup, candidate);
+  const decisions = decisionsIn(commands);
+  for (let n = 1; n < decisions; n++) {
+    const engine = undo(setup, commands, n);
     const inAction = engine.state.frames.some((f) => f.kind === "action");
     if (!inAction) return engine;
   }
-  return replay(setup, []);
+  return undo(setup, commands, decisions);
 }
 
 export function toSave(

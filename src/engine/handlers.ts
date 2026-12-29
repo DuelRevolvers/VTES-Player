@@ -123,6 +123,12 @@ export interface EngineOps {
   chooseCardStrike(play: CardPlayFrame, strike: CardStrikeParams): void;
   /** Toggle range; the opponent gets the next maneuver opportunity. */
   applyManeuver(play: CardPlayFrame): void;
+  /** "To use a maneuver from a strike card, the minion plays the strike card
+   *  during this step" (p. 29), for a card whose strike is chosen after it
+   *  has resolved, at Done in a hand window. Call it right after
+   *  `chooseCardStrike`. The engine does it itself for any other strike card.
+   *  docs/hand-play-built-cards-design.md §4, "As built (step 5)" */
+  maneuverWithChosenStrike(play: CardPlayFrame): void;
   /** Use a press: continue combat, or cancel a standing press to
    *  continue (playing a press card IS the press). */
   applyPressCard(play: CardPlayFrame, toContinue: boolean): void;
@@ -1526,7 +1532,7 @@ export interface CardHandler {
    *  superior's toll exempts. Asked by the minion phase's toll gate, which
    *  has only the play option; the charge itself reads the announced
    *  action (docs/bearer-rush-grants-design.md §3). */
-  entersCombat?(mode: DisciplineLevel | null): boolean;
+  entersCombat?(mode: DisciplineLevel | null, variant?: string): boolean;
   /** "Choose X minions" (Bloodlust): choices the PLAY makes before it is
    *  announced, because p. 25 fixes every detail there. The engine raises
    *  one picker per remaining pick with the card still in hand, folding
@@ -1633,7 +1639,7 @@ export interface CardHandler {
    *  on a bleed after a Major Boon is played or burned on it
    *  [LSJ 20090205]. Per MODE, for the reason `redirectsBleed` is.
    *  docs/boons-design.md §3 */
-  playableWhenActionWouldSucceed?(mode: DisciplineLevel | null): boolean;
+  playableWhenActionWouldSucceed?(mode: DisciplineLevel | null, variant?: string): boolean;
   /** Trifles refund one master phase action per phase (p. 10). */
   isTrifle?: boolean;
   /** Out-of-turn masters: playable during another Methuselah's turn,
@@ -1856,7 +1862,7 @@ export interface CardHandler {
    *  action modifier or reaction does [ANK 20190425]. Answered centrally
    *  by `compileSpec` from `onlyAsAnnounced`/`asUndeadRecruit`; a bespoke
    *  handler declares it. docs/as-announced-design.md */
-  playedAsAnnounced?(mode: DisciplineLevel | null): boolean;
+  playedAsAnnounced?(mode: DisciplineLevel | null, variant?: string): boolean;
   /** "The next card played that would cancel another Methuselah's minion
    *  card as it is played is canceled … and this card is burned instead"
    *  (Dark Influences) — answered by the engine as that card is pushed. */
@@ -2858,9 +2864,42 @@ export interface CardHandler {
    * (docs/hand-play-design.md §9.2, the owner's option (a)).
    */
   beforeActionSuccess?(af: ActionFrame, ops: EngineOps): void;
+  /** This card's by-hand version, on a table where the host has used the
+   *  "Play cards by hand" switch: the handler that plays its text through
+   *  the hand window. Most hooks find it for themselves, from the mark on
+   *  the play; the engine asks `playedVersion` where a hook is a plain
+   *  value, or where only its being there matters.
+   *  docs/hand-play-built-cards-design.md §4 */
+  byHand?: CardHandler;
+}
+
+/** The mark a by-hand play carries in its params, from the option to the
+ *  end of its action. docs/hand-play-built-cards-design.md §4 */
+export const BY_HAND_PARAM = "byHand";
+
+/** Was this play made by hand? Asked of an option's params, or a frame's. */
+export function playedByHand(params: Readonly<Record<string, string>> | undefined): boolean {
+  return params?.[BY_HAND_PARAM] === "1";
+}
+
+/** The version of the card that this play was made with: the by-hand one if
+ *  the play carries the mark, else the built one. */
+export function playedVersion(handler: CardHandler, params: Readonly<Record<string, string>> | undefined): CardHandler {
+  return playedByHand(params) ? (handler.byHand ?? handler) : handler;
 }
 
 export type HandlerRegistry = Record<string, CardHandler>;
+
+/**
+ * Builds the registry a game runs on, from its state: the seam that lets the
+ * registry change in the middle of a game. The engine can't import card
+ * code, so whoever builds the engine passes this in, and `tableCommand`
+ * calls it after each `HandPlaySwitched`, once `handPlayBuilt` holds the new
+ * setting. It must depend on nothing but the state, or a replay would run on
+ * other handlers. An engine built without one keeps its registry.
+ * docs/hand-play-built-cards-design.md §7
+ */
+export type RegistryBuilder = (state: GameState) => HandlerRegistry;
 
 /**
  * The windows that open for a seat only when its DECK could hold an answer
