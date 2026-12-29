@@ -20765,6 +20765,8 @@ export class VtesEngine implements EngineOps {
         id: `choice:${frame.cardName}:${frame.cardId}:${frame.key}:${c.id}`,
         kind: "answerChoice" as const,
         label: frame.key === HAND_SIZE_DOWN ? `${what}: ${c.name}` : `${what} ${c.name}`,
+        // Display only: the card picker draws it.
+        card: c.name,
         params: { card: c.id },
       }));
     }

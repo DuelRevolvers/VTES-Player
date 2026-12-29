@@ -41,3 +41,10 @@ The owner approves a mockup before each part is coded, and sees each part before
     - Bot names typed but not saved now survive a look at another **Settings** tab.
     - Checked in a browser: every tab in all four looks at 1024 × 700, 1366 × 768, and 1920 × 1080, plus saving, deleting, and both pop-ups at the table. **Not tested:** autosave to a file and the card folder (the test browser can't use either), the file pickers, and using the screens with only the keyboard.
   - **Next:** nothing. Every screen outside a game is done.
+- **Table fixes** (asked for and approved 2026-12-28). Built:
+  - A choice of Discipline shows its symbol and full name (`src/ui/disciplinechoice.ts`). The bottom bar asks the question once, because the whole sentence didn't fit on a button.
+  - A card you can't see shows KRCG's crypt or library back. The caller of `cardImage` says which, because a hidden card has no name to tell from.
+  - Discarding down to hand size shows the cards. "(not your decision)" has its own reserved line, so the hand doesn't move.
+  - **Hand** on another player's mat is a button once you know a card in that hand.
+  - Dropping a card where several plays fit, such as Basic and Superior, opens its menu (`src/ui/dropchoice.ts`). It used to play the first one, which looked as if Bonding had no superior.
+  - **Known gap:** when only one version of a card can be played, nothing says why the other can't. The engine keeps one reason for each card, so this needs an engine change. The owner approved building it (2026-12-28).

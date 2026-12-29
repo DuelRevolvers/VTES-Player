@@ -16,7 +16,9 @@ When an action's text can target your own side or another Methuselah's, you say 
 
 ## Next
 
-Nothing is approved yet. To propose the next tool, rank the refused clauses by how many blocked older decks each one would unblock (`src/ui/handprecons.ts`), and ask the owner.
+**Playing built cards by hand** (owner, 2026-12-28): a Settings switch, held by the host, that adds a by-hand option to each built card in hand. It covers only built cards and cards hand play already supports. The owner approved `docs/hand-play-built-cards-design.md` and its recommended answers (§12). Next: the build steps in §11. Nothing is built yet.
+
+Nothing else is approved yet. To propose the next tool, rank the refused clauses by how many blocked older decks each one would unblock (`src/ui/handprecons.ts`), and ask the owner.
 
 ## Refused or skipped on purpose
 

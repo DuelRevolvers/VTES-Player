@@ -477,6 +477,8 @@ button.opt.declareBlock.wouldfail { border-color: var(--line); color: var(--dim)
   background: repeating-linear-gradient(45deg, #2a1c3a, #2a1c3a 6px, #221630 6px, #221630 12px);
   border-color: #4a3a5f; color: #6d5f86; font-size: 22px; font-weight: 700;
 }
+/* The "?" shows only while the back's scan is missing. */
+.scanwrap.cardback .scanfallback { color: inherit; font-size: inherit; }
 
 /* A locked card sits turned 90°, the way it does on a real table.
    `transform` does NOT change the layout box: a rotated card keeps
@@ -808,7 +810,10 @@ body:has(#tut-veil) .hinted { position: relative; z-index: 902; pointer-events: 
   color: var(--dim); margin-right: 4px; align-self: center;
   max-width: 120px;
 }
-.hlabel .hhint { text-transform: none; letter-spacing: 0; font-size: 9px; }
+.hlabel .hhint, .hlabel .hnote { text-transform: none; letter-spacing: 0; font-size: 9px; white-space: nowrap; }
+/* On its own line, and always laid out, so that nothing moves when it shows. */
+.hlabel .hnote { visibility: hidden; }
+.hand.watching .hnote { visibility: visible; }
 
 .fatal { padding: 40px; max-width: 800px; }
 .fatal h2 { color: var(--accent); }

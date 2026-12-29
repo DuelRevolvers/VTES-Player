@@ -136,6 +136,13 @@ describe("Dreams of the Sphinx (100588) — +2 hand size until end of turn", () 
     expect(engine.decision()!.seat).toBe("Alice");
     expect(handSizeOf(state, "Alice")).toBe(7); // already gone
 
+    // Each card carries its name for the picker, and copies stay apart.
+    const offered = engine.decision()!.options;
+    expect(offered.map((o) => (o.kind === "answerChoice" ? o.card : null))).toEqual(
+      seatOf(state, "Alice").hand.map((c) => c.name),
+    );
+    expect(new Set(offered.map((o) => o.id)).size).toBe(offered.length);
+
     // Two questions, one card each — re-raised until the hand matches.
     const first = seatOf(state, "Alice").hand[0]!.id;
     runTrace(engine, [["Alice", `choice:Dreams of the Sphinx:ds1:handSizeDown:${first}`]]);

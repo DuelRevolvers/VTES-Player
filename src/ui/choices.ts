@@ -101,6 +101,15 @@ const QUESTION_MAX = 45;
 function splitAnswer(label: string): [q: string, pick: string] | null {
   const hand = /^Discard down to hand size: (.+)$/.exec(label);
   if (hand) return ["Discard which card to reach hand size?", hand[1]!];
+  // A choice of Discipline: up to 32 answers that differ by one word.
+  // The bar fits about 35 characters, so the question is short too.
+  const discipline =
+    /^([^:]+): play (.+) cards as though superior$/.exec(label) ??
+    /^(.+): the vampire with this card has superior (.+)$/.exec(label) ??
+    /^([^:]+): .*\blevel of (.+)$/.exec(label);
+  if (discipline) return [`${discipline[1]}: which Discipline?`, discipline[2]!];
+  const level = /^Gain a level of (.+)$/.exec(label);
+  if (level) return ["Gain a level of which Discipline?", level[1]!];
   const [, card, body = ""] = /^(?:([^:]+): )?(.*)$/.exec(label)!;
   const ask = (words: string): string =>
     card ? `${card}: ${words.charAt(0).toLowerCase()}${words.slice(1)}` : words;

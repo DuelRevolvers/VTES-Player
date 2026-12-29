@@ -36,6 +36,7 @@ import {
   stealthIsNeeded,
 } from "./compile.ts";
 import type { CardSpec } from "./spec.ts";
+import { disciplineName } from "../catalog.ts";
 
 /**
  * The eleven Discipline master cards (docs/derived-traits-design.md). One
@@ -31313,7 +31314,7 @@ const infernalPact: CardHandler = {
     return ALL_DISCIPLINES.map((d) => ({
       id: `choice:Infernal Pact:${frame.cardId}:discipline:${d}`,
       kind: "answerChoice" as const,
-      label: `Infernal Pact: play ${d} cards as though superior`,
+      label: `Infernal Pact: play ${disciplineName(d)} cards as though superior`,
       params: { discipline: d },
     }));
   },
@@ -31389,7 +31390,7 @@ const trophyDiscipline = trophyChoice(
   "Trophy: Discipline",
   "discipline",
   ALL_DISCIPLINES,
-  (d) => `the vampire with this card has superior ${d}`,
+  (d) => `the vampire with this card has superior ${disciplineName(d)}`,
   (d) => ({ disciplineGrant: { discipline: d, level: "superior" } }),
 );
 
@@ -31536,7 +31537,7 @@ const agentOfPower: CardHandler = {
     return ALL_DISCIPLINES.map((d) => ({
       id: `choice:Agent of Power:${frame.cardId}:discipline:${d}`,
       kind: "answerChoice" as const,
-      label: `Agent of Power: +1 level of ${d}`,
+      label: `Agent of Power: +1 level of ${disciplineName(d)}`,
       params: { discipline: d },
     }));
   },

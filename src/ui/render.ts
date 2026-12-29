@@ -30,6 +30,8 @@ import { capacityOf, effectiveTitle, currentIntercept, currentStealth, damageToC
 import { disciplineName } from "../cards/catalog.ts";
 import { parseAlloc } from "../cards/effects/compile.ts";
 import { canMerge, cardNamePattern, cardText, imageFor, mergeRefusal, rememberHandCards } from "./cardinfo.ts";
+import { scanUrl } from "./localcards.ts";
+import { disciplineMarkup } from "./disciplinechoice.ts";
 import { chatLines, MAX_CHAT_TEXT } from "./chat.ts";
 import { minionName, narrate, owned } from "./narrate.ts";
 import type { RuleSection } from "./rules.ts";
@@ -143,11 +145,22 @@ const esc = (s: string): string =>
  * the magnifier instead, where it can be told to go (see `.zoomname`), and
  * `alt` still carries it for a failed scan and for a screen reader.
  */
-function cardImage(name: string, cls: string, locked = false): string {
+function cardImage(
+  name: string,
+  cls: string,
+  locked = false,
+  /** Which back a face-down card shows: the caller knows what is there. */
+  back: "crypt" | "library" = "library",
+): string {
   // A card this viewer may not see renders as a card BACK, the way it sits
-  // on the table — not as a blank or a name they should not know.
+  // on the table — not as a blank or a name they should not know. The "?"
+  // behind the scan shows if the scan fails. Nothing here names the card.
   if (isFaceDown({ name })) {
-    return `<div class="scanwrap cardback ${cls} ${locked ? "locked" : ""}"><span>?</span></div>`;
+    return `<div class="scanwrap cardback ${cls} ${locked ? "locked" : ""}">
+    <span class="scanfallback">?</span>
+    <img class="scan" src="${esc(scanUrl(`https://static.krcg.org/card/cardback${back}.jpg`))}" alt=""
+         loading="lazy" onerror="this.classList.add('failed')" />
+  </div>`;
   }
   const src = imageFor(name);
   const label = esc(name);
@@ -515,7 +528,7 @@ function isSelfEntry(m: MinionState, p: PermanentInPlay): boolean {
 function baseCardUnder(m: MinionState): string {
   return m.merged
     ? `<div class="attached-card basecard" title="The base card: its text still applies, and nothing else on it (p. 37)">
-        ${cardImage(m.merged.base.name, "tiny")}
+        ${cardImage(m.merged.base.name, "tiny", false, "crypt")}
       </div>`
     : "";
 }
@@ -654,7 +667,7 @@ function minionTile(m: MinionState, highlight: boolean, ctx: TableCtx | null): s
     }"
          data-minion="${esc(m.id)}" data-tcard="${esc(m.id)}">
       <div class="cardslot">
-        ${cardImage(m.name, "minion-scan", m.locked)}
+        ${cardImage(m.name, "minion-scan", m.locked, m.kind === "vampire" ? "crypt" : "library")}
         <div class="blood-overlay" data-flow="blood:${esc(m.id)}">${pips(m.blood)}</div>
         ${m.kind === "vampire" ? `<div class="cap-overlay">${capacityOf(m)}</div>` : ""}
         ${mark.body}
@@ -799,7 +812,7 @@ function seatMat(
         const mark = tableActionMarks(u.card.id, ctx);
         return `<div class="minion uncontrolled ${mark.cls}" data-tcard="${esc(u.card.id)}">
                   <div class="cardslot">
-                    ${cardImage(u.card.name, "minion-scan")}
+                    ${cardImage(u.card.name, "minion-scan", false, "crypt")}
                     ${mark.body}
                     <div class="blood-overlay" data-flow="unc:${esc(u.card.id)}">${pips(u.counters)}</div>
                     ${isFaceDown(u.card) ? "" : `<div class="cap-overlay">${capacityOf(u.card)}</div>`}
@@ -900,7 +913,14 @@ function seatMat(
             : `<span class="pile crypt" title="crypt draw pile">Crypt <b>${seat.crypt.length}</b></span>
                <span class="pile library" title="library draw pile">Library <b>${seat.library.length}</b></span>`
         }
-        <span class="pile inhand" title="cards in hand">Hand <b>${seat.hand.length}</b></span>
+        ${
+          // An opponent's hand opens only when this viewer can read a card
+          // in it. `state` is the viewer's own redacted view.
+          seat.id !== (localSeat ?? dp?.seat ?? null) && seat.hand.some((c) => !isFaceDown(c))
+            ? `<button class="pile inhand opens" data-handview="${esc(seat.id)}"
+                       title="look at the cards you know in this hand">Hand <b>${seat.hand.length}</b></button>`
+            : `<span class="pile inhand" title="cards in hand">Hand <b>${seat.hand.length}</b></span>`
+        }
         ${
           // The ash heap "can be examined by any Methuselah at any time"
           // (p. 16) — the one fully public zone in the game — so EVERY
@@ -1136,7 +1156,7 @@ function combatSideMarkup(s: CombatSide): string {
     )
     .join("");
   return `<div class="swside">
-    <div class="swscan">${cardImage(m.name, "swscan-img")}</div>
+    <div class="swscan">${cardImage(m.name, "swscan-img", false, m.kind === "vampire" ? "crypt" : "library")}</div>
     <div class="swinfo">
       ${head}
       <div class="swname"><b>${esc(m.name)}</b>${m.locked ? ` <span class="swlock">Locked</span>` : ""}</div>
@@ -1893,8 +1913,12 @@ function decisionBar(a: {
       t.option,
       ` ${shape}`,
       shape === "cell"
-        ? `<span class="ct">${esc(t.title)}</span>${detail}`
-        : `${t.card ? cardImage(t.card, "tile-scan") : ""}<span class="tt"><b>${esc(t.title)}</b>${detail}</span>`,
+        ? `<span class="ct">${disciplineMarkup(t.option, state, t.title)}</span>${detail}`
+        : `${t.card ? cardImage(t.card, "tile-scan") : ""}<span class="tt"><b>${disciplineMarkup(
+            t.option,
+            state,
+            t.title,
+          )}</b>${detail}</span>`,
       t.detail ? `${t.title} — ${t.detail}` : t.title,
     );
   };
@@ -2258,7 +2282,8 @@ function handStrip(
         card along.
       -->
       <span class="hlabel"><span class="hname">${esc(seat.id)}'s hand</span>
-        <span class="dim hhint">${mine ? "drag to sort" : "drag to sort (not your decision)"}</span></span>
+        <span class="dim hhint">drag to sort</span>
+        <span class="dim hnote"${mine ? ` aria-hidden="true"` : ""}>(not your decision)</span></span>
       ${hand.map(card).join("")}
       ${hand.length === 0 ? `<span class="dim">empty</span>` : ""}
     </div>`;
@@ -2327,6 +2352,38 @@ function ashPanel(state: GameState, seatId: string | null): string {
                 )
                 .join("")}</div>`
         }
+      </section>
+    </div>`;
+}
+
+/**
+ * ANOTHER PLAYER'S HAND, as far as this viewer knows it (an open hand, or
+ * cards they were shown). The known cards are sorted by name and the rest
+ * are backs after them, so no unknown card's position shows.
+ */
+function handViewPanel(state: GameState, seatId: string | null): string {
+  const seat = seatId ? state.seats.find((s) => s.id === seatId) : undefined;
+  if (!seat) return "";
+  const known = seat.hand.filter((c) => !isFaceDown(c)).sort((a, b) => a.name.localeCompare(b.name));
+  if (known.length === 0) return "";
+  const unknown = seat.hand.length - known.length;
+  return `
+    <div class="scrim" id="handview-scrim"></div>
+    <div class="settings ashheap" id="handview" role="dialog" aria-label="Hand">
+      <header>
+        <h3>${esc(seat.id)}'s hand — ${known.length} of ${seat.hand.length} card${
+          seat.hand.length === 1 ? "" : "s"
+        } known</h3>
+        <button id="handview-close" title="Close">✕</button>
+      </header>
+      <section>
+        <div class="cardgrid">${known
+          .map(
+            (c) => `<div class="gridcard">${cardImage(c.name, "small")}
+              <span class="gcname">${esc(c.name)}</span></div>`,
+          )
+          .join("")}${`<div class="gridcard">${cardImage("", "small")}
+              <span class="gcname">Unknown</span></div>`.repeat(unknown)}</div>
       </section>
     </div>`;
 }
@@ -2711,7 +2768,7 @@ function playMenu(
           return `<button class="opt ${t.option.kind}" data-opt="${esc(t.option.id)}" title="${esc(
             t.option.id,
           )}"${targetsAttr(t.option, state)}>
-        <span class="pmain">${esc(title)}</span>
+        <span class="pmain">${disciplineMarkup(t.option, state, title)}</span>
         ${detail ? `<span class="pdetail">${esc(detail)}</span>` : ""}${costTag(t.option)}
       </button>`;
         })
@@ -3492,6 +3549,8 @@ export interface RenderInput {
   storeOpen?: string | null;
   /** Whose CONTESTED cards are open, if any. View state, like `ashOpen`. */
   contestedOpen?: string | null;
+  /** Whose hand the viewer is looking at, if any. View state. */
+  handViewOpen?: string | null;
   /** Whether to offer Leave — false when there is nowhere to go back to. */
   canLeave: boolean;
   /** Whether to show the table chat — false when there is nobody to talk to
@@ -4063,6 +4122,7 @@ export function render(input: RenderInput): string {
     ${deckPanel(state, input.deckOpen ?? null)}
     ${storePanel(state, input.storeOpen ?? null)}
     ${contestedPanel(state, input.contestedOpen ?? null)}
+    ${handViewPanel(state, input.handViewOpen ?? null)}
     ${
       // Only ever over a decision this client may actually answer: the
       // same gate the buttons are behind, since the dialog IS a button.

@@ -182,6 +182,7 @@ import type {
 } from "./spec.ts";
 import { applyPairPlan, pairMoves, pairPlanned, pairPlanText } from "./pairmoves.ts";
 import { summariseMode } from "./summary.ts";
+import { disciplineName } from "../catalog.ts";
 import type { Refusal, RefusalCode } from "../../engine/refusals.ts";
 
 // ---------------------------------------------------------------------------
@@ -18044,7 +18045,7 @@ export function compileSpec(spec: CardSpec): CardHandler {
         return list.map((d) => ({
           id: `choice:${spec.name}:${frame.cardId}:victimDiscipline:${d}`,
           kind: "answerChoice" as const,
-          label: `Gain a level of ${d}`,
+          label: `Gain a level of ${disciplineName(d)}`,
           params: { discipline: d, minion },
         }));
       },
@@ -19699,7 +19700,7 @@ function addUnlockChooseDiscipline(spec: CardSpec, handler: CardHandler): void {
     return among.map((d) => ({
       id: `choice:${spec.name}:${frame.cardId}:unlockDiscipline:${d}`,
       kind: "answerChoice" as const,
-      label: `${spec.name}: an additional level of ${d}`,
+      label: `${spec.name}: an additional level of ${disciplineName(d)}`,
       params: {
         levels: d,
         // How many cards in hand could use the level: none, when the bearer
@@ -23438,7 +23439,7 @@ function addEquipmentAbilities(spec: CardSpec, handler: CardHandler): void {
         out.push({
           id: `ability:${spec.name}:${entry.card.id}:disc:${d}`,
           kind: "useAbility",
-          label: `${spec.name}: burn it for +${bfd.levels} level of ${d}`,
+          label: `${spec.name}: burn it for +${bfd.levels} level of ${disciplineName(d)}`,
           source: entry.card.id,
           params: { do: "disc", disc: d },
         });
@@ -23566,7 +23567,7 @@ function addEquipmentAbilities(spec: CardSpec, handler: CardHandler): void {
         out.push({
           id: `ability:${spec.name}:${entry.card.id}:ban`,
           kind: "useAbility",
-          label: `${spec.name}: burn it to bar the opposing minion's ${ban.disciplines.join("/")} cards this combat`,
+          label: `${spec.name}: burn it to bar the opposing minion's ${ban.disciplines.map(disciplineName).join(" and ")} cards this combat`,
           source: entry.card.id,
           params: { do: "ban" },
         });

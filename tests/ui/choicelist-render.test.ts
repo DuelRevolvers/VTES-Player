@@ -6,7 +6,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { DecisionPoint, GameState, LegalOption } from "../../src/engine/index.ts";
-import { VtesEngine } from "../../src/engine/index.ts";
+import { redactFor, VtesEngine } from "../../src/engine/index.ts";
 import { testRegistry, threeSeatGame } from "../engine/fixtures.ts";
 import { render, type RenderInput } from "../../src/ui/render.ts";
 
@@ -238,7 +238,8 @@ describe("the menu on a clicked card", () => {
 describe("the pile row", () => {
   it("borders only the piles that open", () => {
     const { state, dp } = minionPhase();
-    const html = screen(state, dp);
+    // As the viewer sees it: a hand they know nothing of doesn't open.
+    const html = screen(redactFor(state, "Alice"), dp);
     expect(html).toContain(`class="pile ash opens"`);
     expect(html).toContain(`class="pile inhand" title="cards in hand">Hand <b>`);
     expect(html).not.toContain(`class="pile inhand opens"`);

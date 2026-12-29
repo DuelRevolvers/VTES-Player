@@ -39,6 +39,7 @@ import { PING_MAX_PX, PING_MS, pingSelector, pingTargetOf } from "./ping.ts";
 import { guardNow, type GuardKeep } from "./misclick.ts";
 import { stageWindowKey } from "./stagewindow.ts";
 import { menuHidesPreview, placeMenu } from "./menuplace.ts";
+import { dropChoice, targetsOf } from "./dropchoice.ts";
 import { staleScrolls } from "./viewstate.ts";
 import { livePlan, nudgePlan, runPlan, transfersLeft, type TransferPlan } from "./transferplan.ts";
 import { catchUp, sceneMs, type Playback, type Scene } from "./playback.ts";
@@ -406,6 +407,8 @@ export class DebugApp {
   private storeOpen: string | null = null;
   /** Whose contested cards are open (p. 17), if any. View state. */
   private contestedOpen: string | null = null;
+  /** Whose hand is open to look at, as far as it is known. View state. */
+  private handViewOpen: string | null = null;
   /**
    * THE ALLOCATION DIALOG, and the split being assembled in it.
    *
@@ -931,6 +934,9 @@ export class DebugApp {
     }
     const replay = this.replayBar(state);
     this.rememberHand(state);
+    // Closes once nothing in that hand is known, and doesn't reopen later.
+    const viewed = state.seats.find((s) => s.id === this.handViewOpen);
+    if (!viewed?.hand.some((c) => c.name !== "")) this.handViewOpen = null;
     this.root.innerHTML = render({
       state,
       dp,
@@ -1004,6 +1010,7 @@ export class DebugApp {
       deckOpen: this.deckOpen,
       storeOpen: this.storeOpen,
       contestedOpen: this.contestedOpen,
+      handViewOpen: this.handViewOpen,
       allocOpen: this.allocOpen,
       allocDraft: this.allocDraft,
       allocContext: this.allocContext,
@@ -1834,6 +1841,16 @@ export class DebugApp {
     this.setMenu(false);
   }
 
+  /** Close the open hand, and put the focus back on the button for it. */
+  private closeHandView(): void {
+    const seat = this.handViewOpen;
+    this.handViewOpen = null;
+    this.paint();
+    this.root
+      .querySelector<HTMLElement>(`[data-handview="${CSS.escape(seat ?? "")}"]`)
+      ?.focus({ preventScroll: true });
+  }
+
   /**
    * A shortcut. It presses a button of this table and nothing else, so it
    * can never do what a click could not (keybinds.ts).
@@ -1849,8 +1866,17 @@ export class DebugApp {
       if (inMenu) this.root.querySelector<HTMLElement>("#menu-btn")?.focus({ preventScroll: true });
       return;
     }
-    // Space and Enter on a focused Menu button press that button.
-    if (inMenu && (ev.key === " " || ev.key === "Enter")) return;
+    // Escape closes a hand that is being looked at.
+    if (this.handViewOpen !== null && ev.key === "Escape") {
+      ev.preventDefault();
+      ev.stopPropagation();
+      this.closeHandView();
+      return;
+    }
+    // Space and Enter on a focused Menu button press that button, and so
+    // on the button that opens or closes a hand.
+    const onHandView = (ev.target as Element | null)?.closest?.("[data-handview], #handview") != null;
+    if ((inMenu || onHandView) && (ev.key === " " || ev.key === "Enter")) return;
     if (!this.root.querySelector("#decision")) return;
     if (ev.repeat || typingIn(ev.target)) return;
     // While the tutorial's script runs, only its panel answers (§8.3).
@@ -2043,13 +2069,23 @@ export class DebugApp {
         ev.preventDefault();
         const cardId = (ev as DragEvent).dataTransfer?.getData("text/plain");
         if (!cardId) return;
-        const target = zone.dataset["minion"] ?? zone.dataset["seat"];
-        const plays = byCard.get(cardId) ?? [];
-        const match = plays.find((o) => this.targetsOf(o).includes(target ?? ""));
-        // Falling back to a lone play keeps an untargeted card droppable
-        // anywhere sensible rather than silently doing nothing.
-        const chosen = match ?? (plays.length === 1 ? plays[0] : undefined);
-        if (chosen) this.submit(chosen.id);
+        const legal = zone.classList.contains("droptarget");
+        // A minion sits inside its player's area. The drop is answered
+        // once, by the innermost of the two that was lit.
+        if (!legal && zone.parentElement?.closest(".droptarget")) return;
+        ev.stopPropagation();
+        this.clearDragMarks();
+        const target = zone.dataset["minion"] ?? zone.dataset["seat"] ?? "";
+        const choice = dropChoice(byCard.get(cardId) ?? [], target, legal);
+        if (!choice) return;
+        if ("submit" in choice) {
+          this.submit(choice.submit);
+          return;
+        }
+        this.selectedCard = cardId;
+        this.narrowFor = cardId;
+        this.playNarrow = choice.menu;
+        this.paint();
       });
     }
   }
@@ -2158,18 +2194,8 @@ export class DebugApp {
     this.paint();
   }
 
-  /** Which table entities an option is aimed at (minion ids and seat ids). */
-  private targetsOf(o: LegalOption): string[] {
-    const out: string[] = [];
-    if (o.kind === "playCard") {
-      if (o.minion) out.push(o.minion);
-      for (const v of Object.values(o.params)) out.push(v);
-    }
-    return out;
-  }
-
   private dropTargetsFor(plays: LegalOption[]): HTMLElement[] {
-    const wanted = new Set(plays.flatMap((o) => this.targetsOf(o)));
+    const wanted = new Set(plays.flatMap(targetsOf));
     return Array.from(
       this.root.querySelectorAll<HTMLElement>("[data-minion], [data-seat]"),
     ).filter((el) => {
@@ -2937,6 +2963,19 @@ export class DebugApp {
       this.contestedOpen = null;
       this.paint();
     });
+
+    // Another player's hand, as far as this viewer knows it.
+    for (const btn of Array.from(
+      this.root.querySelectorAll<HTMLButtonElement>("button[data-handview]"),
+    )) {
+      btn.addEventListener("click", () => {
+        this.handViewOpen = btn.dataset["handview"] ?? null;
+        this.paint();
+        this.root.querySelector<HTMLElement>("#handview-close")?.focus({ preventScroll: true });
+      });
+    }
+    on("#handview-close", () => this.closeHandView());
+    on("#handview-scrim", () => this.closeHandView());
 
     // "You can look at the cards at any time" — the menu entry on a card
     // that is holding cards set aside on it. It carries `data-peek` and
