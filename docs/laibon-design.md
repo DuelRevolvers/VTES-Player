@@ -177,7 +177,7 @@ Five cards share the line "[REFLEX] Cancel a frenzy card played on this vampire 
 | Card | Reuses | New |
 | --- | --- | --- |
 | Elephant Guardian | `combatRoundDamage: { amount: 2, ranged: false }`, `exclusiveKey`, and 3 life with the animal tag | A term: only against the acting minion |
-| Riposte | `strikeCombatEnds` with `afterCombatEnds.damage` (close range only), and `onlyAfterFirstRound` | None. Its rulings match Catatonic Fear's |
+| Riposte | `strikeCombatEnds` with `afterCombatEnds.damage` (close range only), and `onlyAfterFirstRound` | `ofStrike` on `afterCombatEnds.damage`. Its damage is a strike's, so an aim such as Target Vitals adds to it, though it's done after combat [ANK 20170111] [PIB 20130319]. Catatonic Fear's is only an effect, so an aim doesn't |
 | The Death of My Conscience | The step before strikes, a combat-long `strength`, and the hold until after combat | A choice of up to four hand cards, each worth 1 or 2 strength |
 | Disguised Weapon | `playFromHand` with `tags: ["weapon"]` (Concealed Weapon, without its caps) | At superior, the same play in `combat.chooseStrike`, after which the vampire still chooses a strike |
 | Improvised Flamethrower | `weapon` with `usableOnce: "combat"` | A trigger on damage that the opposing minion inflicts at long range |
@@ -301,8 +301,8 @@ Each wave gets one test file. It tests each line of each card, at each level, an
 The source is in brackets. "Unsettled" means that no ruling in `rulings.json` and no rulebook page answers it.
 
 1. **Open the seven pairs, and drop the Laibon exclusion?** RECOMMENDED: yes. Guedado, Kamau Jafari, and Tsunda come in too. [The owner opens each group.]
-2. **Can a kholo move to another Methuselah's vampire?** RECOMMENDED: yes. The text names "the oldest ready untitled Laibon", with no controller, and the title is unique to the clan at the whole table (p. 40). The card keeps its controller. So if that Methuselah is ousted, it leaves the game (p. 37). [Card text]
-3. **A tie for the oldest: who chooses?** "(One of)" gives no answer. RECOMMENDED: the card's controller. **Unsettled.**
+2. **Can a kholo move to another Methuselah's vampire?** RECOMMENDED: yes. The text names "the oldest ready untitled Laibon", with no controller, and the title is unique to the clan at the whole table (p. 40). The card then answers to the new bearer's controller: "A minion card in play is controlled by the controller of the minion it is on" (p. 10), and the kholos print no exception. So it leaves the game when its bearer's Methuselah is ousted, and it stays when only its owner is (p. 37). It burns to its owner's ash heap (p. 16). [Card text; pp. 10, 16, 37]
+3. **A tie for the oldest: who chooses?** "(One of)" gives no answer. RECOMMENDED: the bearer's controller, who controls the card (p. 10). If the bearer is leaving play, it's their last controller. **Unsettled.**
 4. **Does a kholo burn with its bearer, or move first?** RECOMMENDED: it moves, if somebody qualifies. "Whenever this vampire is not a ready Laibon" is true of a vampire that burns. If nobody qualifies, it burns with the vampire, and in torpor it stays on the vampire. Regent prints a move only for diablerie, but Regent has no "whenever" sentence. **Unsettled.**
 5. **What does contesting a kholo cost?** RECOMMENDED: 1 blood from each vampire, as for any title (p. 18). The cards don't say "unique card". They represent a unique title. While the contest lasts, the card is face down and out of play, so it doesn't move [LSJ 20070808-2, on Regent and the Fee Stakes]. A yielded title burns its card.
 6. **What happens to a title card when its vampire gains another title?** RECOMMENDED: it burns. The vampire loses the first title (p. 39), and the card is nothing but that title. Overseer on a kholo and a kholo on a magaji both reach this. A kholo doesn't move instead, because its bearer is still a ready Laibon of the clan. **Unsettled** for the card itself. The loss of the title is settled.
@@ -360,10 +360,10 @@ export const LAIBON: FuzzTable = {
 
 All are from reading the code. None was confirmed by running it.
 
-1. **A title card outlives its title.** This is item 25 in `docs/anarchs-design.md` §7: when a vampire gains a new title, the old title card stays on with its `title` tag, and burning it later takes away the *new* title. Overseer and the kholos make it reachable in ordinary play. **Fix in K6.**
+1. **A title card outlives its title.** This is item 25 in `docs/anarchs-design.md` §7: when a vampire gains a new title, the old title card stays on with its `title` tag, and burning it later takes away the *new* title. Overseer and the kholos make it reachable in ordinary play. **Fixed in K6** (§8).
 2. **Contesting a built title card costs pool, not blood.** Regent, the Praxis Seizures, and the other title cards carry `unique: true`, so `settleContests` contests the card, at 1 pool (p. 17). Regent says "the unique Sabbat title", and p. 18 charges the vampire 1 blood for a title. It also means that two of your own vampires can't contest such a title, which p. 18 allows. The comment on the `praxisSeizure` factory says that a contest needs the flag. The title sweep in `settleContests` looks as if it finds one without it, but check that before you change anything. Decide with §5, question 5.
 3. **`frenzy` marks a whole card.** Deep Song prints "Frenzy" only on its superior line, and its basic bleed gets the flag too. Whether that changes a game is **not verified**. K3's mode flag fixes it.
-4. **Stale comments:** `Sect` in `state.ts` says that only hand play reaches Laibon, and `docs/contested-design.md` says that kholo and magaji aren't `VampireTitle` values.
+4. **Stale comments:** `Sect` in `state.ts` says that only hand play reaches Laibon, and `docs/contested-design.md` says that kholo and magaji aren't `VampireTitle` values. The second is **fixed in K7** (§8).
 
 ## 8. What was built
 
@@ -486,3 +486,118 @@ Built Palace Hunting Ground, Jungle Hunting Ground, Ugadja, Uchenna, Kamiri wa I
 **Fuzz:** the first change moves `SABBAT_CLANS` seed 40, where Daring the Dawn now stops an attempt. That game no longer plays Bay and Howl, so seed 47 covers it.
 
 **Found, not fixed:** `requiresDisciplines` is empty for Hide the Mind and The Platinum Protocol. Filling it in would change what costs and bars apply to them.
+
+### Wave K5: combat (December 28, 2026)
+
+Built Elephant Guardian, Kerrie, Disguised Weapon, Improvised Flamethrower, Riposte, The Death of My Conscience, and Rowan Ring. The tests are in `tests/cards/laibon-combat-wave.test.ts`, and the badges' are in `tests/ui/laibon-combat-badges.test.ts`.
+
+**New terms on built clauses:** `alternateStrike` and `sendsToTorpor` on `weapon`, `onlyVsActing` on `combatRoundDamage`, `alsoChoosingStrike` on `playFromHand`, and `ofStrike` on `afterCombatEnds.damage`.
+
+**New clauses:** the `burnHandForStrength` effect and the static `backfiresAtLongRange`.
+
+**Decisions:**
+
+- **Kerrie's ranged strike is strength damage, without the +1.** The +1 belongs to the first sentence, and no ruling adds it to the second.
+- **A weapon that's out of play leaves `attached` for `MinionState.turnedDown`.** So nothing that reads what a minion has can find it, and no reader needed a check. It goes face down once the strike's damage is handled, dodged or not, and not if combat ends before the strike resolves. It comes back in `finishAction` wherever the bearer is. In a combat after the action, it comes back when that combat ends.
+- **"Use a melee weapon strike" offers both of Kerrie's strikes,** and "use a ranged weapon strike" only the ranged one [LSJ 20060825].
+- **The Flamethrower's trigger is in `pushPendingDamage`,** before any prevention, and also where damage is ignored [LSJ 20040802].
+- **Rowan Ring uses Wooden Stake's road** (`stakeArrives`): the move or the burn, and the mark that ends when the vampire leaves torpor. It isn't offered at long range or against an ally, by its own strike or by a card's.
+- **Riposte's damage is a strike's damage** [ANK 20170111] [PIB 20130319]. What adds to a strike's damage is read as Riposte resolves, and its aims go with it: Target Vitals and Target Head add 2, and Target Hand can destroy a weapon. At long range or against a dodge, there's no damage and no bonus. Dam the Heart's River, which the same ruling names, isn't built.
+- **Disguised Weapon at superior isn't a strike,** so "only hand strikes" doesn't stop it.
+- **A card that brings in a card from the hand names it as it's played** [LSJ 20100130] [ANK 20180925-2], in `CardPlayed.playsCard` and on the `cardPlay` frame. The log, the question, and **Cards played** show the name to every seat. The rest of the hand stays hidden. It's in the shared `playFromHand` path, so Concealed Weapon and the other cards with that effect do it too.
+- **The Death of My Conscience asks for one card at a time,** and none is allowed. The cards are burned and not discarded, so nothing that waits for a discard hears them.
+- **Bots** play The Death of My Conscience only to finish the opposing minion, and burn only as many cards as that takes. They keep the Flamethrower out of long range against a minion with a usable ranged strike (`opposingRangedStrikeAvailable` on the option), and throw Kerrie only at long range.
+
+**Differences from the plan:** `superiorStrike` didn't fit Kerrie, because only a superior version has that strike.
+
+**Fixed on the way:** a retainer's `exclusiveKey` did nothing. Now it stops a minion from employing, being moved, or stealing a second copy.
+
+**Fuzz:** of `LAIBON` seeds 1 to 40, only seed 40 fails, with the hand size gap of wave K2: Nangila Were goes to torpor there, and with her bonus taken out, the seed passes. All seven cards were played.
+
+**Counts:** 1,197 library cards, 647 crypt cards, and 1,844 in all. Guruhi is at 93%, Ishtarri at 99%, Osebo at 99%, and Akunanse at 98%.
+
+### Wave K6: referendums (December 29, 2026)
+
+Built Awe, Overseer, King's Favor, Political Flux, and Rumors of Gehenna, and fixed §7 item 1. The tests are in `tests/cards/laibon-referendum-wave.test.ts`, the bots' are in `tests/ai/laibon-referendum-scoring.test.ts`, and the badges' are in `tests/ui/laibon-referendum-badges.test.ts`.
+
+**New terms on built clauses:** `perBlood` on `modifyVotes`, `alsoIfChosen` and `favorsChosen` on `refPutInPlayOnSeats`, and `ignoresVotesForBy` on `referendumRiders`.
+
+**New clauses:** the effects `putInPlayOnNarrowPass` and `refNextOustPool`, the statics `chosenSeatMasterActions` and `favorBarsBlock`, and `GameState.nextOustPool`. King's Favor's burn is a bespoke handler.
+
+**Decisions:**
+
+- **A title card burns when its title is lost, yielded, or replaced** (p. 43, "Title"). That page settles §5, question 6. `burnTitleCards` runs wherever a title is gained, lost, or yielded, so the rule covers the merge and every card with the `title` tag. Saulot's Guiding Wisdom doesn't have that tag, so it stays (`docs/anarchs-design.md` §7, item 10).
+- **If either of King's Favor's vampires leaves play, the card stays and does nothing,** even if that vampire comes back. A contested vampire is out of play too (p. 17).
+- **King's Favor's "up to 3" includes 0.** No burn is offered when either vampire is out of play.
+- **Political Flux is used up by the first predator that's paid,** even if The Rising bars the gain.
+- **A second Rumors can name a Methuselah that one names already.** It gives nothing more: the base is still two (§5, question 12).
+- **An ignored vote is still cast,** so it's shown and logged as ignored. A magaji's vote against Overseer counts.
+- **Bots** buy the smallest X for Awe that carries the referendum, and never pay their last blood. They don't call Overseer with a vampire whose title is worth as much. They name only themselves for Rumors.
+
+**Review fixes:** bots count one vote from political action cards when they choose Awe's X (p. 28), and a favor ends when either vampire is contested or burned, not only when they're sent to the uncontrolled region.
+
+**Differences from the plan:** the exclusion in `refPutInPlayOnSeats` is the flag `alsoIfChosen`, which lifts it.
+
+**Not fixed:** a title card that wins its contest returns its title without the city, so that title can't be contested again.
+
+**Fuzz:** of `LAIBON` seeds 1 to 40, seeds 4, 14, 17, 24, and 36 fail, and seed 40 passes now, because the new cards change the games. All five are the hand size gap in `docs/status/cards.md`: Nangila Were goes to torpor and is then diablerized in 14, 17, and 24, and burns in a blood hunt in 4 and 36. With one card of slack in the hand check, all five finish. All five new cards were played.
+
+**Counts:** 1,202 library cards, 647 crypt cards, and 1,849 in all. Guruhi is at 98%, and Ishtarri, Osebo, and Akunanse are at 99%.
+
+### Wave K7: the kholos (December 29, 2026)
+
+Built Akunanse Kholo, Guruhi Kholo, Ishtarri Kholo, and Osebo Kholo from one factory, `clanKholo`. The tests are in `tests/cards/laibon-kholo-wave.test.ts`, the bots' are in `tests/ai/laibon-kholo-scoring.test.ts`, and the screen's are in `tests/ui/laibon-kholo-badges.test.ts`.
+
+**New clauses:** the effect `takeSoughtTitle` and the static `titleSeeks`. `settleTitleCards` runs right after `settleContests`, and `oldestForTitle` answers for the play, the move, and the question on a tie.
+
+**Decisions:**
+
+- **The answers in §5, questions 2 to 7, are in use as recommended.** The review corrected question 2 from the rulebook: the card answers to its bearer's controller (p. 10), and follows a bearer who's stolen, borrowed, or returned.
+- **A bearer who leaves play counts as "not a ready Laibon"** when they're burned, removed from the game, banished, or contested as a card, so the card moves first. On a tie it's set aside with the bearer's last controller until they answer, and nobody is the kholo until then.
+- **When copies of a vampire are contested,** they all go face down at one moment, so none of them can take the card from the bearer. `settleContests` lifts it off before the first copy goes.
+- **When a Methuselah is ousted or withdraws,** the kholos on their vampires leave the game with them, face down or not, and don't move. A kholo that they own on another Methuselah's vampire stays (p. 37).
+- **A kholo in a contest is face down on its vampire,** in `turnedDown`. The winner's card turns up and the title comes back with it. Then the card moves as usual, if somebody older qualifies.
+- **Bots** price a kholo at 2 votes. They don't play one on a vampire whose title is worth as much, or when one of their own vampires already claims the title. On a tie they prefer their own vampire.
+
+**Differences from the plan:** `titleSeeks` also names the title, and the move isn't in `notifyLeaveReady`. In torpor, the settle step moves the card. For the ways to leave play, the move runs before the vampire goes.
+
+**Fixed on the way:** when a contested vampire was yielded, the cards face down on them went to no zone. They burn now. A vampire that can't play reaction cards (Unleashing the Bestial Soul, Blind Spot) was still offered them during a referendum, King's Favor included. Now they aren't.
+
+**Not fixed:**
+
+- Master cards that an ousted Methuselah controls on other Methuselahs' minions stay in play, and they should leave the game (pp. 9 and 37). Minion cards rightly stay, because the minion's controller controls them (p. 10).
+- If a kholo's clan changed while nobody else qualified, the title would have to become dormant (pp. 39 and 42). `effectiveTitle` asks only about the sect. No built card reaches this.
+
+**Fuzz:** of `LAIBON` seeds 1 to 40, seeds 13, 21, 23, and 25 fail, and seeds 4, 14, 17, 24, and 36 pass now, because the new cards change the games. All four are the hand size gap in `docs/status/cards.md`: the hand is first one card over at the moment that Nangila Were goes to torpor. With one card of slack in the hand check, all four finish. All four kholos were played.
+
+**Counts:** 1,206 library cards, 647 crypt cards, and 1,853 in all. Ishtarri, Osebo, and Akunanse are whole, with their playstyles from §6. Guruhi is at 99%.
+
+### Wave K8: Charming Lobby (December 29, 2026)
+
+Built Charming Lobby at both levels. The tests are in `tests/cards/laibon-lobby-wave.test.ts`, the bots' are in `tests/ai/laibon-lobby-scoring.test.ts`, and the screen's are in `tests/ui/laibon-lobby-screen.test.ts`.
+
+**New clauses:** the effect `callChosenReferendum`, and the hooks `callsReferendum`, `referendumOptions` (a card in play whose referendum any action can call), and `noteReferendumCalled`. `ReferendumFrame.calledThrough` names the card that called another card's referendum.
+
+**Decisions:**
+
+- **The card that's set aside leaves `hand` for `SeatState.setAside`,** so nothing can discard, play, or pick it. It still counts toward the hand size, and it goes back to its place. Other seats see a full hand and a log line that says a card was set aside. Read the hand's size with `handCount`, and the whole hand with `handCards`.
+- **Only the card is chosen at announcement.** Its version and its X are chosen at resolution, and the question comes up only when there's more than one way to play it.
+- **The chosen card is played before the window "before the referendum"** (Yawp Court), and it's replaced at once. It isn't played normally, so an "as if" ability doesn't meet its requirements [LSJ 20050119].
+- **Both costs must be payable at announcement.** An effect that taxes political actions (Bureaucratic Overload) taxes Lobby once, and never the chosen card.
+- **§5, question 20 is in use as recommended:** if the card can't be paid for or isn't allowed any more, no referendum is called.
+- **One pass waits, not several.** A second Lobby's referendum uses it up, and sets it again if it passes. A Methuselah's own automatic pass names the same "next" referendum, so one referendum uses up both.
+- **By hand,** Lobby calls the referendum itself. The votes tool gives the 2 votes, and the window says that the automatic pass is something the tools can't do.
+- **Bots** price Lobby as the referendum that it calls, less a second card, plus 0.5 if another of their vampires can call another referendum this turn.
+- **A search bot can't see a card that a rival set aside,** so its simulation calls no referendum. Letting that action succeed costs the bot what any rival's referendum that it can't price does, `voteAgainstOthers`. The cost never depends on the card, so it's the same at any pool, even when the hidden card would oust the bot.
+
+**Differences from the plan:** a card in play can be chosen too, and that choice is public. The cost of an effect in play and its once-a-turn limit (War of Ages, Black Forest Base) are spent at resolution.
+
+**Fixed on the way:** when a referendum that a card in play called was canceled, that card also went to the caller's hand. Epikasta Rigatos couldn't take back any card during a political action. Now only a political action card is barred [LSJ 20090430] [ANK 20180628].
+
+**Not fixed:** after Yawp Court's combat, the referendum is called even if the acting vampire isn't ready. The action should end with no referendum [LSJ 20060902]. This is older than the wave, and a plain political action card does it too.
+
+**Not tested:** X chosen at resolution [LSJ 20100819]. The only political action cards that cost X are My Kin Against the World (101260) and The Eldest Command Undeath (100623), and neither is in the pool. Test it when one of them is built.
+
+**Fuzz:** of `LAIBON` seeds 1 to 40, only seed 4 fails. It's Nangila's hand size gap: the hand is first one card over at the moment that she goes to torpor. No set of seeds up to 40 plays every listed card, because New in Town never comes up, so the scan went on to 310. Seeds 2, 16, 155, 247, and 310 play the whole list between them. Legendary Vampire isn't on the list: no seed from 1 to 400 plays it, because almost every vampire is dealt ready, and very few enter play in an influence phase. `tests/cards/laibon-conditions-wave.test.ts` covers it.
+
+**Counts:** 1,207 library cards, 647 crypt cards, and 1,854 in all. All four decks are whole, with their playstyles from §6.

@@ -7,7 +7,7 @@
  */
 
 import type { ActionFrame, CardHandler, CardInstanceId, CardPlayFrame, CardRequires, ChoiceFrame, ConditionalStatic, MinionId, EngineOps, GameState, HandlerRegistry, LegalOption, MinionState, PermanentInPlay, PermanentStatics, PlayContext, PlayCostCardType, ReferendumFrame, SeatId, VampireTitle } from "../../engine/index.ts";
-import { countedAsSect, isOfClan, isOfSect, meetsClanAsThough, meetsSectAsThough, sequencingOrder, barsContracts, barsFrenzyCards, weaponUseBarred, burnAnsweredAs, cannotDiablerize, blockEligibleSeats, blockWouldSucceed, bleedGateBlood, bleedBarred, canReact, reactionsBarred, unlockAndBlockUse, canAct, isMinionCardPlay, isGehennaTags, playCostFor, canGainBlood, capacityOf, CITY_TITLES, disciplinesOf, nextStriker, strikeForced, handSizeOf, minionHasTag, currentBleed, currentIntercept, currentStealth, findMinion, getMinion, getSeat, hasVoice, isReady, maneuverBarred, strikeManeuverBarred, noTimingWindow, playOptionId, predatorOf, preyOf, referendumOpenToPlay, untargetableBy, choosableAsActionResolves, vampireMayVote, voteGroup, leftToCast, equipmentMovable, locationsOf, actionDirectedAt, minionsDirectedAt, effectiveTitle, titleFitsSect, isOwnCard, ALL_DISCIPLINES, ALL_CLANS } from "../../engine/index.ts";
+import { countedAsSect, isOfClan, isOfSect, meetsClanAsThough, meetsSectAsThough, sequencingOrder, barsContracts, barsFrenzyCards, weaponUseBarred, burnAnsweredAs, cannotDiablerize, blockEligibleSeats, blockWouldSucceed, bleedGateBlood, bleedBarred, canReact, reactionsBarred, unlockAndBlockUse, canAct, isMinionCardPlay, isGehennaTags, playCostFor, canGainBlood, capacityOf, CITY_TITLES, disciplinesOf, nextStriker, strikeForced, handCount, handSizeOf, minionHasTag, currentBleed, currentIntercept, currentStealth, findMinion, getMinion, getSeat, hasVoice, isReady, maneuverBarred, strikeManeuverBarred, noTimingWindow, playOptionId, predatorOf, preyOf, referendumOpenToPlay, untargetableBy, choosableAsActionResolves, vampireMayVote, voteGroup, leftToCast, equipmentMovable, locationsOf, actionDirectedAt, minionsDirectedAt, effectiveTitle, titleFitsSect, isOwnCard, ALL_DISCIPLINES, ALL_CLANS } from "../../engine/index.ts";
 import {
   allocToParams,
   applyReferendumRiders,
@@ -264,6 +264,39 @@ function feeStake(krcgId: number, city: string, voteClan?: string[]): CardSpec {
         ],
       },
     ],
+  };
+}
+
+/**
+ * "Only usable during a referendum. Usable by a locked vampire. Title.
+ *  Put this card on this Laibon X to represent the unique Laibon title of X
+ *  Kholo (worth 2 votes). Not usable if there are any older ready untitled
+ *  Laibon X. Whenever this vampire is not a ready Laibon X or there is an older
+ *  ready untitled Laibon X, move this card to (one of) the oldest ready
+ *  untitled Laibon X (if any)." An action modifier or a reaction.
+ *
+ * NOT `unique`, unlike the Praxis Seizures: the text says that the title is
+ * unique, not the card. So a second one is a contest of titles, at 1 blood
+ * from each vampire (p. 18), and the card is out of play until it ends
+ * [LSJ 20070808-2]. The card answers to its bearer's controller, as any
+ * minion card does (p. 10), and burns to its owner's ash heap (p. 16).
+ * docs/laibon-design.md §5 questions 2 to 7
+ */
+function clanKholo(krcgId: number, clan: string): CardSpec {
+  return {
+    krcgId,
+    name: `${clan} Kholo`,
+    cardType: "modifierOrReaction",
+    bloodCost: 0,
+    requiresClan: [clan],
+    requiresSect: ["laibon"],
+    permanent: {
+      where: "bearer",
+      statics: { titleSeeks: { title: "kholo", clan, sect: "laibon" } },
+      tags: [],
+    },
+    usable: ["alsoByLockedMinion"],
+    modes: [{ level: "basic", discipline: null, effects: [{ kind: "takeSoughtTitle" }] }],
   };
 }
 
@@ -25897,6 +25930,322 @@ export const cardSpecs: CardSpec[] = [
     usable: [],
     modes: [{ level: "basic", discipline: null, effects: [] }],
   },
+  // --- Bundle K, wave K5: combat (docs/laibon-design.md §2, §8). ---
+  {
+    // "Animal with 3 life. Requires a ready Laibon.
+    //  When this minion is in combat with an acting minion, the acting minion
+    //  takes 2 damage during strike resolution each round if the range is
+    //  close. A minion can have only one Elephant Guardian."
+    //
+    // "The damage is environmental, the retainer is the damage source"
+    // [ANK 20180612], so a dodge doesn't stop it and combat ends does
+    // [RTR 19941109]. An animal that is neither a mortal nor a monster
+    // [ANK 20200203-2].
+    krcgId: 100626,
+    name: "Elephant Guardian",
+    cardType: "retainer",
+    bloodCost: 1,
+    poolCost: 0,
+    requiresSect: ["laibon"],
+    permanent: {
+      where: "bearer",
+      statics: { combatRoundDamage: { amount: 2, ranged: false, onlyVsActing: true } },
+      tags: ["animal"],
+      exclusiveKey: "Elephant Guardian",
+    },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, retainerLife: 3, effects: [] }],
+  },
+  {
+    // "Melee weapon. Requires a Laibon.
+    //  Strength+1 damage each strike. Alternatively, inflict strength ranged
+    //  damage as a strike and, after strike resolution, turn this weapon face
+    //  down (out of play) until the end of the action."
+    //
+    // The "+1" belongs to the first strike only. The ranged strike's damage is
+    // the weapon's too, so what modifies melee weapon damage modifies it
+    // [LSJ 20051220].
+    krcgId: 101039,
+    name: "Kerrie",
+    cardType: "equipment",
+    bloodCost: 0,
+    poolCost: 1,
+    requiresSect: ["laibon"],
+    weapon: {
+      damage: null,
+      handBonus: 1,
+      ranged: false,
+      aggravated: false,
+      alternateStrike: { ranged: true, handBonus: 0, turnsDown: true },
+    },
+    permanent: { where: "bearer", statics: {}, tags: ["weapon", "melee"] },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  {
+    // "Only usable before range is chosen if you have a weapon card in your
+    //  hand.
+    //  [obf] Equip this vampire with that weapon (and pay cost to equip as
+    //  normal).
+    //  [OBF] As above, but usable when choosing a strike."
+    //
+    // The weapon's own requirements apply [LSJ 20100725], and this isn't an
+    // equip action [LSJ 20080815]. "As above" keeps the first timing.
+    krcgId: 100555,
+    name: "Disguised Weapon",
+    cardType: "combat",
+    bloodCost: 0,
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: "obf",
+        effects: [{ kind: "playFromHand", types: ["equipment"], tags: ["weapon"] }],
+      },
+      {
+        level: "superior",
+        discipline: "obf",
+        effects: [{ kind: "playFromHand", types: ["equipment"], tags: ["weapon"], alsoChoosingStrike: true }],
+      },
+    ],
+  },
+  {
+    // "Weapon.
+    //  Strike: 2R aggravated damage, only usable once per combat. If the
+    //  opposing minion inflicts any damage on this minion at long range (even
+    //  if it is prevented), this weapon is burned and the bearer takes 2
+    //  aggravated (non-strike) damage."
+    //
+    // Not a gun: no card that asks for one finds it.
+    krcgId: 100964,
+    name: "Improvised Flamethrower",
+    cardType: "equipment",
+    bloodCost: 0,
+    poolCost: 2,
+    weapon: { damage: 2, ranged: true, aggravated: true, usableOnce: "combat" },
+    permanent: { where: "bearer", statics: { backfiresAtLongRange: { amount: 2 } }, tags: ["weapon"] },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  {
+    // "Not usable on the first round of combat.
+    //  [cel] Strike: combat ends, and inflict 1 damage to the opposing minion
+    //  once combat ends if the range is close (damage not preventable).
+    //  [CEL] As above, but inflict 2 damage."
+    //
+    // None if the strike is dodged [LSJ 19980526], or if a new combat begins
+    // [LSJ 19980109]. "Is a damage dealing strike and can be modified by other
+    // effects like Target Vitals … even if they are done after combat"
+    // [ANK 20170111] [PIB 20130319]; Catatonic Fear's is only an effect.
+    krcgId: 101637,
+    name: "Riposte",
+    cardType: "combat",
+    bloodCost: 1,
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: "cel",
+        usable: ["onlyAfterFirstRound"],
+        effects: [
+          { kind: "strikeCombatEnds", unlockSelf: false },
+          { kind: "afterCombatEnds", damage: { amount: 1, closeRangeOnly: true, ofStrike: true } },
+        ],
+      },
+      {
+        level: "superior",
+        discipline: "cel",
+        usable: ["onlyAfterFirstRound"],
+        effects: [
+          { kind: "strikeCombatEnds", unlockSelf: false },
+          { kind: "afterCombatEnds", damage: { amount: 2, closeRangeOnly: true, ofStrike: true } },
+        ],
+      },
+    ],
+  },
+  {
+    // "Requires a vampire with a capacity above 5. Do not replace until after
+    //  combat. Play before strikes are chosen.
+    //  [pot] Burn up to four cards in your hand. For each card you burn this
+    //  way, this vampire gets +1 strength for the remainder of combat. Do not
+    //  replace these cards until after combat.
+    //  [POT] As above, but this vampire gets +2 strength for the remainder of
+    //  combat for each card you burn this way."
+    krcgId: 100507,
+    name: "The Death of My Conscience",
+    cardType: "combat",
+    bloodCost: 3,
+    requiresVampire: true,
+    requiresCapacity: 6,
+    delayedReplace: "afterCombat",
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: "pot",
+        effects: [{ kind: "burnHandForStrength", max: 4, strengthEach: 1 }],
+      },
+      {
+        level: "superior",
+        discipline: "pot",
+        effects: [{ kind: "burnHandForStrength", max: 4, strengthEach: 2 }],
+      },
+    ],
+  },
+  {
+    // "Unique melee weapon.
+    //  Strike: Send the opposing vampire to torpor. This card is transferred to
+    //  that vampire, and he or she doesn't unlock as normal during the unlock
+    //  phase as long as he or she remains in torpor."
+    //
+    // "Only usable at close range. Damage prevention cannot be used against
+    // it" [LSJ 19980219]. The effect stays if the Ring is burned or moved
+    // [LSJ 19980831].
+    krcgId: 101655,
+    name: "Rowan Ring",
+    cardType: "equipment",
+    bloodCost: 0,
+    poolCost: 1,
+    unique: true,
+    weapon: { damage: 0, ranged: false, aggravated: false, sendsToTorpor: true },
+    permanent: { where: "bearer", statics: {}, tags: ["weapon", "melee"] },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  // --- Bundle K, wave K6: referendums (docs/laibon-design.md §2, §8). ---
+  {
+    // "Only usable during the polling step of a political action.
+    //  [pre] This vampire gets +X+1 votes.
+    //  [PRE] This vampire gets +2X+1 votes." Cost: X blood.
+    //
+    // "X can be zero, not less" [LSJ 20030502], and not during a referendum
+    // that passes automatically [PIB 20150105] [LSJ 19980107]. An action
+    // modifier, so never in a blood hunt (p. 35).
+    krcgId: 100119,
+    name: "Awe",
+    cardType: "actionModifier",
+    bloodCost: 0,
+    usable: [],
+    modes: [
+      { level: "basic", discipline: "pre", effects: [{ kind: "modifyVotes", amount: 1, perBlood: 1 }] },
+      { level: "superior", discipline: "pre", effects: [{ kind: "modifyVotes", amount: 1, perBlood: 2 }] },
+    ],
+  },
+  {
+    // "Requires a Laibon with a capacity above 4. Title.
+    //  In this referendum, each Guruhi gets one additional vote. Any votes or
+    //  ballots any magaji cast in favor of this referendum are ignored. If this
+    //  referendum passes, put this card on the acting Laibon to represent the
+    //  Laibon title of magaji (worth 2 votes)."
+    //
+    // Each Guruhi, whoever controls them; the title has no city and isn't
+    // unique. docs/laibon-design.md §5 question 8
+    krcgId: 101339,
+    name: "Overseer",
+    cardType: "politicalAction",
+    bloodCost: 0,
+    requiresSect: ["laibon"],
+    requiresCapacity: 5,
+    referendumRiders: { voteBonusClan: "Guruhi", ignoresVotesForBy: "magaji" },
+    permanent: { where: "bearer", statics: {}, tags: [] },
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: null,
+        effects: [{ kind: "refPutInPlay", onActor: true, grantsTitle: "magaji" }],
+      },
+    ],
+  },
+  {
+    // "Only usable during a referendum. Boon.
+    //  This Guruhi gets 3 additional votes. If this Guruhi casts votes in favor,
+    //  and the referendum passes by the number of votes this Guruhi cast or
+    //  fewer, put this card in play. While this card is in play, that acting
+    //  vampire may not block this Guruhi. You may burn this card during any
+    //  Methuselah's unlock phase to move up to 3 blood from that vampire to this
+    //  Guruhi."
+    //
+    // The burn is the handler's (`kingsFavor`). docs/laibon-design.md §5
+    // questions 9 and 10
+    krcgId: 101058,
+    name: "King's Favor",
+    cardType: "reaction",
+    bloodCost: 0,
+    requiresClan: ["Guruhi"],
+    keywords: ["boon"],
+    permanent: { where: "seat", statics: { favorBarsBlock: true }, tags: [] },
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: null,
+        effects: [{ kind: "modifyVotes", amount: 3 }, { kind: "putInPlayOnNarrowPass" }],
+      },
+    ],
+  },
+  {
+    // "Choose a number from 1 to 12. Successful referendum means this is the
+    //  amount of pool the next predator will earn for ousting his or her prey
+    //  (instead of the usual 6 pool)." docs/laibon-design.md §5 question 11
+    krcgId: 101414,
+    name: "Political Flux",
+    cardType: "politicalAction",
+    bloodCost: 0,
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [{ kind: "refNextOustPool", from: 1, to: 12 }] }],
+  },
+  {
+    // "Choose one or more Methuselahs. If this referendum is successful, put
+    //  this card into play. Each chosen Methuselah receives two master phase
+    //  actions during his or her master phase (instead of one). Any vampire can
+    //  call a referendum to burn this card as a +1 stealth political action."
+    //
+    // "Two … instead of one", so copies don't add up. docs/laibon-design.md §5
+    // question 12
+    krcgId: 101663,
+    name: "Rumors of Gehenna",
+    cardType: "politicalAction",
+    bloodCost: 0,
+    permanent: {
+      where: "seat",
+      statics: { chosenSeatMasterActions: 2 },
+      tags: ["Rumors of Gehenna"],
+      vulnerableTo: { via: "politicalAction", stealth: 1 },
+    },
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: null,
+        effects: [{ kind: "refPutInPlayOnSeats", choose: "oneOrMore", alsoIfChosen: true, favorsChosen: true }],
+      },
+    ],
+  },
+  // --- Bundle K, wave K7: the kholo titles (docs/laibon-design.md §2, §8). ---
+  clanKholo(100034, "Akunanse"),
+  clanKholo(100874, "Guruhi"),
+  clanKholo(101011, "Ishtarri"),
+  clanKholo(101332, "Osebo"),
+  // --- Bundle K, wave K8 (docs/laibon-design.md §2, §8). ---
+  // "+1 stealth political action. [pre] This vampire calls a referendum
+  //  listed on a political action card in your hand (play that card) or
+  //  allowed by an effect in play. If the referendum passes, then the next
+  //  referendum called by any vampire thereafter passes automatically. [PRE]
+  //  As above, and this vampire gains 2 votes in that first referendum."
+  // Its type is Action: the action is political, and the card isn't a
+  // "political action card" [ANK 20220704] [LSJ 20050407].
+  {
+    krcgId: 100334,
+    name: "Charming Lobby",
+    cardType: "action",
+    bloodCost: 0,
+    usable: [],
+    modes: [
+      { level: "basic", discipline: "pre", effects: [{ kind: "callChosenReferendum", nextPasses: true }] },
+      { level: "superior", discipline: "pre", effects: [{ kind: "callChosenReferendum", nextPasses: true, votes: 2 }] },
+    ],
+  },
 ];
 
 /** A master trophy: no cost, no play window of its own, `permanent` is what
@@ -32611,6 +32960,49 @@ const homunculus: CardHandler = {
   },
 };
 
+/** King's Favor (101058) — the compiled votes and tally rider, plus: "You may
+ *  burn this card during any Methuselah's unlock phase to move up to 3 blood
+ *  from that vampire to this Guruhi."
+ *
+ *  "Any Methuselah's", so the controller is asked in every unlock phase. "Up
+ *  to 3" includes 0, and is limited by the blood that the one has and the room
+ *  that the other has (p. 7). With either vampire out of play there's nobody
+ *  to move blood between, and the card does nothing (docs/laibon-design.md §5
+ *  question 10). Torpor changes nothing. */
+const FAVOR_BLOOD = 3;
+const favorVampires = (state: GameState, entry: PermanentInPlay): { to: MinionState; by: MinionState } | null => {
+  const to = entry.favor ? findMinion(state, entry.favor.to) : null;
+  const by = entry.favor ? findMinion(state, entry.favor.by) : null;
+  return to && by ? { to, by } : null;
+};
+const favorMost = ({ to, by }: { to: MinionState; by: MinionState }): number =>
+  Math.max(0, Math.min(FAVOR_BLOOD, by.blood, capacityOf(to) - to.blood));
+const kingsFavor: CardHandler = {
+  ...compileSpec(specByName("King's Favor")),
+  abilityOptions(entry, owner, ctx) {
+    if (ctx.window !== "turn.unlock" || ctx.seat !== owner.seat) return [];
+    const pair = favorVampires(ctx.state, entry);
+    if (!pair) return [];
+    return Array.from({ length: favorMost(pair) + 1 }, (_, n) => ({
+      id: `ability:King's Favor:${entry.card.id}:${n}`,
+      kind: "useAbility" as const,
+      label: `King's Favor: burn it to move ${n} blood from ${pair.by.name} to ${pair.to.name}`,
+      source: entry.card.id,
+      // `act`, `from`, and `to` are for the bots; the card names both vampires.
+      params: { act: "callFavor", from: pair.by.id, to: pair.to.id, blood: String(n) },
+    }));
+  },
+  useAbility(entry, _owner, choice, ops) {
+    const pair = favorVampires(ops.state, entry);
+    if (!pair) throw new Error("King's Favor: a vampire has left play");
+    const n = Math.min(Number(choice.params["blood"]), favorMost(pair));
+    ops.burnPermanent(entry.card.id);
+    if (n < 1) return;
+    ops.emit({ type: "BloodBurned", minion: pair.by.id, amount: n });
+    ops.emit({ type: "BloodGained", minion: pair.to.id, amount: n });
+  },
+};
+
 /** Freakish Conglomeration (102324) — compiled ally spec plus mandatory
  *  card text: "During your unlock phase, this ally burns 1 life." At 0
  *  the settle sweep burns it. */
@@ -32894,7 +33286,7 @@ function titleGrant(opts: {
         statics: {},
         tags: [opts.name, "title"],
       });
-      ops.emit({ type: "TitleGranted", minion: m.id, title: opts.title });
+      ops.emit({ type: "TitleGranted", minion: m.id, title: opts.title, card: cardId });
     },
   };
 }
@@ -34292,7 +34684,7 @@ const learjet: CardHandler = {
 
 /** Re-raise the discard-down question while the hand is over its size. */
 function raiseDiscardDown(ops: EngineOps, seat: SeatId, cardId: string): void {
-  if (getSeat(ops.state, seat).hand.length <= handSizeOf(ops.state, seat)) return;
+  if (handCount(ops.state, seat) <= handSizeOf(ops.state, seat)) return;
   ops.raiseChoice({
     seat,
     cardName: "Fragment of the Book of Nod",
@@ -36214,7 +36606,7 @@ function replaceBonusVampire(name: string): CardHandler {
       }
       if (frame.key !== "replaceBonusDiscard") return [];
       const { hand } = getSeat(state, frame.seat);
-      if (hand.length <= handSizeOf(state, frame.seat)) return [];
+      if (handCount(state, frame.seat) <= handSizeOf(state, frame.seat)) return [];
       return hand.map((c) => ({
         id: `choice:${name}:${frame.cardId}:replaceBonusDiscard:${c.id}`,
         kind: "answerChoice" as const,
@@ -36252,10 +36644,14 @@ const epikasta: CardHandler = {
   abilityOptions(entry, owner, ctx) {
     if (ctx.window !== "action.afterResolution" || !owner.minion || ctx.seat !== owner.seat) return [];
     const af = ctx.action;
-    if (!af || af.acting !== owner.minion || !af.card || af.political) return [];
+    if (!af || af.acting !== owner.minion || !af.card) return [];
     const her = findMinion(ctx.state, owner.minion);
     if (!her) return [];
+    // The action's own card. Charming Lobby is an action card, though its
+    // action is a political one; the political action card that it plays is
+    // another card's play, not hers [LSJ 20090430].
     const card = af.card.instance;
+    if (ctx.registry[card.name]?.isPoliticalAction) return [];
     if (!(ctx.registry[card.name]?.costTypes?.(af.card.mode) ?? []).includes("action")) return [];
     if (!(getSeat(ctx.state, owner.seat).ashHeap ?? []).some((c) => c.id === card.id)) return [];
     return [
@@ -36460,14 +36856,22 @@ function princesFor(state: GameState, zaneId: MinionId): MinionState[] {
   }
   return out;
 }
+function zaneCanCall(state: GameState, owner: { minion: MinionId | null }): boolean {
+  const z = owner.minion ? findMinion(state, owner.minion) : null;
+  // Only a Camarilla vampire can receive the title (p. 39).
+  if (!z || !titleFitsSect(z.sect, "prince")) return false;
+  return effectiveTitle(z) !== "prince" && princesFor(state, z.id).length > 0;
+}
 const zane: CardHandler = {
   ...zaneBase,
   actionOptions(entry, owner, ctx) {
-    const z = owner.minion ? findMinion(ctx.state, owner.minion) : null;
-    // Only a Camarilla vampire can receive the title (p. 39).
-    if (!z || !titleFitsSect(z.sect, "prince")) return [];
-    if (effectiveTitle(z) === "prince" || princesFor(ctx.state, z.id).length === 0) return [];
+    if (!zaneCanCall(ctx.state, owner)) return [];
     return zaneBase.actionOptions?.(entry, owner, ctx) ?? [];
+  },
+  // The same terms through Charming Lobby.
+  referendumOptions(entry, owner, ctx) {
+    if (!zaneCanCall(ctx.state, owner)) return [];
+    return zaneBase.referendumOptions?.(entry, owner, ctx) ?? [];
   },
   referendumTerms(frame, state) {
     if (!frame.callingMinion) return [];
@@ -36666,7 +37070,7 @@ const regent: CardHandler = {
     ops.moveAttachment(entry.card.id, diablerist.id, diablerist.controller);
     // The title is the card; it goes where the card goes (p. 28).
     ops.emit({ type: "TitleLost", minion: owner.minion ?? info.victim });
-    ops.emit({ type: "TitleGranted", minion: diablerist.id, title: "regent" });
+    ops.emit({ type: "TitleGranted", minion: diablerist.id, title: "regent", card: entry.card.id });
   },
 };
 
@@ -38130,6 +38534,7 @@ export function bespokeHandlers(): CardHandler[] {
     blackSpiralBuddy,
     streetRoyals47,
     homunculus,
+    kingsFavor,
     freakishConglomeration,
     warGhoul,
     parityShift,

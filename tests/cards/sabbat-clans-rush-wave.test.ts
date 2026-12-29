@@ -558,8 +558,8 @@ describe("the engine tells a bot whether the minion has a strike that reaches", 
     drive(engine, () => combat(state) !== undefined, ["block:M"]);
     const sets = engine.decision()!.options.flatMap((o: LegalOption) => (o.kind === "useAbility" && o.setsRange ? [o.setsRange] : []));
     expect(sets).toEqual([
-      { to: "close", blood: 0, rangedStrikeAvailable: reaches },
-      { to: "long", blood: 0, rangedStrikeAvailable: reaches },
+      { to: "close", blood: 0, rangedStrikeAvailable: reaches, opposingRangedStrikeAvailable: false },
+      { to: "long", blood: 0, rangedStrikeAvailable: reaches, opposingRangedStrikeAvailable: false },
     ]);
   });
 });

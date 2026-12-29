@@ -257,10 +257,13 @@ describe("every one-shot built card, played by hand", () => {
     // Nothing but the play itself.
     const isAction = typeOf(name) === "Action" || typeOf(name) === "Political Action";
     const rush = isAction && specNamed(name)?.modes.some((m) => m.effects.some((e) => e.kind === "actionEnterCombat"));
+    // An action that calls another card's referendum (Charming Lobby).
+    const calls = specNamed(name)?.modes.some((m) => m.effects.some((e) => e.kind === "callChosenReferendum"));
     const allowed: ReadonlySet<string> = new Set([
       ...PLAY,
       ...(isAction ? ACTION : []),
-      ...(typeOf(name) === "Political Action" ? REFERENDUM : []),
+      ...(typeOf(name) === "Political Action" || calls ? REFERENDUM : []),
+      ...(calls ? ["CardSetAside"] : []),
       ...(rush ? ["CombatBegan"] : []),
     ]);
     // A modifier or a reaction can wait for the end of the action it's
@@ -379,6 +382,7 @@ const WINDOWS: Record<string, string> = {
   "Fever Pitch basic|hand": "",
   "Fever Pitch superior|hand-bleed": "",
   "Hunting the Quarry superior|hand": "Instead, this vampire burns 1 blood to start a new round.",
+  "King's Favor basic|hand": "",
   "King's Rising basic|hand": "",
   "Melange basic|hand": "",
   "Melange superior|hand": "",
@@ -464,10 +468,11 @@ describe("every built card that stays in play, played by hand", () => {
   const spent = (state: GameState, from: number): number =>
     burned(state.eventLog.slice(from), "BloodBurned") + burned(state.eventLog.slice(from), "PoolBurned");
 
-  for (const type of [...PERMANENT, ...IN_STEP_3, "Combat"]) {
+  for (const type of [...PERMANENT, ...IN_STEP_3, "Combat", "Action Modifier/Reaction"]) {
     it(`${type}: each line enters play as the built one does, once, at the same cost`, () => {
       const names = STAYS.filter((n) => typeOf(n) === type);
-      expect(names.length).toBeGreaterThan(5);
+      // The only cards of two types that stay in play are the four kholos.
+      expect(names.length).toBeGreaterThan(type === "Action Modifier/Reaction" ? 3 : 5);
       for (const name of names) {
         const seen = new Set<string>();
         offered.set(name, seen);

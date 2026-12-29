@@ -23,7 +23,7 @@ import type {
   PlayContext,
   ReferendumFrame,
 } from "../../engine/index.ts";
-import { BY_HAND_PARAM, handPlayBuiltOn, playedByHand } from "../../engine/index.ts";
+import { BY_HAND_PARAM, handCards, handPlayBuiltOn, playedByHand } from "../../engine/index.ts";
 import { handBuiltCantDo, handBuiltDef } from "../hand-built.ts";
 import registryFile from "../registry.json";
 import type { CardRegistry, LibraryCardDef } from "../types.ts";
@@ -126,6 +126,7 @@ export const HOOKS: Record<keyof CardHandler, Hook> = {
   beforeActionSuccess: playedVersionHook,
   referendumEffect: playedVersionHook,
   referendumSeats: playedVersionHook,
+  callsReferendum: playedVersionHook,
   referendumSetup: byReferendum,
   referendumTerms: byReferendum,
   onTermsChosen: byReferendum,
@@ -230,6 +231,8 @@ export const HOOKS: Record<keyof CardHandler, Hook> = {
   abilityBetweenActions: inPlay,
   actionOptions: inPlay,
   useActionOption: inPlay,
+  referendumOptions: inPlay,
+  noteReferendumCalled: inPlay,
   canRedirectDraw: inPlay,
   resolveSecret: inPlay,
   onLeaveReady: inPlay,
@@ -297,6 +300,8 @@ const PLACES: ReadonlySet<EffectPrimitive["kind"]> = new Set<EffectPrimitive["ki
   "attachToBlockedActor",
   "attachToActorOnBlock",
   "attachFromAshHeapOnPass",
+  "putInPlayOnNarrowPass",
+  "takeSoughtTitle",
   "afterResolutionAttach",
   "contestLocation",
   "refPutInPlay",
@@ -512,6 +517,8 @@ const ACTION_SHAPE: Partial<Record<EffectPrimitive["kind"], "shape" | "other" | 
   rushRiders: "shape",
   // Its card can go on the minion named (Shadow Twin).
   actionDamageMinion: "shape",
+  // Which referendum it calls (Charming Lobby).
+  callChosenReferendum: "shape",
 
   actionStealBlood: "other",
   peekAndDiscard: "other",
@@ -580,6 +587,9 @@ function announcement(effects: readonly EffectPrimitive[]): EffectPrimitive[] {
     const shape = ACTION_SHAPE[e.kind];
     if (e.kind === "actionBleed") out.push({ kind: "actionBleed", bonus: 0 });
     else if (e.kind === "actionEnterCombat") out.push(plainRush(e));
+    // The referendum is the action, as it is for a political action card
+    // played by hand. The votes are the player's, with the votes tool.
+    else if (e.kind === "callChosenReferendum") out.push({ kind: "callChosenReferendum" });
     else if (e.kind === "actionDamageMinion") out.push({ ...e, namedOnly: true });
     else if (e.kind === "rushRiders") {
       if (e.maneuver || e.press) {
@@ -1011,7 +1021,8 @@ function byHandOptions(version: ByHandVersion, card: Parameters<CardHandler["opt
   // code, where only a built play meets it (§6).
   const once = hand.oncePerGameName;
   if (once !== undefined && ctx.state.eventLog.some((e) => e.type === "CardPlayed" && e.name === once)) return [];
-  if (!ctx.state.seats.some((s) => s.id === ctx.seat && s.hand.some((c) => c.id === card.id))) return [];
+  // One that Charming Lobby set aside is still in the hand [ANK 20220704].
+  if (!ctx.state.seats.some((s) => s.id === ctx.seat && handCards(s).some((c) => c.id === card.id))) return [];
   // Its reasons aren't given: "why can't I play this" is about the built card.
   const { refuse: _refuse, ...quiet } = ctx;
   return hand.options(card, quiet).map((o) => {

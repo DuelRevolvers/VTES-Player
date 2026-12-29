@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-27T03:50:07.292Z",
+ "fetchedAt": "2026-12-29T15:25:17.721Z",
  "pool": [
   "Fifth Edition",
   "Fifth Edition (Anarch)",
@@ -382,6 +382,30 @@
      "Ancient Hearts",
      "Final Nights",
      "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
+  "100034": {
+   "card": {
+    "kind": "library",
+    "id": 100034,
+    "name": "Akunanse Kholo",
+    "types": [
+     "Action Modifier",
+     "Reaction"
+    ],
+    "clans": [
+     "Akunanse"
+    ],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Only usable during a referendum. Usable by a locked vampire. Title.\nPut this card on this Laibon Akunanse to represent the unique Laibon title of Akunanse Kholo (worth 2 votes). Not usable if there are any older ready untitled Laibon Akunanse. Whenever this vampire is not a ready Laibon Akunanse or there is an older ready untitled Laibon Akunanse, move this card to (one of) the oldest ready untitled Laibon Akunanse (if any).",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/akunansekholo.jpg",
+    "sets": [
+     "Legacies of Blood"
     ]
    },
    "supported": true
@@ -1462,6 +1486,35 @@
      "Lords of the Night",
      "Heirs to the Blood"
     ]
+   },
+   "supported": true
+  },
+  "100119": {
+   "card": {
+    "kind": "library",
+    "id": 100119,
+    "name": "Awe",
+    "types": [
+     "Action Modifier"
+    ],
+    "clans": [],
+    "disciplines": [
+     "pre"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Only usable during the polling step of a political action.\n[pre] This vampire gets +X+1 votes.\n[PRE] This vampire gets +2X+1 votes.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/awe.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Camarilla Edition",
+     "Legacies of Blood",
+     "Third Edition",
+     "Thirtieth Anniversary"
+    ],
+    "rawCost": "X"
    },
    "supported": true
   },
@@ -3834,6 +3887,33 @@
    },
    "supported": true
   },
+  "100334": {
+   "card": {
+    "kind": "library",
+    "id": 100334,
+    "name": "Charming Lobby",
+    "types": [
+     "Action"
+    ],
+    "clans": [],
+    "disciplines": [
+     "pre"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "+1 stealth political action.\n[pre] This vampire calls a referendum listed on a political action card in your hand (play that card) or allowed by an effect in play. If the referendum passes, then the next referendum called by any vampire thereafter passes automatically.\n[PRE] As above, and this vampire gains 2 votes in that first referendum.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/charminglobby.jpg",
+    "sets": [
+     "Jyhad",
+     "Vampire: The Eternal Struggle",
+     "Camarilla Edition",
+     "Legacies of Blood",
+     "Keepers of Tradition"
+    ]
+   },
+   "supported": true
+  },
   "100335": {
    "card": {
     "kind": "library",
@@ -5586,6 +5666,31 @@
    },
    "supported": true
   },
+  "100507": {
+   "card": {
+    "kind": "library",
+    "id": 100507,
+    "name": "The Death of My Conscience",
+    "types": [
+     "Combat"
+    ],
+    "clans": [],
+    "disciplines": [
+     "pot"
+    ],
+    "poolCost": null,
+    "bloodCost": 3,
+    "cardText": "Requires a vampire with a capacity above 5. Do not replace until after combat. Play before strikes are chosen.\n[pot] Burn up to four cards in your hand. For each card you burn this way, this vampire gets +1 strength for the remainder of combat. Do not replace these cards until after combat.\n[POT] As above, but this vampire gets +2 strength for the remainder of combat for each card you burn this way.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/deathofmyconsciencethe.jpg",
+    "sets": [
+     "Ancient Hearts",
+     "Final Nights",
+     "Legacies of Blood"
+    ]
+   },
+   "supported": true
+  },
   "100510": {
    "card": {
     "kind": "library",
@@ -6081,6 +6186,34 @@
     "sets": [
      "Kindred Most Wanted",
      "Third Edition"
+    ]
+   },
+   "supported": true
+  },
+  "100555": {
+   "card": {
+    "kind": "library",
+    "id": 100555,
+    "name": "Disguised Weapon",
+    "types": [
+     "Combat"
+    ],
+    "clans": [],
+    "disciplines": [
+     "obf"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Only usable before range is chosen if you have a weapon card in your hand.\n[obf] Equip this vampire with that weapon (and pay cost to equip as normal).\n[OBF] As above, but usable when choosing a strike.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/disguisedweapon.jpg",
+    "sets": [
+     "Jyhad",
+     "Vampire: The Eternal Struggle",
+     "Sabbat",
+     "Sabbat War",
+     "Camarilla Edition",
+     "Legacies of Blood"
     ]
    },
    "supported": true
@@ -6968,6 +7101,27 @@
     "sets": [
      "Sabbat",
      "Black Hand"
+    ]
+   },
+   "supported": true
+  },
+  "100626": {
+   "card": {
+    "kind": "library",
+    "id": 100626,
+    "name": "Elephant Guardian",
+    "types": [
+     "Retainer"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": 1,
+    "cardText": "Animal with 3 life. Requires a ready Laibon.\nWhen this minion is in combat with an acting minion, the acting minion takes 2 damage during strike resolution each round if the range is close. A minion can have only one Elephant Guardian.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/elephantguardian.jpg",
+    "sets": [
+     "Legacies of Blood"
     ]
    },
    "supported": true
@@ -9836,6 +9990,30 @@
    },
    "supported": true
   },
+  "100874": {
+   "card": {
+    "kind": "library",
+    "id": 100874,
+    "name": "Guruhi Kholo",
+    "types": [
+     "Action Modifier",
+     "Reaction"
+    ],
+    "clans": [
+     "Guruhi"
+    ],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Only usable during a referendum. Usable by a locked vampire. Title.\nPut this card on this Laibon Guruhi to represent the unique Laibon title of Guruhi Kholo (worth 2 votes). Not usable if there are any older ready untitled Laibon Guruhi. Whenever this vampire is not a ready Laibon Guruhi or there is an older ready untitled Laibon Guruhi, move this card to (one of) the oldest ready untitled Laibon Guruhi (if any).",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/guruhikholo.jpg",
+    "sets": [
+     "Legacies of Blood"
+    ]
+   },
+   "supported": true
+  },
   "100875": {
    "card": {
     "kind": "library",
@@ -10575,6 +10753,30 @@
    },
    "supported": true
   },
+  "100964": {
+   "card": {
+    "kind": "library",
+    "id": 100964,
+    "name": "Improvised Flamethrower",
+    "types": [
+     "Equipment"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": 2,
+    "bloodCost": null,
+    "cardText": "Weapon.\nStrike: 2R aggravated damage, only usable once per combat. If the opposing minion inflicts any damage on this minion at long range (even if it is prevented), this weapon is burned and the bearer takes 2 aggravated (non-strike) damage.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/improvisedflamethrower.jpg",
+    "sets": [
+     "Bloodlines",
+     "Legacies of Blood",
+     "Third Edition",
+     "Keepers of Tradition"
+    ]
+   },
+   "supported": true
+  },
   "100965": {
    "card": {
     "kind": "library",
@@ -11072,6 +11274,30 @@
    },
    "supported": true
   },
+  "101011": {
+   "card": {
+    "kind": "library",
+    "id": 101011,
+    "name": "Ishtarri Kholo",
+    "types": [
+     "Action Modifier",
+     "Reaction"
+    ],
+    "clans": [
+     "Ishtarri"
+    ],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Only usable during a referendum. Usable by a locked vampire. Title.\nPut this card on this Laibon Ishtarri to represent the unique Laibon title of Ishtarri Kholo (worth 2 votes). Not usable if there are any older ready untitled Laibon Ishtarri. Whenever this vampire is not a ready Laibon Ishtarri or there is an older ready untitled Laibon Ishtarri, move this card to (one of) the oldest ready untitled Laibon Ishtarri (if any).",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/ishtarrikholo.jpg",
+    "sets": [
+     "Legacies of Blood"
+    ]
+   },
+   "supported": true
+  },
   "101014": {
    "card": {
     "kind": "library",
@@ -11320,6 +11546,27 @@
     "sets": [
      "Third Edition",
      "Keepers of Tradition"
+    ]
+   },
+   "supported": true
+  },
+  "101039": {
+   "card": {
+    "kind": "library",
+    "id": 101039,
+    "name": "Kerrie",
+    "types": [
+     "Equipment"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": 1,
+    "bloodCost": null,
+    "cardText": "Melee weapon. Requires a Laibon.\nStrength+1 damage each strike. Alternatively, inflict strength ranged damage as a strike and, after strike resolution, turn this weapon face down (out of play) until the end of the action.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/kerrie.jpg",
+    "sets": [
+     "Legacies of Blood"
     ]
    },
    "supported": true
@@ -11587,6 +11834,29 @@
      "Fifth Edition",
      "New Blood",
      "Sabbat V5"
+    ]
+   },
+   "supported": true
+  },
+  "101058": {
+   "card": {
+    "kind": "library",
+    "id": 101058,
+    "name": "King's Favor",
+    "types": [
+     "Reaction"
+    ],
+    "clans": [
+     "Guruhi"
+    ],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Only usable during a referendum. Boon.\nThis Guruhi gets 3 additional votes. If this Guruhi casts votes in favor, and the referendum passes by the number of votes this Guruhi cast or fewer, put this card in play. While this card is in play, that acting vampire may not block this Guruhi. You may burn this card during any Methuselah's unlock phase to move up to 3 blood from that vampire to this Guruhi.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/kingsfavor.jpg",
+    "sets": [
+     "Legacies of Blood"
     ]
    },
    "supported": true
@@ -14585,6 +14855,30 @@
    },
    "supported": true
   },
+  "101332": {
+   "card": {
+    "kind": "library",
+    "id": 101332,
+    "name": "Osebo Kholo",
+    "types": [
+     "Action Modifier",
+     "Reaction"
+    ],
+    "clans": [
+     "Osebo"
+    ],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Only usable during a referendum. Usable by a locked vampire. Title.\nPut this card on this Laibon Osebo to represent the unique Laibon title of Osebo Kholo (worth 2 votes). Not usable if there are any older ready untitled Laibon Osebo. Whenever this vampire is not a ready Laibon Osebo or there is an older ready untitled Laibon Osebo, move this card to (one of) the oldest ready untitled Laibon Osebo (if any).",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/osebokholo.jpg",
+    "sets": [
+     "Legacies of Blood"
+    ]
+   },
+   "supported": true
+  },
   "101334": {
    "card": {
     "kind": "library",
@@ -14654,6 +14948,27 @@
     "sets": [
      "Jyhad",
      "Vampire: The Eternal Struggle"
+    ]
+   },
+   "supported": true
+  },
+  "101339": {
+   "card": {
+    "kind": "library",
+    "id": 101339,
+    "name": "Overseer",
+    "types": [
+     "Political Action"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Requires a Laibon with a capacity above 4. Title.\nIn this referendum, each Guruhi gets one additional vote. Any votes or ballots any magaji cast in favor of this referendum are ignored. If this referendum passes, put this card on the acting Laibon to represent the Laibon title of magaji (worth 2 votes).",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/overseer.jpg",
+    "sets": [
+     "Legacies of Blood"
     ]
    },
    "supported": true
@@ -15478,6 +15793,30 @@
      "Jyhad",
      "Vampire: The Eternal Struggle",
      "Camarilla Edition"
+    ]
+   },
+   "supported": true
+  },
+  "101414": {
+   "card": {
+    "kind": "library",
+    "id": 101414,
+    "name": "Political Flux",
+    "types": [
+     "Political Action"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Choose a number from 1 to 12. Successful referendum means this is the amount of pool the next predator will earn for ousting his or her prey (instead of the usual 6 pool).",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/politicalflux.jpg",
+    "sets": [
+     "Jyhad",
+     "Vampire: The Eternal Struggle",
+     "Camarilla Edition",
+     "Legacies of Blood"
     ]
    },
    "supported": true
@@ -18302,6 +18641,31 @@
    },
    "supported": true
   },
+  "101637": {
+   "card": {
+    "kind": "library",
+    "id": 101637,
+    "name": "Riposte",
+    "types": [
+     "Combat"
+    ],
+    "clans": [],
+    "disciplines": [
+     "cel"
+    ],
+    "poolCost": null,
+    "bloodCost": 1,
+    "cardText": "Not usable on the first round of combat.\n[cel] Strike: combat ends, and inflict 1 damage to the opposing minion once combat ends if the range is close (damage not preventable).\n[CEL] As above, but inflict 2 damage.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/riposte.jpg",
+    "sets": [
+     "Dark Sovereigns",
+     "Camarilla Edition",
+     "Legacies of Blood"
+    ]
+   },
+   "supported": true
+  },
   "101640": {
    "card": {
     "kind": "library",
@@ -18467,6 +18831,30 @@
    },
    "supported": true
   },
+  "101655": {
+   "card": {
+    "kind": "library",
+    "id": 101655,
+    "name": "Rowan Ring",
+    "types": [
+     "Equipment"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": 1,
+    "bloodCost": null,
+    "cardText": "Unique melee weapon.\nStrike: Send the opposing vampire to torpor. This card is transferred to that vampire, and he or she doesn't unlock as normal during the unlock phase as long as he or she remains in torpor.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/rowanring.jpg",
+    "sets": [
+     "Jyhad",
+     "Camarilla Edition",
+     "Legacies of Blood",
+     "Keepers of Tradition"
+    ]
+   },
+   "supported": true
+  },
   "101656": {
    "card": {
     "kind": "library",
@@ -18528,6 +18916,31 @@
     "image": "https://static.krcg.org/card/rumormilltabloidnewspaperthe.jpg",
     "sets": [
      "New Blood"
+    ]
+   },
+   "supported": true
+  },
+  "101663": {
+   "card": {
+    "kind": "library",
+    "id": 101663,
+    "name": "Rumors of Gehenna",
+    "types": [
+     "Political Action"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Choose one or more Methuselahs. If this referendum is successful, put this card into play. Each chosen Methuselah receives two master phase actions during his or her master phase (instead of one). Any vampire can call a referendum to burn this card as a +1 stealth political action.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/rumorsofgehenna.jpg",
+    "sets": [
+     "Jyhad",
+     "Vampire: The Eternal Struggle",
+     "Camarilla Edition",
+     "Legacies of Blood",
+     "Keepers of Tradition"
     ]
    },
    "supported": true
@@ -51178,6 +51591,766 @@
     {
      "id": 201296,
      "copies": 1
+    }
+   ]
+  },
+  {
+   "set": "Legacies of Blood",
+   "name": "Akunanse",
+   "cards": [
+    {
+     "id": 100009,
+     "copies": 1
+    },
+    {
+     "id": 100034,
+     "copies": 1
+    },
+    {
+     "id": 100093,
+     "copies": 2
+    },
+    {
+     "id": 100135,
+     "copies": 1
+    },
+    {
+     "id": 100199,
+     "copies": 3
+    },
+    {
+     "id": 100266,
+     "copies": 4
+    },
+    {
+     "id": 100290,
+     "copies": 1
+    },
+    {
+     "id": 100301,
+     "copies": 2
+    },
+    {
+     "id": 100390,
+     "copies": 3
+    },
+    {
+     "id": 100501,
+     "copies": 2
+    },
+    {
+     "id": 100539,
+     "copies": 4
+    },
+    {
+     "id": 100540,
+     "copies": 4
+    },
+    {
+     "id": 100616,
+     "copies": 1
+    },
+    {
+     "id": 100788,
+     "copies": 2
+    },
+    {
+     "id": 100855,
+     "copies": 1
+    },
+    {
+     "id": 100886,
+     "copies": 3
+    },
+    {
+     "id": 100995,
+     "copies": 3
+    },
+    {
+     "id": 101006,
+     "copies": 4
+    },
+    {
+     "id": 101030,
+     "copies": 1
+    },
+    {
+     "id": 101067,
+     "copies": 1
+    },
+    {
+     "id": 101073,
+     "copies": 1
+    },
+    {
+     "id": 101104,
+     "copies": 2
+    },
+    {
+     "id": 101145,
+     "copies": 1
+    },
+    {
+     "id": 101340,
+     "copies": 2
+    },
+    {
+     "id": 101355,
+     "copies": 1
+    },
+    {
+     "id": 101478,
+     "copies": 4
+    },
+    {
+     "id": 101543,
+     "copies": 1
+    },
+    {
+     "id": 101547,
+     "copies": 2
+    },
+    {
+     "id": 101596,
+     "copies": 1
+    },
+    {
+     "id": 101649,
+     "copies": 3
+    },
+    {
+     "id": 101654,
+     "copies": 1
+    },
+    {
+     "id": 101663,
+     "copies": 1
+    },
+    {
+     "id": 101707,
+     "copies": 1
+    },
+    {
+     "id": 101792,
+     "copies": 2
+    },
+    {
+     "id": 101827,
+     "copies": 2
+    },
+    {
+     "id": 101896,
+     "copies": 1
+    },
+    {
+     "id": 101984,
+     "copies": 1
+    },
+    {
+     "id": 102071,
+     "copies": 2
+    },
+    {
+     "id": 102081,
+     "copies": 1
+    },
+    {
+     "id": 102132,
+     "copies": 1
+    },
+    {
+     "id": 102134,
+     "copies": 1
+    },
+    {
+     "id": 102200,
+     "copies": 1
+    },
+    {
+     "id": 200066,
+     "copies": 2
+    },
+    {
+     "id": 200353,
+     "copies": 2
+    },
+    {
+     "id": 200749,
+     "copies": 2
+    },
+    {
+     "id": 200977,
+     "copies": 2
+    },
+    {
+     "id": 201234,
+     "copies": 2
+    },
+    {
+     "id": 201401,
+     "copies": 2
+    }
+   ]
+  },
+  {
+   "set": "Legacies of Blood",
+   "name": "Guruhi",
+   "cards": [
+    {
+     "id": 100064,
+     "copies": 1
+    },
+    {
+     "id": 100065,
+     "copies": 2
+    },
+    {
+     "id": 100119,
+     "copies": 1
+    },
+    {
+     "id": 100131,
+     "copies": 1
+    },
+    {
+     "id": 100157,
+     "copies": 4
+    },
+    {
+     "id": 100212,
+     "copies": 2
+    },
+    {
+     "id": 100246,
+     "copies": 1
+    },
+    {
+     "id": 100271,
+     "copies": 2
+    },
+    {
+     "id": 100308,
+     "copies": 3
+    },
+    {
+     "id": 100323,
+     "copies": 2
+    },
+    {
+     "id": 100334,
+     "copies": 1
+    },
+    {
+     "id": 100410,
+     "copies": 2
+    },
+    {
+     "id": 100414,
+     "copies": 5
+    },
+    {
+     "id": 100507,
+     "copies": 1
+    },
+    {
+     "id": 100557,
+     "copies": 1
+    },
+    {
+     "id": 100570,
+     "copies": 2
+    },
+    {
+     "id": 100594,
+     "copies": 1
+    },
+    {
+     "id": 100620,
+     "copies": 1
+    },
+    {
+     "id": 100626,
+     "copies": 2
+    },
+    {
+     "id": 100739,
+     "copies": 1
+    },
+    {
+     "id": 100784,
+     "copies": 1
+    },
+    {
+     "id": 100824,
+     "copies": 1
+    },
+    {
+     "id": 100873,
+     "copies": 4
+    },
+    {
+     "id": 100874,
+     "copies": 1
+    },
+    {
+     "id": 101008,
+     "copies": 4
+    },
+    {
+     "id": 101056,
+     "copies": 3
+    },
+    {
+     "id": 101058,
+     "copies": 1
+    },
+    {
+     "id": 101091,
+     "copies": 1
+    },
+    {
+     "id": 101217,
+     "copies": 3
+    },
+    {
+     "id": 101339,
+     "copies": 1
+    },
+    {
+     "id": 101344,
+     "copies": 1
+    },
+    {
+     "id": 101380,
+     "copies": 1
+    },
+    {
+     "id": 101414,
+     "copies": 1
+    },
+    {
+     "id": 101417,
+     "copies": 1
+    },
+    {
+     "id": 101424,
+     "copies": 1
+    },
+    {
+     "id": 101524,
+     "copies": 2
+    },
+    {
+     "id": 101662,
+     "copies": 1
+    },
+    {
+     "id": 101859,
+     "copies": 3
+    },
+    {
+     "id": 101877,
+     "copies": 1
+    },
+    {
+     "id": 101896,
+     "copies": 1
+    },
+    {
+     "id": 101960,
+     "copies": 1
+    },
+    {
+     "id": 102131,
+     "copies": 3
+    },
+    {
+     "id": 102137,
+     "copies": 2
+    },
+    {
+     "id": 102207,
+     "copies": 2
+    },
+    {
+     "id": 200130,
+     "copies": 2
+    },
+    {
+     "id": 200176,
+     "copies": 2
+    },
+    {
+     "id": 200884,
+     "copies": 2
+    },
+    {
+     "id": 201036,
+     "copies": 2
+    },
+    {
+     "id": 201302,
+     "copies": 2
+    },
+    {
+     "id": 201402,
+     "copies": 2
+    }
+   ]
+  },
+  {
+   "set": "Legacies of Blood",
+   "name": "Ishtarri",
+   "cards": [
+    {
+     "id": 100036,
+     "copies": 3
+    },
+    {
+     "id": 100135,
+     "copies": 1
+    },
+    {
+     "id": 100199,
+     "copies": 2
+    },
+    {
+     "id": 100307,
+     "copies": 2
+    },
+    {
+     "id": 100312,
+     "copies": 1
+    },
+    {
+     "id": 100323,
+     "copies": 2
+    },
+    {
+     "id": 100492,
+     "copies": 1
+    },
+    {
+     "id": 100640,
+     "copies": 5
+    },
+    {
+     "id": 100652,
+     "copies": 1
+    },
+    {
+     "id": 100761,
+     "copies": 4
+    },
+    {
+     "id": 100774,
+     "copies": 1
+    },
+    {
+     "id": 100908,
+     "copies": 1
+    },
+    {
+     "id": 100918,
+     "copies": 4
+    },
+    {
+     "id": 100984,
+     "copies": 1
+    },
+    {
+     "id": 101011,
+     "copies": 1
+    },
+    {
+     "id": 101039,
+     "copies": 2
+    },
+    {
+     "id": 101062,
+     "copies": 1
+    },
+    {
+     "id": 101089,
+     "copies": 3
+    },
+    {
+     "id": 101104,
+     "copies": 2
+    },
+    {
+     "id": 101144,
+     "copies": 2
+    },
+    {
+     "id": 101164,
+     "copies": 1
+    },
+    {
+     "id": 101225,
+     "copies": 1
+    },
+    {
+     "id": 101408,
+     "copies": 2
+    },
+    {
+     "id": 101421,
+     "copies": 1
+    },
+    {
+     "id": 101491,
+     "copies": 2
+    },
+    {
+     "id": 101495,
+     "copies": 2
+    },
+    {
+     "id": 101597,
+     "copies": 1
+    },
+    {
+     "id": 101655,
+     "copies": 1
+    },
+    {
+     "id": 101686,
+     "copies": 3
+    },
+    {
+     "id": 101710,
+     "copies": 2
+    },
+    {
+     "id": 101778,
+     "copies": 4
+    },
+    {
+     "id": 101779,
+     "copies": 2
+    },
+    {
+     "id": 101819,
+     "copies": 5
+    },
+    {
+     "id": 101896,
+     "copies": 1
+    },
+    {
+     "id": 102059,
+     "copies": 5
+    },
+    {
+     "id": 102089,
+     "copies": 1
+    },
+    {
+     "id": 102137,
+     "copies": 3
+    },
+    {
+     "id": 200493,
+     "copies": 2
+    },
+    {
+     "id": 200602,
+     "copies": 2
+    },
+    {
+     "id": 200703,
+     "copies": 2
+    },
+    {
+     "id": 200772,
+     "copies": 2
+    },
+    {
+     "id": 201277,
+     "copies": 2
+    },
+    {
+     "id": 201399,
+     "copies": 2
+    }
+   ]
+  },
+  {
+   "set": "Legacies of Blood",
+   "name": "Osebo",
+   "cards": [
+    {
+     "id": 100001,
+     "copies": 3
+    },
+    {
+     "id": 100062,
+     "copies": 4
+    },
+    {
+     "id": 100136,
+     "copies": 1
+    },
+    {
+     "id": 100199,
+     "copies": 2
+    },
+    {
+     "id": 100253,
+     "copies": 2
+    },
+    {
+     "id": 100312,
+     "copies": 1
+    },
+    {
+     "id": 100450,
+     "copies": 3
+    },
+    {
+     "id": 100555,
+     "copies": 1
+    },
+    {
+     "id": 100598,
+     "copies": 2
+    },
+    {
+     "id": 100642,
+     "copies": 3
+    },
+    {
+     "id": 100705,
+     "copies": 1
+    },
+    {
+     "id": 100760,
+     "copies": 4
+    },
+    {
+     "id": 100791,
+     "copies": 1
+    },
+    {
+     "id": 100866,
+     "copies": 2
+    },
+    {
+     "id": 100964,
+     "copies": 2
+    },
+    {
+     "id": 100971,
+     "copies": 2
+    },
+    {
+     "id": 100980,
+     "copies": 1
+    },
+    {
+     "id": 101007,
+     "copies": 1
+    },
+    {
+     "id": 101160,
+     "copies": 1
+    },
+    {
+     "id": 101229,
+     "copies": 1
+    },
+    {
+     "id": 101259,
+     "copies": 2
+    },
+    {
+     "id": 101278,
+     "copies": 1
+    },
+    {
+     "id": 101288,
+     "copies": 3
+    },
+    {
+     "id": 101332,
+     "copies": 1
+    },
+    {
+     "id": 101493,
+     "copies": 3
+    },
+    {
+     "id": 101509,
+     "copies": 1
+    },
+    {
+     "id": 101517,
+     "copies": 1
+    },
+    {
+     "id": 101523,
+     "copies": 4
+    },
+    {
+     "id": 101531,
+     "copies": 4
+    },
+    {
+     "id": 101637,
+     "copies": 1
+    },
+    {
+     "id": 101816,
+     "copies": 1
+    },
+    {
+     "id": 101945,
+     "copies": 2
+    },
+    {
+     "id": 101950,
+     "copies": 2
+    },
+    {
+     "id": 101958,
+     "copies": 1
+    },
+    {
+     "id": 101982,
+     "copies": 4
+    },
+    {
+     "id": 101983,
+     "copies": 5
+    },
+    {
+     "id": 102012,
+     "copies": 3
+    },
+    {
+     "id": 200262,
+     "copies": 2
+    },
+    {
+     "id": 200645,
+     "copies": 2
+    },
+    {
+     "id": 200779,
+     "copies": 2
+    },
+    {
+     "id": 200996,
+     "copies": 2
+    },
+    {
+     "id": 201349,
+     "copies": 2
+    },
+    {
+     "id": 201419,
+     "copies": 2
     }
    ]
   },

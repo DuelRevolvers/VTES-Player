@@ -770,6 +770,17 @@ const PRECON_STYLE: Record<string, string> = {
   // Whole since Bundle J wave J8.
   Anathema:
     "Outlaws who win votes. Free States Rant and Bribes carry the referendums, and Hidden Lurker punishes whoever blocks.",
+  // --- Legacies of Blood (legacy, whole since Bundle K wave K7) --- Read off
+  // the decks (docs/laibon-design.md §6).
+  Akunanse:
+    "The Beast on a leash. Bum's Rush starts the fight, and Devil-Channel makes every punch aggravated.",
+  Ishtarri:
+    "Charm and speed. Enchant Kindred and Social Charm bleed, and Forced March does it again.",
+  Osebo:
+    "They see you coming. Quicken Sight blocks, and thrown gates and sewer lids do the rest.",
+  // Whole since wave K8.
+  Guruhi:
+    "Elders who own the vote. Conservative Agitation and Kine Resources Contested drain pool, and Bewitching Oration carries them.",
   // --- Anarch ---
   "Banu Haqim": "Assassins: rushes your prey's minions down and bleeds through the gap they leave.",
   Brujah: "Aggressive Anarch beatdown — cheap vampires, rushes, and pressure from turn one.",

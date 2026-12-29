@@ -240,10 +240,10 @@ arrays, no existing read had to learn about it.
   still prevents a seat playing a second copy of a card it already
   controls, which is p. 17's "you cannot control more than one of the same
   unique card at a time" and is a separate rule from contesting.
-- **Kholo and magaji are not `VampireTitle` values** — they are Laibon
-  titles and the V5 crypt has no Laibon. `titleContestKey` would key kholo
-  on the clan if the type ever gains it; magaji is not unique, so it
-  never needed one.
+- **Magaji has no contest key,** because the title isn't unique (p. 42).
+  Kholo is built: both are `VampireTitle` values, `titleContestKey` keys
+  a kholo by clan, and a contested kholo's card is face down on its
+  vampire until the contest ends (`docs/laibon-design.md` §8, K7).
 - **A contested card is not a legal target of anything.** It is out of
   play, so no enumerator can see it — which is the point of §2, but it
   does mean an effect that says "a card in a contest" (there is none in

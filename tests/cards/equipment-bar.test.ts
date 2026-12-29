@@ -454,6 +454,9 @@ describe("every static that built equipment has", () => {
     // "He or she is one generation older" (Akunanse Remains): the vampire's
     // age, not something that the bearer uses in the combat.
     "capacityBonusIfClan",
+    // "…this weapon is burned and the bearer takes 2 aggravated (non-strike)
+    // damage" (Improvised Flamethrower): a drawback.
+    "backfiresAtLongRange",
   ];
 
   it("is withheld, counted as a credit, or listed here with a reason", () => {

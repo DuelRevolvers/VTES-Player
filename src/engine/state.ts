@@ -116,6 +116,11 @@ export type VampireTitle =
   | "magaji"
   | "kholo";
 
+/** Why a title card moved by itself (`PermanentStatics.titleSeeks`): there is
+ *  an older vampire who can have the title, or its bearer can't have it any
+ *  longer. docs/laibon-design.md §2, K7 */
+export type TitleMoveReason = "older" | "unfit";
+
 /**
  * Titles "associated with a particular city" (p. 39–40) — the three the
  * rulebook says can be contested by another claim to the same city, and
@@ -292,6 +297,9 @@ export const ALL_CLANS: string[] = [
   "Toreador antitribu", "Tremere", "Tremere antitribu", "True Brujah", "Tzimisce",
   "Ventrue", "Ventrue antitribu",
 ];
+
+/** The pool that a predator gains for ousting their prey (p. 37). */
+export const OUST_POOL = 6;
 
 export const TITLE_VOTES: Record<VampireTitle, number> = {
   primogen: 1,
@@ -626,6 +634,16 @@ export interface MinionState {
   merged?: MergedCards;
   /** Equipment, retainers, and on-vampire masters (Blood Doll). */
   attached: PermanentInPlay[];
+  /** "…turn this weapon face down (OUT OF PLAY) until the end of the action"
+   *  (Kerrie): cards that come back to `attached` then. Kept apart, as a
+   *  contested card is, so nothing that reads what a minion has can find
+   *  one. They stay with the minion wherever it goes, and burn with it
+   *  (owner, docs/laibon-design.md §5 question 17).
+   *
+   *  A title card whose title is contested is here too (Guruhi Kholo), until
+   *  the contest ends [LSJ 20070808-2]. It has the "title" tag, and only the
+   *  end of the contest turns it up. */
+  turnedDown?: PermanentInPlay[];
 }
 
 /** The two cards of a merged vampire, each as printed: a card with its own
@@ -1265,6 +1283,16 @@ export interface PermanentStatics {
    *  seat in the entry's `chosenSeats`, whoever controls the card.
    *  docs/tremere-antitribu-design.md §10.3 */
   chosenSeatHandSize?: number;
+  /** "Each chosen Methuselah receives two master phase actions during his or
+   *  her master phase (INSTEAD OF ONE)" (Rumors of Gehenna) — the number
+   *  that each seat in the entry's `chosenSeats` starts from, so two copies
+   *  don't add up. Read by `baseMasterActions`.
+   *  docs/laibon-design.md §5 question 12 */
+  chosenSeatMasterActions?: number;
+  /** "While this card is in play, that acting vampire may not block this
+   *  Guruhi" (King's Favor): the entry's `favor.by` can't block `favor.to`.
+   *  One way, and the vampires' alone. */
+  favorBarsBlock?: boolean;
   /** "A Methuselah cannot gain pool during their own turn unless they have
    *  the Edge or at least 1 victory point (instead, any pool they would
    *  gain goes to the blood bank)" (The Rising). Applies to EVERY seat,
@@ -1521,8 +1549,16 @@ export interface PermanentStatics {
   strength?: number;
   /** Retainer combat output: "inflicts N (R) damage on the opposing minion
    *  each round during normal strike resolution" — environmental damage,
-   *  cannot be dodged (p. 31). Non-ranged applies at close range only. */
-  combatRoundDamage?: { amount: number; ranged: boolean };
+   *  cannot be dodged (p. 31). Non-ranged applies at close range only.
+   *  `onlyVsActing`: "when this minion is in combat with an ACTING minion"
+   *  (Elephant Guardian), so only while the opposing minion is the one
+   *  performing the current action. docs/laibon-design.md §2, K5 */
+  combatRoundDamage?: { amount: number; ranged: boolean; onlyVsActing?: true };
+  /** "If the opposing minion inflicts any damage on this minion at long range
+   *  (even if it is prevented), this weapon is burned and the bearer takes N
+   *  aggravated (non-strike) damage" (Improvised Flamethrower). Read where
+   *  damage is inflicted, `pushPendingDamage`. docs/laibon-design.md §2, K5 */
+  backfiresAtLongRange?: { amount: number };
   /** "The employer gets N optional press(es) each combat" — credits that
    *  persist across rounds until spent (Dread Mastiff superior). */
   pressPerCombat?: number;
@@ -1746,6 +1782,13 @@ export interface PermanentStatics {
    *  `settleUnlockContests` beside the torpor and no-blood yields, through
    *  `forcesTitleYield`. docs/keepers-of-tradition-design.md §3 */
   rivalsMustYieldTitle?: boolean;
+  /** "Whenever this vampire is not a ready Laibon Guruhi or there is an older
+   *  ready untitled Laibon Guruhi, move this card to (one of) the oldest ready
+   *  untitled Laibon Guruhi (if any)" (Guruhi Kholo): the title that this card
+   *  is, and whose it can be. Read by `settleTitleCards`, which moves the
+   *  card, and by `oldestForTitle`, which says to whom.
+   *  docs/laibon-design.md §2, K7 */
+  titleSeeks?: { title: VampireTitle; clan: string; sect: Sect };
   /** "The bearer cannot have or be the target of cards requiring
    *  Malkavian, Malkavian antitribu, Dementation or Serpentis (any of
    *  these are burned)" (Martinelli's Ring). Registry clan names and
@@ -2459,6 +2502,14 @@ export interface PermanentInPlay {
    *  `boonTarget`: "the high bidder may steal up to 2 pool from you"
    *  (Extremis Boon). docs/boons-design.md §5 */
   boonCreditor?: SeatId;
+  /** The two vampires that a favor is between (King's Favor): `by` owes it
+   *  and `to` is owed it. Neither has to be in play still, and the card
+   *  stays without them. docs/laibon-design.md §5 question 10 */
+  favor?: { to: MinionId; by: MinionId };
+  /** The minion that this card was lifted off as they left play, while its
+   *  question is still open (Guruhi Kholo). The move that answers it names
+   *  them in the log. docs/laibon-design.md §2, K7 */
+  cameOff?: MinionId;
   /** A minion this card is ABOUT but is not attached to (Slaughtering the
    *  Herd sits on the predator's vampire and feeds — and dies with — the
    *  vampire that played it). docs/taking-actions-design.md §6 */
@@ -2561,6 +2612,14 @@ export interface SeatState {
   /** Remaining crypt draw pile (top = index 0). */
   crypt: MinionState[];
   hand: CardInstance[];
+  /** A card of the hand that another card chose and set aside, "kept apart
+   *  face down" (Charming Lobby) [ANK 20220704]. It's still in the hand for
+   *  every COUNT (`handCount`) and for a look at the whole hand
+   *  (`handCards`), but nothing can play, discard, or take it, so it isn't in
+   *  `hand`. `at` is its place there. `redactFor` puts it back in its place
+   *  for every other seat, so they can't tell which card it is. Optional, so
+   *  old fixtures and saves are untouched. docs/laibon-design.md §8 */
+  setAside?: { card: CardInstance; at: number };
   /** "+1 hand size UNTIL THE END OF THE GAME" (Benjamin Rose's
    *  referendum): a grant no frame outlives, so it sits on the seat. It is
    *  not a static on a card in play, because it stays when its source
@@ -2785,13 +2844,19 @@ export type GameEvent =
   /** `playsCard` is the NAME of the hand card this action equips or employs
    *  (Jack of Both Sides), which is public at announcement
    *  [LSJ 20100130]. Never its ID: the card itself isn't shown yet. */
-  | { type: "ActionAnnounced"; actionId: ActionId; actionKind: ActionKind; acting: MinionId; seat: SeatId; target: SeatId | null; directed: boolean; targetSeats?: SeatId[]; targetMinion?: MinionId | null; targetMinions?: MinionId[]; cardName?: string; cardTypes?: PlayCostCardType[]; cardTags?: string[]; cardDisciplines?: string[]; playsCard?: string }
+  | { type: "ActionAnnounced"; actionId: ActionId; actionKind: ActionKind; acting: MinionId; seat: SeatId; target: SeatId | null; directed: boolean; targetSeats?: SeatId[]; targetMinion?: MinionId | null; targetMinions?: MinionId[]; cardName?: string; cardTypes?: PlayCostCardType[]; cardTags?: string[]; cardDisciplines?: string[]; playsCard?: string; callsReferendumOf?: string }
   /** `variant`: which of two lines at one level was played ("[aus]" or
    *  "[val]"), when the card has two; a limit "at [val]" reads it.
    *  `byHand`: a built card played by hand, for the log to say so. Absent
    *  on every other play, so a game without the switch is unchanged.
-   *  docs/hand-play-built-cards-design.md §6 */
-  | { type: "CardPlayed"; cardId: CardInstanceId; name: string; seat: SeatId; minion: MinionId | null; mode: DisciplineLevel | null; variant?: string; byHand?: true }
+   *  docs/hand-play-built-cards-design.md §6
+   *  `playsCard`: the NAME of the hand card that this one brings in
+   *  (Concealed Weapon, Disguised Weapon), "announced by name … when the card
+   *  or effect is declared" [LSJ 20100130] [ANK 20180925-2]. Never its ID:
+   *  the card "need not … be shown until the effect resolves".
+   *  `through`: the NAME of the action card that plays this one as its action
+   *  succeeds (Charming Lobby). */
+  | { type: "CardPlayed"; cardId: CardInstanceId; name: string; seat: SeatId; minion: MinionId | null; mode: DisciplineLevel | null; variant?: string; byHand?: true; playsCard?: string; through?: string }
   | { type: "CardResolved"; cardId: CardInstanceId; name: string; seat?: SeatId }
   | { type: "CardCanceled"; cardId: CardInstanceId; name: string }
   /** The minion playing the card left play before it resolved, so the card
@@ -2846,7 +2911,8 @@ export type GameEvent =
   /** "…you can draw one of those cards instead" — a stored card taken
    *  into hand in place of a library draw. */
   | { type: "StoredCardDrawn"; seat: SeatId; holder: CardInstanceId; cardId: CardInstanceId }
-  | { type: "CardDiscarded"; seat: SeatId; cardId: CardInstanceId }
+  /** `burned`: "burn … cards in your hand" (The Death of My Conscience). */
+  | { type: "CardDiscarded"; seat: SeatId; cardId: CardInstanceId; burned?: true }
   | { type: "BleedAmountModified"; actionId: ActionId; delta: number; source: string; limited: boolean }
   | { type: "StealthModified"; actionId: ActionId; delta: number; source: string }
   | { type: "InterceptModified"; actionId: ActionId; minion: MinionId; delta: number; source: string }
@@ -2924,19 +2990,28 @@ export type GameEvent =
        *  not a new title, so "if Sela BECOMES an archbishop" does not fire
        *  a second time for one Crusade. docs/brujah-antitribu-design.md §8 */
       restored?: true;
+      /** The title card on the vampire that stands for this title. Any other
+       *  one there stands for a title that is now lost, and burns (p. 39,
+       *  p. 43). Absent for a title that comes with no card (Zane, a merge).
+       *  docs/laibon-design.md §7 item 1 */
+      card?: CardInstanceId;
     }
-  /** The card that carried a title left play (docs/granted-rush-design.md
-   *  §7) — a title held by a card does not outlive it. */
-  | { type: "TitleLost"; minion: MinionId }
+  /** A title is gone, contested or not: the card that carried it left play
+   *  (docs/granted-rush-design.md §7), which is then `card`, or an effect
+   *  took it, and then "the card is burned" (p. 43, "Title"). */
+  | { type: "TitleLost"; minion: MinionId; card?: CardInstanceId }
   /** An attached card moved from one minion to another (Regent's
-   *  diablerie clause); `controller` is who controls it afterwards. */
-  | { type: "PermanentMoved"; cardId: CardInstanceId; to: MinionId; controller: SeatId }
+   *  diablerie clause); `controller` is who controls it afterwards. A title
+   *  card that moves by itself (Guruhi Kholo) says where it was and why it
+   *  moved: an "older" vampire, or a bearer who can't have it now ("unfit"). */
+  | { type: "PermanentMoved"; cardId: CardInstanceId; to: MinionId; controller: SeatId; from?: MinionId; because?: TitleMoveReason }
   /** An attached card lifted off a bearer that is about to be burned, held
    *  in `seat`'s play area until its card's question is answered — "their
    *  controller can put Charnas on another minion". The answer is a
-   *  `PermanentMoved` or a `PermanentBurned`.
+   *  `PermanentMoved` or a `PermanentBurned`. `from`: the bearer, for a card
+   *  whose move names them (`PermanentInPlay.cameOff`).
    *  docs/first-blood-tremere-design.md §1 */
-  | { type: "PermanentSetAside"; cardId: CardInstanceId; seat: SeatId }
+  | { type: "PermanentSetAside"; cardId: CardInstanceId; seat: SeatId; from?: MinionId }
   /** "Use a master phase action to mark a Red List minion for the current
    *  turn" (p. 41). Reduced onto the turn frame's `redListMarked`. */
   | { type: "RedListMarked"; seat: SeatId; minion: MinionId }
@@ -3040,6 +3115,23 @@ export type GameEvent =
   /** A seat's pool debt is now `debt` (Temptation of Greater Power's credit,
    *  and each payment toward it). docs/auctions-design.md §4 */
   | { type: "PoolDebtChanged"; seat: SeatId; debt: number }
+  /** "This is the amount of pool the next predator will earn for ousting his
+   *  or her prey" (Political Flux). `null`: a predator has earned it.
+   *  docs/laibon-design.md §5 question 11 */
+  | { type: "NextOustPoolSet"; amount: number | null }
+  /** "The next referendum called by any vampire thereafter passes
+   *  automatically" (Charming Lobby): armed, or used up by that referendum.
+   *  docs/laibon-design.md §2, K8 */
+  | { type: "NextReferendumAutoPassSet"; on: boolean }
+  /** A Methuselah sets a card of their hand aside, face down, and takes it
+   *  back into the hand unplayed (Charming Lobby). Neither says which card:
+   *  it "need not to be shown" [ANK 20220704]. */
+  | { type: "CardSetAside"; seat: SeatId }
+  | { type: "SetAsideReturned"; seat: SeatId }
+  /** A successful action would call a referendum chosen as it was announced,
+   *  and can't: the card can't be paid for or isn't allowed any more.
+   *  docs/laibon-design.md §5 question 20 */
+  | { type: "ReferendumNotCalled"; actionId: ActionId; seat: SeatId }
   | { type: "GameEnded"; winner: SeatId | null }
   /** A Methuselah announced their intent to withdraw (p. 38). */
   | { type: "WithdrawalAnnounced"; seat: SeatId }
@@ -3076,7 +3168,7 @@ export type GameEvent =
    */
   | { type: "CardsRevealed"; to: SeatId; cards: CardInstanceId[] }
   // Influence phase (p. 35–36) and torpor transitions.
-  | { type: "PermanentEnteredPlay"; seat: SeatId; cardId: CardInstanceId; name: string; attachedTo: MinionId | null; statics: PermanentStatics; tags: string[]; life?: number; counters?: number; aura?: PermanentAura; auras?: PermanentAura[]; costSource?: PermanentCostSource; counterSink?: PermanentCounterSink; controller?: SeatId; owner?: SeatId; preventsUnlock?: MinionId; unblockable?: { minion: MinionId; exceptBleed?: boolean }; againstSeat?: SeatId; linkedMinion?: MinionId; chosenMinion?: MinionId; chosenMinions?: MinionId[]; chosenSeats?: SeatId[] }
+  | { type: "PermanentEnteredPlay"; seat: SeatId; cardId: CardInstanceId; name: string; attachedTo: MinionId | null; statics: PermanentStatics; tags: string[]; life?: number; counters?: number; aura?: PermanentAura; auras?: PermanentAura[]; costSource?: PermanentCostSource; counterSink?: PermanentCounterSink; controller?: SeatId; owner?: SeatId; preventsUnlock?: MinionId; unblockable?: { minion: MinionId; exceptBleed?: boolean }; againstSeat?: SeatId; linkedMinion?: MinionId; chosenMinion?: MinionId; chosenMinions?: MinionId[]; chosenSeats?: SeatId[]; favor?: { to: MinionId; by: MinionId } }
   | { type: "CountersChanged"; cardId: CardInstanceId; delta: number }
   /** A named counter on a card in play changed (vandal). */
   | { type: "PermanentCountersChanged"; cardId: CardInstanceId; kind: string; delta: number }
@@ -3309,6 +3401,16 @@ export type GameEvent =
    *  counters and lock state: it is the same card on a different minion.
    *  docs/blood-and-gear-design.md §3 */
   | { type: "EquipmentMoved"; cardId: CardInstanceId; from: MinionId; to: MinionId }
+  /** "…turn this weapon face down (out of play) until the end of the action"
+   *  (Kerrie), and its return, on the minion that has it
+   *  (`MinionState.turnedDown`). A minion that is no longer in play by then
+   *  isn't named: an uncontrolled one is face down (p. 14).
+   *  docs/laibon-design.md §2, K5
+   *
+   *  `contest`: a title card, for as long as its title is contested instead
+   *  (Guruhi Kholo) [LSJ 20070808-2]. docs/laibon-design.md §2, K7 */
+  | { type: "CardTurnedDown"; cardId: CardInstanceId; name: string; minion: MinionId; contest?: true }
+  | { type: "CardTurnedUp"; cardId: CardInstanceId; name: string; minion: MinionId | null }
   /** "…and this vampire may GAIN ONE LEVEL of a Discipline the victim had"
    *  (Cloak of Blood) — a permanent rise on the vampire itself, since the
    *  card that granted it is burned at action resolution. Absent → basic,
@@ -3382,6 +3484,8 @@ export type GameEvent =
        *  `block` is where the prisci block goes once they're cast. */
       ballot?: true;
       block?: BlockSide;
+      /** Cast, but the tally ignores them (Overseer). */
+      ignored?: true;
     }
   | { type: "EdgeBurned"; seat: SeatId }
   | {
@@ -3907,6 +4011,12 @@ export interface ActionFrame {
      *  can be voted out — so its handler needs to tell its own two
      *  referendums apart. */
     fromCardInPlay?: boolean;
+    /** The action card that calls this referendum through another card or an
+     *  effect in play (Charming Lobby), by name. The referendum belongs to
+     *  the card above, and the action to this one. Written as the action
+     *  succeeds, with the options the card was played with then. */
+    through?: string;
+    params?: Record<string, string>;
   };
   /** Non-null for an action that targets a card in play ("Minions can burn
    *  this card as a Ⓓ action") — the action is directed at that card's
@@ -4403,8 +4513,13 @@ export type CombatStep =
  *  (docs/after-combat-ends-design.md §2). */
 export type AfterCombatRider =
   /** "…if the range is close, this vampire inflicts N unpreventable
-   *  damage on the opposing minion" (Catatonic Fear). */
-  | { kind: "damage"; source: MinionId; amount: number; closeRangeOnly: boolean }
+   *  damage on the opposing minion" (Catatonic Fear). `ofStrike`: the damage
+   *  is the strike's own, a "damage dealing strike" that Target Vitals
+   *  modifies "even if [it is] done after combat" (Riposte) [ANK 20170111]
+   *  [PIB 20130319]. `aims` are the aims on that strike, kept as it resolves,
+   *  since the combat they were on is over when the damage is done.
+   *  docs/laibon-design.md §2, K5 */
+  | { kind: "damage"; source: MinionId; amount: number; closeRangeOnly: boolean; ofStrike?: true; aims?: AimRider[] }
   /** "…put this card on this vampire" (Pass Through Shadow). */
   | { kind: "attachSelf"; minion: MinionId; seat: SeatId; cardId: CardInstanceId; name: string }
   /** "…if this vampire was blocked, they can burn N blood to continue the
@@ -4878,6 +4993,11 @@ export interface Strike {
    *  ends before it resolves"* [LSJ 19981006].
    *  docs/one-shot-weapons-design.md §1 */
   burnWeaponAfterStrike?: boolean;
+  /** "…and, AFTER STRIKE RESOLUTION, turn this weapon face down" (Kerrie's
+   *  ranged strike): `weaponCard`, once this strike has resolved and all its
+   *  damage is handled (`CombatFrame.weaponsToTurnDown`).
+   *  docs/laibon-design.md §2, K5 */
+  turnsWeaponDown?: true;
   /** "Once each combat, if this weapon is used to strike at close range
    *  and the opponent doesn't dodge the strike, the bearer gets an optional
    *  press this round, only usable to continue combat" (Meat Hook). Latched
@@ -4923,6 +5043,12 @@ export interface Strike {
    *  to torpor. */
   incapacitateAllyOnly?: boolean;
   incapacitateSkipUnlock?: boolean;
+  /** "Send the opposing vampire to torpor. This card is transferred to that
+   *  vampire, and he or she doesn't unlock as normal … as long as he or she
+   *  remains in torpor" (Rowan Ring): `weaponCard` goes with the vampire
+   *  that this strike sends, as a Wooden Stake does (`stakedBy`).
+   *  docs/laibon-design.md §2, K5 */
+  weaponFollowsVictim?: true;
   /** "Strike: burn equipment" (Heroic Might) — a strike that destroys
    *  rather than damages: it inflicts nothing and burns the named
    *  equipment card on the opposing minion, chosen at strike time so it
@@ -5164,6 +5290,32 @@ export function weaponSpent(
 ): boolean {
   if (usableOnce === undefined) return false;
   return (usableOnce === "combat" ? cf.usedThisCombat : cf.usedThisRound).includes(weapon);
+}
+
+/** A second strike that a weapon always has (Kerrie): "Alternatively, inflict
+ *  strength ranged damage as a strike and, after strike resolution, turn this
+ *  weapon face down". Its damage is the bearer's strength plus `handBonus`,
+ *  so the first strike's "+1 damage" isn't in it.
+ *  docs/laibon-design.md §2, K5 */
+export interface AlternateStrike {
+  ranged: boolean;
+  handBonus: number;
+  turnsDown?: true;
+}
+
+/** Can a weapon whose strike sends the opposing vampire to torpor (Rowan
+ *  Ring) be used to strike now? "Only usable at close range" [LSJ 19980219],
+ *  and an ally is no vampire. The one question for its own strike and for a
+ *  card's "use a melee weapon strike". Any other weapon can. */
+export function torporWeaponUsable(
+  state: GameState,
+  cf: CombatFrame,
+  side: "acting" | "opposing",
+  sendsToTorpor: true | undefined,
+): boolean {
+  if (!sendsToTorpor) return true;
+  const foe = findMinion(state, side === "acting" ? cf.opposing : cf.acting);
+  return cf.range === "close" && foe?.kind === "vampire";
 }
 
 /** Has `side` a strike that somebody chose and that hasn't resolved? */
@@ -5740,6 +5892,9 @@ export interface CombatFrame {
   /** Weapons to burn once all the damage of this strike resolution is handled
    *  (`PendingDamage.burnsIfPreventedBy`). */
   weaponsToBurn?: CardInstanceId[];
+  /** Weapons to turn face down at that same moment
+   *  (`Strike.turnsWeaponDown`). */
+  weaponsToTurnDown?: CardInstanceId[];
   /** "If this striking minion takes 4 or more damage this combat, they go to
    *  torpor" (Kraken's Kiss): one entry for each such strike that resolved.
    *  OPTIONAL: an older frame has none. docs/tzimisce-design.md §8.10 */
@@ -6095,6 +6250,12 @@ export interface CastRecord {
   count: number;
   inFavor: boolean;
   minion?: MinionId;
+  /** The vampire had the title that `ReferendumFrame.ignoresVotesForBy`
+   *  names as it cast these: the tally ignores them while they are in favor.
+   *  Kept as cast, so whatever asks who CAST votes still finds them, and a
+   *  card that turns them (Kindred Coercion) makes them count or not. Read
+   *  through `castCounts`. docs/laibon-design.md §5 question 8 */
+  ignoredFor?: true;
 }
 
 export interface ReferendumFrame {
@@ -6142,6 +6303,10 @@ export interface ReferendumFrame {
    *  handler can tell its own two referendums apart (War of Ages).
    *  docs/pool-drain-design.md §6 */
   fromCardInPlay?: boolean;
+  /** The action that called it, when that's another card than `cardName`
+   *  (Charming Lobby): the "same political action" that Delaying Tactics
+   *  forbids is this one [ANK 20201029-2] [LSJ 20030426]. */
+  calledThrough?: string;
   /** The political action card was played by hand, so its referendum hooks
    *  are the by-hand version's: no terms, and a pass opens the caller's hand
    *  window. docs/hand-play-built-cards-design.md §4 */
@@ -6179,6 +6344,10 @@ export interface ReferendumFrame {
    *  "only X may vote" and "X may not" are different tables.
    *  docs/in-this-referendum-design.md §2 */
   voteBan?: { sect: Sect };
+  /** "Any votes or ballots any MAGAJI cast in favor of this referendum are
+   *  ignored" (Overseer). They may be cast, and were cast; the tally leaves
+   *  them out. docs/laibon-design.md §5 question 8 */
+  ignoresVotesForBy?: VampireTitle;
   /** "…and burning the Edge is worth 1 ADDITIONAL vote" (Eat the Rich) —
    *  added to the Edge's own 1 where the Edge's vote is offered.
    *  docs/in-this-referendum-design.md §2 */
@@ -6246,6 +6415,10 @@ export interface ReferendumFrame {
     /** "If the referendum PASSES, the next referendum a vampire you
      *  control calls passes automatically" (Malkavian Rider Clause). */
     | { kind: "autoPassNextOnPass"; seat: SeatId; thisTurnOnly?: boolean }
+    /** "If the referendum passes, then the next referendum called by ANY
+     *  VAMPIRE thereafter passes automatically" (Charming Lobby): the
+     *  table's, not one Methuselah's [PIB 20110719]. */
+    | { kind: "nextReferendumAutoPasses" }
     /** "…lock that vampire at the end of the action if the referendum
      *  passes" (Under the Skin superior). */
     | { kind: "lockOnPass"; minion: MinionId }
@@ -6254,6 +6427,20 @@ export interface ReferendumFrame {
      *  superior) — only on a pass (owner ruling 2026-10-24), once per SEAT,
      *  and "other" than the caller's. docs/referendum-outcomes-design.md */
     | { kind: "burnVotedForOnPass"; amount: number }
+    /** "If this Guruhi casts votes in favor, and the referendum passes by
+     *  the number of votes this Guruhi cast or fewer, put this card in
+     *  play" (King's Favor). `voter` is the Guruhi. The card comes out of
+     *  `seat`'s ash heap, if it's still there.
+     *  docs/laibon-design.md §5 question 9 */
+    | {
+        kind: "putInPlayOnNarrowPass";
+        seat: SeatId;
+        cardId: CardInstanceId;
+        name: string;
+        voter: MinionId;
+        statics: PermanentStatics;
+        tags: string[];
+      }
   >;
   /** "…AFTER the referendum effects are applied" — riders that wait for the
    *  WHOLE effect, every choice it raises included, not merely the tally
@@ -6520,6 +6707,15 @@ export interface SecretFrame {
 /** The answer `redactFor` shows for somebody else's secret pick. */
 export const HIDDEN_PICK = "?";
 
+/** The parameter of a play that names the referendum its action will call
+ *  (Charming Lobby): `CALLS_ASIDE` and a card ID for a card of the hand,
+ *  which is set aside face down, or `CALLS_IN_PLAY` and the ID of a card in
+ *  play, which is public. `redactFor` hides the first from other seats by its
+ *  prefix, wherever it stands. */
+export const CALLS = "calls";
+export const CALLS_ASIDE = "aside=";
+export const CALLS_IN_PLAY = "inplay=";
+
 /** The seat a secret frame asks next, or null once every seat has picked. */
 export function secretSeat(frame: SecretFrame): SeatId | null {
   return frame.order.find((s) => frame.picks[s] === undefined) ?? null;
@@ -6533,6 +6729,9 @@ export interface CardPlayFrame {
   mode: DisciplineLevel | null;
   /** Handler-specific choices made at play time (e.g. Deflection target). */
   params: Record<string, string>;
+  /** The name of the hand card that this one brings in, as `CardPlayed`
+   *  announces it, for whoever answers the play. */
+  playsCard?: string;
   /** True when this play announces an action (action cards): cost and the
    *  once-per-turn record are deferred to the action, and a cancel means
    *  the minion never locks and may replay the card (p. 16). */
@@ -7556,6 +7755,17 @@ export interface GameState {
    *  docs/hand-play-built-cards-design.md §7 */
   handPlayBuilt?: { on: boolean };
   edge: SeatId | null;
+  /** What the next predator to be paid for an oust earns instead of
+   *  `OUST_POOL` (Political Flux). Absent most of the time. Public.
+   *  docs/laibon-design.md §5 question 11 */
+  nextOustPool?: number;
+  /** "The next referendum called by any vampire thereafter passes
+   *  automatically" (Charming Lobby): waiting, however long it takes, for a
+   *  vampire of any Methuselah [PIB 20110719]. A blood hunt isn't called by a
+   *  vampire, so it doesn't use this up [TOM 19950921]. One flag is enough:
+   *  a second Lobby's referendum uses the waiting one up before it can arm
+   *  another. Public. docs/laibon-design.md §2, K8 */
+  nextReferendumAutoPasses?: true;
   frames: Frame[];
   eventLog: GameEvent[];
   /** The most recent referendum that reached its tally, and the votes each

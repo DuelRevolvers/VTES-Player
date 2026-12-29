@@ -115,6 +115,8 @@ function splitAnswer(label: string): [q: string, pick: string] | null {
     card ? `${card}: ${words.charAt(0).toLowerCase()}${words.slice(1)}` : words;
   const from = /^(burn|steal) (\d+) (blood|pool) from (.+)$/i.exec(body);
   if (from) return [ask(`${cap(from[1]!)} ${from[2]} ${from[3]} from whom?`), from[4]!];
+  const moved = /^move it to (.+)$/i.exec(body);
+  if (moved) return [ask("Move it to whom?"), moved[1]!];
   const pick = /^(choose|discard|destroy) (.+)$/i.exec(body);
   if (pick) return [ask(`${cap(pick[1]!)} which?`), pick[2]!];
   return null;
@@ -451,6 +453,12 @@ function levelOf(o: Extract<LegalOption, { kind: "playCard" }>): string | null {
   return o.mode === "superior" ? "Superior" : o.mode === "basic" ? "Basic" : null;
 }
 
+/** The referendum that an action calls for another card (Charming Lobby). */
+export function callText(calls: { name: string; inPlayOf?: SeatId }): string {
+  const whose = calls.inPlayOf === undefined ? "" : `, ${calls.inPlayOf}'s card in play`;
+  return `call the referendum of ${calls.name}${whose}`;
+}
+
 /** What a directed action costs this vampire extra (Talons of the Dead). */
 function surchargeText(o: { surcharge?: number }): string | null {
   return o.surcharge ? `Costs ${o.surcharge} extra blood` : null;
@@ -569,6 +577,9 @@ function tileFor(ctx: Ctx, o: LegalOption): ChoiceTile {
           if (/^-?\d+$/.test(v)) return [`${k} ${v}`];
           return [];
         });
+      // Which referendum it calls (Charming Lobby), and whose card in play
+      // that is.
+      if (o.calls) bits.push(callText(o.calls));
       const generic = o.label.startsWith(`${o.name} (`);
       const level = levelOf(o);
       const variant = o.params["variant"] ?? null;

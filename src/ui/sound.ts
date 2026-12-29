@@ -60,7 +60,8 @@ export function soundSnap(state: GameState, viewSeat: string | null): SoundSnap 
     for (const m of s.minions) {
       inPlay.add(m.id);
       blood.set(m.id, m.blood);
-      for (const p of m.attached) inPlay.add(p.card.id);
+      // A card turned face down is still drawn there (Kerrie).
+      for (const p of [...m.attached, ...(m.turnedDown ?? [])]) inPlay.add(p.card.id);
     }
   }
   let turns = 0;

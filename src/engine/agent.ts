@@ -14,14 +14,21 @@ import {
   currentBleed,
   currentIntercept,
   currentStealth,
+  handCards,
   openHandsFor,
   referendumTally,
 } from "./derived.ts";
-import { HIDDEN_PICK, resolvePerSeat } from "./state.ts";
+import { CALLS, CALLS_ASIDE, HIDDEN_PICK, resolvePerSeat } from "./state.ts";
 
 export interface PlayerView {
   you: SeatId;
   edge: SeatId | null;
+  /** What the next predator to be paid for an oust earns instead of 6 pool
+   *  (Political Flux). Absent when nothing changed it. */
+  nextOustPool?: number;
+  /** The next referendum that any vampire calls passes automatically
+   *  (Charming Lobby). Absent when none is waiting to. */
+  nextReferendumAutoPasses?: true;
   seats: Array<{
     id: SeatId;
     pool: number;
@@ -278,6 +285,13 @@ export interface PlayerView {
     cast?: Record<MinionId, boolean>;
     /** The vampire a blood hunt would burn (p. 35), null otherwise. */
     bloodHuntTarget: MinionId | null;
+    /** The card in play whose own referendum this is ("any vampire can call
+     *  a referendum to burn this card", Rumors of Gehenna). */
+    burnsCard?: CardInstance["id"];
+    /** If it passes, the next referendum that any vampire calls passes
+     *  automatically (Charming Lobby's action called this one). Public: the
+     *  action was announced face up. */
+    armsNextPass?: true;
     /**
      * WHICH WAY THIS REFERENDUM MOVES POOL — declared by the calling
      * card, not inferred (owner ruling, 2026-09-18).
@@ -357,6 +371,13 @@ function faceDownMinion(m: MinionState): MinionState {
   };
 }
 
+/** What another seat sees where a play names the card it set aside. An option
+ *  ID joins its parts with colons (`playOptionId`), and a card ID has none. */
+const HIDDEN_ASIDE = CALLS_ASIDE + HIDDEN_PICK;
+const ASIDE_ID = new RegExp(`${CALLS_ASIDE}[^:]*`, "g");
+const setsAside = (params: Record<string, string>): boolean => params[CALLS]?.startsWith(CALLS_ASIDE) === true;
+const hideAside = (params: Record<string, string>): Record<string, string> => ({ ...params, [CALLS]: HIDDEN_ASIDE });
+
 /** `faceDownMinion` for a library card, and built for the same reason: an
  *  ally back from the ash heap still carries its `burnedTurn`. */
 function faceDownCard(c: CardInstance): CardInstance {
@@ -410,7 +431,7 @@ export function redactFor(state: GameState, seat: SeatId): GameState {
       .filter((s) => s !== seat)
       .map((s) => ({ seat: s, prefix: `choice:${f.cardName}:${f.cardId}:${f.key}:` })),
   );
-  const masked = hidden.length === 0
+  const masked: Partial<Pick<GameState, "frames" | "commandLog">> = hidden.length === 0
     ? {}
     : {
         frames: state.frames.map((f) =>
@@ -429,9 +450,25 @@ export function redactFor(state: GameState, seat: SeatId): GameState {
             : c,
         ),
       };
+  // A card that another Methuselah set aside "need not to be shown: it can be
+  // kept apart face down" (Charming Lobby) [ANK 20220704]. The play, its
+  // action, and its option in the command log each name it by ID, and an ID
+  // names a card that this viewer has seen. Masked for good in the log, even
+  // once the card has been played: over-masking, never a leak.
+  const frames = (masked.frames ?? state.frames).map((f) => {
+    if (f.kind === "cardPlay" && f.seat !== seat && setsAside(f.params)) return { ...f, params: hideAside(f.params) };
+    if (f.kind === "action" && f.actingSeat !== seat && f.card && setsAside(f.card.params)) {
+      return { ...f, card: { ...f.card, params: hideAside(f.card.params) } };
+    }
+    return f;
+  });
+  const commandLog = (masked.commandLog ?? state.commandLog).map((c) =>
+    c.seat !== seat && c.option.includes(CALLS_ASIDE) ? { ...c, option: c.option.replace(ASIDE_ID, HIDDEN_ASIDE) } : c,
+  );
   return {
     ...state,
-    ...masked,
+    frames,
+    commandLog,
     seats: state.seats.map((seatState) => {
       const mine = seatState.id === seat;
       // Taken OUT of the spread rather than overwritten with undefined:
@@ -439,10 +476,15 @@ export function redactFor(state: GameState, seat: SeatId): GameState {
       // the field must be genuinely absent for another Methuselah — a
       // present-but-undefined key would still say "this seat has a deck
       // list" to anything walking the object.
-      const { deckList, ...s } = seatState;
+      const { deckList, setAside, ...s } = seatState;
       const handOpen = mine || openHands.includes(s.id);
+      // For everybody else the card that's set aside is one of the hand, in
+      // its place, so its Methuselah still has that many cards and nobody
+      // can tell which it is. That there is one is public: the action is.
+      const hand = mine ? s.hand : handCards(seatState);
       return {
         ...s,
+        ...(mine && setAside ? { setAside: { ...setAside, card: { ...setAside.card } } } : {}),
         // The ash heap passes through the spread UNMASKED, and that is
         // deliberate: p. 16 says it "can be examined by any Methuselah at
         // any time", which makes it the one fully public zone in the
@@ -479,8 +521,8 @@ export function redactFor(state: GameState, seat: SeatId): GameState {
         // (docs/knowledge-design.md). Cheap: `known` is empty in every
         // game where no card has revealed anything.
         hand: handOpen
-          ? s.hand.map((c) => ({ ...c }))
-          : s.hand.map((c) => (known.has(c.id) ? { ...c } : faceDownCard(c))),
+          ? hand.map((c) => ({ ...c }))
+          : hand.map((c) => (known.has(c.id) ? { ...c } : faceDownCard(c))),
         uncontrolled: s.uncontrolled.map((u) => ({
           card: mine ? { ...u.card } : faceDownMinion(u.card),
           counters: u.counters,
@@ -491,6 +533,7 @@ export function redactFor(state: GameState, seat: SeatId): GameState {
         minions: s.minions.map((m) => ({
           ...m,
           attached: m.attached.map((p) => maskStore(p, mine)),
+          ...(m.turnedDown ? { turnedDown: m.turnedDown.map((p) => maskStore(p, mine)) } : {}),
         })),
         permanents: s.permanents.map((p) => maskStore(p, mine)),
       };
@@ -623,6 +666,10 @@ export function viewFor(state: GameState, seat: SeatId): PlayerView {
             castsIn(rf).flatMap((v) => (v.minion === undefined ? [] : [[v.minion, v.inFavor]])),
           ),
           bloodHuntTarget: rf.bloodHuntTarget,
+          ...(rf.fromCardInPlay && rf.cardInstanceId ? { burnsCard: rf.cardInstanceId } : {}),
+          ...((rf.postTally ?? []).some((p) => p.kind === "nextReferendumAutoPasses")
+            ? { armsNextPass: true as const }
+            : {}),
           ...(rf.effectKind ? { effectKind: rf.effectKind } : {}),
           ...(rf.seatMap ? { perSeat: resolvePerSeat(rf.terms, rf.seatMap) } : {}),
         }
@@ -644,6 +691,8 @@ export function viewFor(state: GameState, seat: SeatId): PlayerView {
   return {
     you: seat,
     edge: redacted.edge,
+    ...(redacted.nextOustPool !== undefined ? { nextOustPool: redacted.nextOustPool } : {}),
+    ...(redacted.nextReferendumAutoPasses ? { nextReferendumAutoPasses: true as const } : {}),
     seats: redacted.seats.map((s) => ({
       id: s.id,
       pool: s.pool,
@@ -651,9 +700,11 @@ export function viewFor(state: GameState, seat: SeatId): PlayerView {
       victoryPoints: s.victoryPoints,
       minions: s.minions,
       permanents: s.permanents,
+      // Whole: a card that its own Methuselah set aside is still in the hand.
+      // `redacted` has put it back in every other seat's already.
       hand:
         s.id === seat || openHands.includes(s.id)
-          ? s.hand
+          ? handCards(s)
           : {
               count: s.hand.length,
               // `redacted` has already unmasked what this viewer knows, so

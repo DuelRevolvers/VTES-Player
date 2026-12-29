@@ -26,6 +26,7 @@
 import type { Agent, PlayerView } from "../engine/agent.ts";
 import type { DecisionPoint, LegalOption, PlayEffect, PlayEffectTag, WindowId } from "../engine/options.ts";
 import type { MinionState, SeatId } from "../engine/state.ts";
+import { OUST_POOL } from "../engine/state.ts";
 import { isRedList, RED_LIST_TAG } from "../engine/redlist.ts";
 import { effectiveTitle } from "../engine/titles.ts";
 import { type Factor, type Trace, reasonFor } from "./reasons.ts";
@@ -628,6 +629,8 @@ export const DEFAULT_WEIGHTS: Weights = {
     // docs/laibon-design.md §4
     exposesBearer: 0,
     huntBonus: 0,
+    // Priced by the fight at hand in `scorePlay`, never flat.
+    strengthForCards: 0,
   },
   rush: 0,
   selfOustGuard: -1000,
@@ -742,6 +745,14 @@ const BLEED_WORTH_TORPOR = 4;
 /** What's left of a referendum's price when this seat isn't ahead on votes.
  *  A guess that nothing has tuned. docs/ai-action-prices-design.md §4 */
 const CALL_WITHOUT_THE_VOTES = 0.4;
+
+/** What the second card of a call costs (Charming Lobby), and what it's worth
+ *  that the next referendum passes automatically: to the seat that can call
+ *  it this turn, and against a rival's referendum that would give the pass to
+ *  whoever calls next. Guesses that nothing has tuned.
+ *  docs/laibon-design.md §4 */
+const SECOND_CARD = 0.25;
+const NEXT_PASSES = 0.5;
 
 /** What a rush is worth against each seat, as a share of `Weights.rush`, and
  *  what it loses when the target would send the attacker to torpor.
@@ -967,7 +978,13 @@ export class HeuristicAgent implements Agent {
           // (Tinglestripe). docs/lasombra-design.md §8.6
           return w.strikeRangedAtLong - (o.params["version"] === "superior" ? 0.5 : 0);
         }
-        if (o.params["action"] === "strike" && o.params["version"] === "superior") return w.playCard - 0.5;
+        // A WEAPON THAT SENDS THEM TO TORPOR, whatever they have left (Rowan
+        // Ring): as good as a strike that finishes them.
+        // docs/laibon-design.md §2, K5
+        if (o.params["torpor"] !== undefined) return w.strikeDamage + 1 + w.strikeLethal;
+        // The smaller of a weapon's two strikes up close: Tinglestripe's
+        // second, and Kerrie's, which puts the weapon out of play as well.
+        if (o.params["action"] === "strike" && o.params["version"] !== undefined) return w.playCard - 0.5;
         // NEVER BUY OUT A BOON. "Burn this card by giving that Methuselah 6
         // pool" (Extremis Boon) is six pool now against a debt this policy
         // cannot price, so it keeps paying the debt instead.
@@ -1045,6 +1062,17 @@ export class HeuristicAgent implements Agent {
         // there for what it gives, which the blood it costs doesn't undo.
         // docs/sabbat-clans-design.md §8
         if (o.params["act"] === "burnFromBearer") return w.selfOustGuard;
+        // A FAVOR CALLED IN (King's Favor): a rival's blood for my vampire,
+        // for a card that also stops one blocker. Worth the card at 2 blood or
+        // more, or when mine would have to hunt (p. 21).
+        // docs/laibon-design.md §2, K6
+        if (o.params["act"] === "callFavor") {
+          const by = findMinion(view, o.params["from"] ?? "");
+          const to = findMinion(view, o.params["to"] ?? "");
+          const n = Number(o.params["blood"]);
+          if (!by || by.seat === me || to?.seat !== me || n < 1) return w.selfOustGuard;
+          return n >= 2 || to.m.blood === 0 ? w.playCard + n * 0.1 : w.selfOustGuard;
+        }
         // THE EDGE FOR A COUNTER THAT HURTS MY MINIONS (Deploy the Hand): in
         // my own unlock phase, once the Edge has paid its pool, and only with
         // a minion to spare the damage. Until then the Edge keeps. Its effect
@@ -1245,6 +1273,10 @@ export class HeuristicAgent implements Agent {
         if (o.params["stealsFrom"] !== undefined && findMinion(view, o.params["stealsFrom"])?.seat === me) {
           return w.selfOustGuard;
         }
+        // A CARD THAT GIVES MASTER PHASE ACTIONS, BURNED (Rumors of Gehenna):
+        // only when it helps my rivals more than me. docs/laibon-design.md §2, K6
+        const helped = chosenByCard(view, o.source);
+        if (helped !== undefined && this.masterActionWorth(view, me, helped) >= 0) return w.selfOustGuard;
         // A CARD THAT DRAINS ITS BEARER, PASSED ON (Society of Leopold): as
         // soon as the bearer can, before a bleed for 1 or 2, and to the rival
         // that it hurts most. docs/red-list-design.md §8
@@ -1565,6 +1597,17 @@ export class HeuristicAgent implements Agent {
     // the most cards in my hand can use. docs/laibon-design.md §2, K4
     if (o.params["levels"] !== undefined) return base + Number(o.params["uses"]);
 
+    // A CARD BURNED FOR STRENGTH (The Death of My Conscience): while my minion
+    // can't finish the other yet and the hand can still make up the rest. Of
+    // the cards, one that none of my minions could play, then a spare copy,
+    // by the rule at the end of this method. docs/laibon-design.md §2, K5
+    let fuel = 0;
+    if (o.params["gained"] !== undefined) {
+      if (o.params["done"] !== undefined) return base;
+      if (!this.fuelPays(view, me, Number(o.params["each"]), Number(o.params["gained"]))) return base - 1;
+      fuel = o.params["dead"] === "1" ? 2 : 1;
+    }
+
     // A LOCK TO DISCARD THE CARD JUST SEEN on another library (Courier): only
     // a reaction that my prey could play, which is what stops my next bleed.
     // For anything else, the ally is worth more unlocked, for his own bleed.
@@ -1835,10 +1878,10 @@ export class HeuristicAgent implements Agent {
       // −1 so a singleton scores 0 rather than a bonus: the term is about
       // REDUNDANCY, and one copy is not redundant.
       const redundancy = Math.max(0, built + inHand - 1);
-      return base + redundancy * w.choiceDiscardRedundant;
+      return base + fuel + redundancy * w.choiceDiscardRedundant;
     }
 
-    return base;
+    return base + fuel;
   }
 
   /**
@@ -2066,6 +2109,8 @@ export class HeuristicAgent implements Agent {
   ): number {
     const w = this.w;
     const ref = view.referendum;
+    // Votes that the tally ignores (a magaji's, for Overseer) buy nothing.
+    if (o.ignored) return w.pass - 1;
     // Blood is blood, whether it's burned to cast or once the votes are
     // tallied (Hartmut Stover).
     const cost = ((o.toll ?? 0) + (o.tallyTax ?? 0)) * w.voteTollCost;
@@ -2130,6 +2175,13 @@ export class HeuristicAgent implements Agent {
     return wanted + weight * 0.5 - cost;
   }
 
+  /** What a rival's referendum costs this seat when nothing in it can be
+   *  priced, as `referendumValue` has it. The search asks for a card that it
+   *  can't see. */
+  get unpricedRivalReferendum(): number {
+    return this.w.voteAgainstOthers;
+  }
+
   /**
    * How much this seat wants the referendum to PASS. Positive means yes.
    *
@@ -2189,6 +2241,15 @@ export class HeuristicAgent implements Agent {
       }
     }
 
+    // Political Flux's number, Rumors of Gehenna's Methuselahs, and the
+    // referendum that would burn it. docs/laibon-design.md §2, K6
+    const gifts =
+      this.oustPoolWorth(view, me, ref.terms["oustPool"]) +
+      this.masterActionWorth(view, me, ref.terms["favored"]) -
+      this.masterActionWorth(view, me, chosenByCard(view, ref.burnsCard));
+    value += gifts;
+    if (gifts !== 0) trace?.({ kind: "other" }, gifts);
+
     // Deploy the Hand's counters.
     const wounds = this.woundsWorth(view, me, ref.terms["wounds"]);
     value += wounds;
@@ -2220,6 +2281,13 @@ export class HeuristicAgent implements Agent {
       // when the terms turned out badly, which is a real VTES play.
       value += w.voteOwn * 0.25;
       trace?.(whose, w.voteOwn * 0.25);
+    }
+    // A rival's that would make the next referendum pass automatically
+    // (Charming Lobby) is worth less to this seat than it looks, since the
+    // rival calls again before anyone else can.
+    if (ref.armsNextPass && ref.caller !== me) {
+      value -= NEXT_PASSES;
+      trace?.({ kind: "other" }, -NEXT_PASSES);
     }
     return value;
   }
@@ -2273,6 +2341,13 @@ export class HeuristicAgent implements Agent {
     if (o.params["wounds"] !== undefined) {
       return w.answerChoice + this.woundsWorth(view, me, o.params["wounds"]);
     }
+    // Political Flux's number, and Rumors of Gehenna's Methuselahs.
+    if (o.params["oustPool"] !== undefined) {
+      return w.answerChoice + this.oustPoolWorth(view, me, o.params["oustPool"]);
+    }
+    if (o.params["favored"] !== undefined) {
+      return w.answerChoice + this.masterActionWorth(view, me, o.params["favored"]);
+    }
     // Trumped-Up Charges: the rival minion that I can hunt best. Its
     // controller gets votes too, for every rival alike.
     if (o.params["hunted"] !== undefined) {
@@ -2321,12 +2396,14 @@ export class HeuristicAgent implements Agent {
   ): number {
     const w = this.w;
     const long = view.combat?.range === "long";
-    const armed = o.rangedStrikeAvailable === true;
+    const side = view.combat?.side;
+    const mine = side ? findMinion(view, view.combat![side])?.m : undefined;
+    // Long range suits a weapon that reaches, unless a shot there would set it
+    // off (Improvised Flamethrower).
+    const armed = o.rangedStrikeAvailable === true && !this.shotWouldBackfire(mine, o.opposingRangedStrikeAvailable);
     // One that burns blood (Improvised Tactics) comes after a free one, and
     // never takes the last blood (p. 21). docs/anarchs-design.md §8.6
     const price = (o.blood ?? 0) * 0.5;
-    const side = view.combat?.side;
-    const mine = side ? findMinion(view, view.combat![side])?.m : undefined;
     if (price > 0 && (mine?.blood ?? 0) <= (o.blood ?? 0)) return w.pass - 1;
     if (long && !armed) return w.maneuverToClose - price;
     if (!long && armed) return w.maneuverToOpen - price;
@@ -2344,14 +2421,14 @@ export class HeuristicAgent implements Agent {
    * (p. 21). docs/sabbat-clans-design.md §8
    */
   private scoreSetRange(
-    r: { to: "close" | "long"; blood: number; rangedStrikeAvailable?: boolean },
+    r: NonNullable<Extract<LegalOption, { kind: "useAbility" }>["setsRange"]>,
     view: PlayerView,
     me: SeatId,
   ): number {
     const w = this.w;
     const { mine, foe, lethal, losing } = this.fight(view, me);
     if (r.blood > 0 && (mine?.blood ?? 0) <= r.blood) return w.selfOustGuard;
-    const armed = r.rangedStrikeAvailable === true;
+    const armed = r.rangedStrikeAvailable === true && !this.shotWouldBackfire(mine, r.opposingRangedStrikeAvailable);
     const foeShoots = foe?.attached.some((p) => p.tags.includes("gun")) === true;
     const hide = !armed && !foeShoots && losing && !lethal;
     if (r.to !== (armed || hide ? "long" : "close")) return w.pass - 1;
@@ -2367,6 +2444,62 @@ export class HeuristicAgent implements Agent {
       .split(",")
       .filter(Boolean)
       .reduce((n, seat) => n - 1.5 * this.poolWeight(view, me, seat), 0);
+  }
+
+  /** What it's worth to this seat that the next oust pays this much pool
+   *  (Political Flux), against what it would pay now. The next predator to be
+   *  paid is most likely the one whose prey has the least pool, and the oust
+   *  is still to come, so it's worth half as much as pool now. With a tie,
+   *  each of them is as likely. docs/laibon-design.md §2, K6 */
+  private oustPoolWorth(view: PlayerView, me: SeatId, amount: string | undefined): number {
+    if (amount === undefined) return 0;
+    const standing = view.seats.filter((s) => !s.ousted);
+    const least = Math.min(...standing.map((s) => s.pool));
+    const paid = standing.filter((s) => s.pool === least).map((s) => predatorOf(view, s.id));
+    const weight = paid.reduce((n, seat) => n + (seat === null ? 0 : this.poolWeight(view, me, seat)), 0);
+    return ((Number(amount) - (view.nextOustPool ?? OUST_POOL)) * weight * 0.5) / Math.max(1, paid.length);
+  }
+
+  /** What a second master phase action every turn for each of these
+   *  Methuselahs is worth to this seat (Rumors of Gehenna): as 1.5 pool
+   *  each. docs/laibon-design.md §2, K6 */
+  private masterActionWorth(view: PlayerView, me: SeatId, seats: string | undefined): number {
+    return -this.woundsWorth(view, me, seats);
+  }
+
+  /**
+   * VOTES FOR BLOOD (Awe): only when the votes cast, and those that this seat
+   * has still to cast, don't carry the referendum its way, and then the
+   * smallest X that does. Never the last blood (p. 21), and never more blood
+   * than the result is worth. docs/laibon-design.md §2, K6
+   */
+  private scoreBoughtVotes(
+    gained: number,
+    blood: number,
+    has: number,
+    dp: DecisionPoint,
+    view: PlayerView,
+    me: SeatId,
+  ): number {
+    const w = this.w;
+    const ref = view.referendum;
+    if (!ref || (blood > 0 && has <= blood)) return w.selfOustGuard;
+    const value = this.referendumValue(ref, view, me);
+    const wanted = value > 0;
+    const left = new Map<string, number>();
+    for (const x of dp.options) {
+      if (x.kind !== "castVote" || x.ignored || x.inFavor !== wanted || (x.toll ?? 0) > 0) continue;
+      // One vote from a political action card for each Methuselah in a
+      // referendum, the calling card included (p. 28), so they're one source.
+      const source = x.source === "caller" || x.source.startsWith("card:") ? "cardvote" : x.source;
+      left.set(source, Math.max(left.get(source) ?? 0, x.swing ?? x.count));
+    }
+    const mine = [...left.values()].reduce((n, v) => n + v, 0);
+    const lead = (wanted ? 1 : -1) * (ref.votesFor - ref.votesAgainst) + mine;
+    // A tie fails (p. 28), so it's enough against and not enough for.
+    const carries = (n: number): boolean => (wanted ? n > 0 : n >= 0);
+    if (value === 0 || carries(lead) || !carries(lead + gained)) return w.selfOustGuard;
+    return w.playCard + Math.abs(value) - blood * w.voteTollCost * 0.5;
   }
 
   /** What taking this vampire's title and doing it this much damage is worth
@@ -2501,7 +2634,9 @@ export class HeuristicAgent implements Agent {
           // table of card names: a political action's success calls a
           // referendum, and stopping the action is the cheapest way there
           // is to stop the referendum.
-          return act.political ? w.blockPolitical : w.blockCardEffect;
+          // When the next one passes automatically (Charming Lobby), the
+          // block is the only way.
+          return act.political ? w.blockPolitical + (view.nextReferendumAutoPasses ? NEXT_PASSES : 0) : w.blockCardEffect;
         // A bleed aimed at somebody else. Stopping it protects a player
         // we are not trying to protect, and costs us the blocker. An
         // equip from another minion moves gear the table already sees.
@@ -2709,6 +2844,34 @@ export class HeuristicAgent implements Agent {
     return foe?.kind === "vampire" && mine !== null && (spend === 0 || mine.blood > spend);
   }
 
+  /**
+   * Would cards burned from this hand, for `each` strength apiece, let my
+   * minion finish the one it's fighting? Not when `gained` already does, not
+   * at long range, where hands don't reach (p. 29), and not when the whole
+   * hand falls short. The cards come back after combat, so a hand spent on
+   * sending a vampire to torpor is well spent. docs/laibon-design.md §2, K5
+   */
+  private fuelPays(view: PlayerView, me: SeatId, each: number, gained: number, holdBack = 0): boolean {
+    const { mine, foe } = this.fight(view, me);
+    if (!mine || !foe || each <= 0) return false;
+    if (view.combat?.range === "long" || view.combat?.myStrikeStopped) return false;
+    const now = power(mine) + gained;
+    if (fells(now, foe)) return false;
+    const hand = seatOf(view, me)?.hand;
+    const cards = (Array.isArray(hand) ? hand.length : 0) - holdBack;
+    // Four at most, with what `gained` has used already.
+    const left = Math.min(4 - gained / each, cards);
+    return left > 0 && fells(now + left * each, foe);
+  }
+
+  /** Does my minion carry a weapon that goes off in its hands when the other
+   *  one damages it at long range (Improvised Flamethrower), and can that one
+   *  strike there, with a gun or anything else (Kerrie)? The engine says so
+   *  on the option. docs/laibon-design.md §2, K5 */
+  private shotWouldBackfire(mine: MinionState | null | undefined, foeReaches: boolean | undefined): boolean {
+    return foeReaches === true && mine?.attached.some((p) => p.statics.backfiresAtLongRange !== undefined) === true;
+  }
+
   /** Are our minions in poor shape? Used to prefer defensive strikes. */
   private fragile(view: PlayerView, me: SeatId): boolean {
     const mine = seatOf(view, me)?.minions ?? [];
@@ -2789,6 +2952,7 @@ export class HeuristicAgent implements Agent {
     // the disease (docs/ai-pool-preservation-design.md §3).
     const netPool = cost.pool - poolGainOf(o.effects);
     if (netPool > 0 && pool - netPool <= w.poolFloor) return w.selfOustGuard;
+    if (o.calls) return this.scoreCallThrough(o, o.calls, cost.blood, dp, view, me);
 
     // A blood cost is real but recoverable — a vampire can hunt. Charge
     // it lightly, and refuse a play that would empty the payer, since a
@@ -2963,6 +3127,20 @@ export class HeuristicAgent implements Agent {
       return w.selfOustGuard;
     }
 
+    // STRENGTH FOR CARDS FROM MY HAND (The Death of My Conscience): only when
+    // it finishes the other minion this round, and never for the last blood
+    // (p. 21) or from a minion that their strike would send down once it has
+    // paid. docs/laibon-design.md §2, K5
+    let finishes = 0;
+    const fuel = (o.effects ?? []).find((e) => e.tag === "strengthForCards");
+    if (fuel) {
+      const { mine, losing } = this.fight(view, me, cost.blood);
+      if (!mine || mine.blood <= cost.blood || losing) return w.selfOustGuard;
+      if (!this.fuelPays(view, me, fuel.amount ?? 0, 0, 1)) return w.selfOustGuard;
+      // The superior does it with fewer cards.
+      finishes = w.strikeLethal + (fuel.amount ?? 0) * 0.5;
+    }
+
     // DEALING BACK WHAT THEIR STRIKES INFLICT (Blood of Acid) is worth what
     // those strikes do: nothing against a minion that hits for 1, which costs
     // more than it returns. Its superior only wounds a vampire more.
@@ -3000,6 +3178,11 @@ export class HeuristicAgent implements Agent {
     // An Abbot on Mata Hari, who can play it as a Sabbat vampire but isn't
     // one while it's in play, or a title that would only cost her her own.
     if (o.idle) return w.selfOustGuard;
+
+    // VOTES FOR BLOOD (Awe), whose X is part of the cost.
+    if (o.votesGained !== undefined) {
+      return this.scoreBoughtVotes(o.votesGained, cost.blood, payer?.blood ?? 0, dp, view, me);
+    }
 
     // "FORCE X VAMPIRES TO ABSTAIN" (Kindred Coercion), for X blood: one X
     // for each rival vampire that voted the way this seat doesn't want, and
@@ -3274,7 +3457,7 @@ export class HeuristicAgent implements Agent {
     // on SPENDING pool, and a card that returns more than it takes is not
     // spending it.
     const bite = netPool > 0 ? this.poolBite(view, me) : 1;
-    let score = w.playCard + cost.pool * w.poolCost * bite - cost.blood * 0.5 + silenced + returned;
+    let score = w.playCard + cost.pool * w.poolCost * bite - cost.blood * 0.5 + silenced + returned + finishes;
     // What the card actually does. Before this, everything a card did was
     // invisible here and only its price was not — so the policy reliably
     // preferred the cheapest card in hand, which is the opposite of how
@@ -3314,6 +3497,47 @@ export class HeuristicAgent implements Agent {
     // Prefer using cards during our own actions over speculative ones.
     if (windowIsOurAction(dp.window)) score += 1;
     return score;
+  }
+
+  /**
+   * CALLING ANOTHER CARD'S REFERENDUM (Charming Lobby) is worth what calling
+   * it directly is, less the second card. What the calling card adds can beat
+   * that: its votes, which count toward passing, and the automatic pass, only
+   * when another vampire of this seat's can call the next referendum this
+   * turn. Otherwise the pass may be a rival's. docs/laibon-design.md §4
+   */
+  private scoreCallThrough(
+    o: Extract<LegalOption, { kind: "playCard" }>,
+    calls: NonNullable<Extract<LegalOption, { kind: "playCard" }>["calls"]>,
+    blood: number,
+    dp: DecisionPoint,
+    view: PlayerView,
+    me: SeatId,
+  ): number {
+    const w = this.w;
+    const payer = o.minion === null ? null : findMinion(view, o.minion)?.m;
+    if (payer && blood > 0 && payer.blood - blood <= 0) return w.selfOustGuard;
+    const { play, votes = 0 } = calls;
+    const ref = play.kind === "playCard" ? play.referendum : undefined;
+    const direct = this.score(
+      play.kind === "playCard" && ref
+        ? { ...play, referendum: { ...ref, votes: { ...ref.votes, [me]: (ref.votes[me] ?? 0) + votes } } }
+        : play,
+      dp,
+      view,
+    );
+    if (direct <= w.pass) return direct;
+    // Another card for another vampire: this one is locked, and so is its card.
+    const follows = dp.options.some(
+      (x) =>
+        x.kind === "playCard" &&
+        x.minion !== o.minion &&
+        (x.referendum !== undefined || x.calls !== undefined) &&
+        x.card !== o.card &&
+        (play.kind !== "playCard" || (x.card !== play.card && !(x.calls?.play.kind === "playCard" && x.calls.play.card === play.card))),
+    );
+    // The chosen card's own cost is in `direct`.
+    return direct - (o.cost?.blood ?? 0) * 0.5 - SECOND_CARD + votes * 0.25 + (calls.nextPasses && follows ? NEXT_PASSES : 0);
   }
 
   /** What a bleed is worth, by the built-in action or by a card. A bleed the
@@ -3408,6 +3632,9 @@ export class HeuristicAgent implements Agent {
       if (seat !== me) theirs += (terms[seat] ?? 0) < 0 ? votes : votes / 2;
     }
     const price = w.bleedPrey + best.value * w.bleedPerPoint + best.oust;
+    // The next referendum that any vampire calls passes automatically, so
+    // nobody's votes count against this one (Charming Lobby).
+    if (view.nextReferendumAutoPasses) return price;
     return ours > theirs ? price : price * CALL_WITHOUT_THE_VOTES;
   }
 
@@ -3428,6 +3655,15 @@ export class HeuristicAgent implements Agent {
     for (const e of effects ?? []) total += (this.w.effectValue[e.tag] ?? 0) * (e.amount ?? 1);
     return total;
   }
+}
+
+/** The Methuselahs whom a card in play gives master phase actions to (Rumors
+ *  of Gehenna), as terms list them. Undefined for any other card. */
+function chosenByCard(view: PlayerView, card: string | undefined): string | undefined {
+  const entry = view.seats
+    .flatMap((s) => s.permanents)
+    .find((p) => p.card.id === card && p.statics.chosenSeatMasterActions !== undefined);
+  return entry && (entry.chosenSeats ?? []).join(",");
 }
 
 function windowIsOurAction(win: WindowId): boolean {

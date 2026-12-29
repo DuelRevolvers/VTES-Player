@@ -17,7 +17,7 @@
 import { describe, expect, it } from "vitest";
 import registryJson from "../../src/cards/registry.json";
 import type { GameState } from "../../src/engine/index.ts";
-import { handSizeOf, vampireNameOf } from "../../src/engine/index.ts";
+import { handCount, handSizeOf, vampireNameOf } from "../../src/engine/index.ts";
 import type { DeckVampire, SnapshotDeck } from "../../src/ui/decks.ts";
 import { buildGame, STARTING_POOL } from "../../src/ui/decks.ts";
 import { preconDeck } from "../../src/ui/deckimport.ts";
@@ -149,8 +149,11 @@ export const RED_LIST: FuzzTable = {
  *  Shasa Abu Badr, Jibade el-Bahrawi, and Kamiri wa Itherero aren't listed,
  *  because no option names them.
  *
- *  `preconDeck` finds a deck only once every card in it is built, so the seeds'
- *  files come with the wave that finishes the last deck. */
+ *  Legendary Vampire isn't listed either, because no seed from 1 to 400 plays
+ *  it. It needs a vampire of capacity 7 or more that entered play in its
+ *  holder's last influence phase. Almost every vampire here starts ready, so
+ *  very few enter that way. `tests/cards/laibon-conditions-wave.test.ts`
+ *  covers the card. */
 export const LAIBON: FuzzTable = {
   decks: [
     ["Legacies of Blood", "Guruhi"],
@@ -160,10 +163,13 @@ export const LAIBON: FuzzTable = {
   ],
   cards: [
     "The Parthenon", "Enforcer", "Ancestor's Insight", "Cesewayo (G4)", "Nangila Were (G4)", "Khalu (G3)",
-    "Marijava Ghoul", "The Guruhi Are the Land", "Psychic Projection", "New in Town", "Legendary Vampire", "Ganhuru (G4)",
+    "Marijava Ghoul", "The Guruhi Are the Land", "Psychic Projection", "New in Town", "Ganhuru (G4)",
     "Devil-Channel: Hands", "Devil-Channel: Throat", "Invoking the Beast", "Predator's Mastery", "Unseen Hibernation",
     "Secret Passage", "Palace Hunting Ground", "Jungle Hunting Ground", "Ugadja (G4)", "Uchenna (G4)",
-    "Reliquary: Biague", "Reliquary: Akunanse Remains",
+    "Reliquary: Biague", "Reliquary: Akunanse Remains", "Elephant Guardian", "Kerrie", "Disguised Weapon",
+    "Improvised Flamethrower", "Riposte", "The Death of My Conscience", "Rowan Ring",
+    "Awe", "Overseer", "King's Favor", "Political Flux", "Rumors of Gehenna",
+    "Akunanse Kholo", "Guruhi Kholo", "Ishtarri Kholo", "Osebo Kholo", "Charming Lobby",
   ],
 };
 
@@ -231,7 +237,8 @@ function handMismatch(state: GameState): string | null {
   for (const s of state.seats) {
     if (s.ousted) continue;
     const size = handSizeOf(state, s.id);
-    const n = s.hand.length;
+    // A card that's set aside is still in the hand (Charming Lobby).
+    const n = handCount(state, s.id);
     const missed = whileReadyBonus(s);
     if (n > size + missed || (n < size - missed && s.library.length > 0)) {
       return `${s.id} holds ${n} cards with a hand size of ${size}`;

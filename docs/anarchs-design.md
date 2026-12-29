@@ -766,9 +766,8 @@ the result. The test suite wasn't run.
     it, and a card that returns a vampire can't. If it was stolen, it goes to its
     controller's ash heap, not its owner's (p. 16). A merged vampire's two cards
     do go to their owners.
-25. **Burning an old title card takes away a newer title.** Read only. The title
-    card's `title` tag isn't cleared when another title replaces its title. The
-    merge clears it.
+25. **Burning an old title card takes away a newer title.** Fixed in wave K6:
+    the old title's card burns when the title goes (`docs/laibon-design.md` §8).
 26. **In a hidden library search, a bot can't tell a find from "Find nothing".**
     Read only. The choices that `searchDiscipline` and `searchToHand` raise score
     the same, so the bot picks one at random. Lord Ashton's search says which
@@ -1334,7 +1333,7 @@ the views, and the network events.
 | Uncontrolled region | One card, face down to other seats, which comes out merged. |
 
 **Sect, then title.** A vampire that's already Anarch doesn't change sects, so it
-keeps Go Anarch. The old title's card stays on the vampire but gives nothing.
+keeps Go Anarch. The old title's card burns (since wave K6).
 Another Baron of Los Angeles contests the title (p. 18), which is how defect 9
 matters here, so the unlock phase now gives the winner the city too.
 

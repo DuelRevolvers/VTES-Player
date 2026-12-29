@@ -22,7 +22,6 @@ Nothing else is approved yet. To propose the next tool, rank the refused clauses
 
 ## Refused or skipped on purpose
 
-- **The four kholo titles:** they need an engine rule for a card that moves itself (`docs/hand-play-design.md` §9.8). They'd join as a card wave, not as hand play.
 - **Meia Lua 10.2 and 10.3:** skipped (`docs/meialua-ideas-design.md` §10).
 - **The merges of Sébastien Goulet, Sundown, and Zack North:** their `[MERGED]` lines have no tool. Each is dealt as a plain vampire, and the table gives the reason (`docs/hand-play-merge-design.md` §7, question 2).
 

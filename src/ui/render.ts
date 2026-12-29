@@ -23,7 +23,7 @@ import type {
 } from "../engine/index.ts";
 import type { DecisionPoint, LegalOption } from "../engine/index.ts";
 import { UNDIRECTED, isAdvancedName, isFaceDown, isOwnCard, isSecondCopyFor, mergePartner, prisciBlock, resolvePerSeat } from "../engine/index.ts";
-import { capacityOf, effectiveTitle, currentIntercept, currentStealth, damageToCome, predatorOf, preyOf } from "../engine/index.ts";
+import { OUST_POOL, baseMasterActions, capacityOf, effectiveTitle, findMinion, currentIntercept, currentStealth, damageToCome, predatorOf, preyOf } from "../engine/index.ts";
 // The one reader of the `seat=N,seat=N` allocation format is the one that
 // writes it (`allocToParams` beside it), so the picker below cannot drift
 // from the option ids the engine enumerates.
@@ -77,7 +77,7 @@ import { BADGE_LABEL, seatBadge } from "./seatbadge.ts";
 import { glowingMinions } from "./glow.ts";
 import { handMenu, handMenuMarkup, type HandMenuView } from "./handmenu.ts";
 import { asByHandChoice, builtPlays, isByHand } from "./byhandplays.ts";
-import { handPlayBuiltOn } from "../engine/index.ts";
+import { CALLS_ASIDE, CALLS_IN_PLAY, handCards, handPlayBuiltOn } from "../engine/index.ts";
 import { phaseTipFor, type PhaseTip } from "./phasetips.ts";
 import { refusalText, versionRefusalText } from "./refusal.ts";
 import { versionOf, type Refusal } from "../engine/refusals.ts";
@@ -88,7 +88,7 @@ import { lengthText } from "./stats.ts";
 import type { DrawView, TimeLeft, TournamentEnding } from "./tournament.ts";
 import { clockFace, vpText } from "./tournament.ts";
 import type { HintEntry } from "./hint.ts";
-import { groupCardMenu, groupChoices, type ChoiceTile } from "./choices.ts";
+import { callText, groupCardMenu, groupChoices, type ChoiceTile } from "./choices.ts";
 import type { TutorialView } from "./tutorial.ts";
 import { PLATFORM_VERSION } from "../version.ts";
 
@@ -467,6 +467,51 @@ function boonOverlay(debtor: string | undefined, creditor?: string): string {
   return "";
 }
 
+/** The Methuselahs whom a card gives two master phase actions (Rumors of
+ *  Gehenna). The scan can't say whom its caller chose.
+ *  docs/laibon-design.md §4 */
+function chosenSeatsBadge(p: PermanentInPlay): string {
+  const n = p.statics.chosenSeatMasterActions;
+  if (n === undefined || !p.chosenSeats?.length) return "";
+  const who = esc(p.chosenSeats.join(", "));
+  return `<span class="badge named" title="${who}: ${n} master phase actions each turn, instead of 1">${n} master actions: ${who}</span>`;
+}
+
+/** Between which two vampires a favor is (King's Favor), on the card itself,
+ *  or that it does nothing any more. */
+function favorBadge(p: PermanentInPlay, state: GameState | undefined): string {
+  if (!p.statics.favorBarsBlock || !state) return "";
+  const pair = favorNames(p, state);
+  return pair
+    ? `<span class="badge named" title="${pair.by} can't block ${pair.to}">${pair.by} owes ${pair.to}</span>`
+    : `<span class="badge silenced" title="One of its two vampires has left play">Does nothing</span>`;
+}
+
+/** Both vampires' names, ready to draw, while both are in play. */
+function favorNames(p: PermanentInPlay, state: GameState): { to: string; by: string } | null {
+  if (!p.favor || !findMinion(state, p.favor.to) || !findMinion(state, p.favor.by)) return null;
+  return { to: esc(minionName(state, p.favor.to)), by: esc(minionName(state, p.favor.by)) };
+}
+
+/** The favors that a vampire owes or is owed, on the vampire, because the card
+ *  is on its controller's side of the table. */
+function favorsOf(m: MinionState, state: GameState | undefined): string {
+  return (state?.seats ?? [])
+    .flatMap((s) => s.permanents)
+    .map((p) => {
+      const pair = p.statics.favorBarsBlock ? favorNames(p, state!) : null;
+      if (!pair) return "";
+      const card = esc(p.card.name);
+      if (p.favor!.by === m.id) {
+        return `<span class="badge named" title="${card}: ${pair.by} can't block ${pair.to}">Owes ${pair.to} a favor</span>`;
+      }
+      return p.favor!.to === m.id
+        ? `<span class="badge named" title="${card}: ${pair.by} can't block ${pair.to}">Owed a favor by ${pair.by}</span>`
+        : "";
+    })
+    .join("");
+}
+
 /** Blood/life as pips, with the number for anything above a handful. */
 function pips(n: number, extra = ""): string {
   const cls = extra ? `pips ${extra}` : "pips";
@@ -562,9 +607,11 @@ function secondCopyBadge(seat: SeatState, card: MinionState): string {
 function attachedList(m: MinionState, ctx: TableCtx | null): string {
   const attached = m.attached.filter((p) => !isSelfEntry(m, p));
   const under = baseCardUnder(m);
-  if (attached.length === 0 && under === "") return "";
+  if (attached.length === 0 && under === "" && !m.turnedDown?.length) return "";
   // Equipment, retainers and attached masters render as their own (small)
-  // scans, tucked under the minion they sit on.
+  // scans, tucked under the minion they sit on. So does a card that is out of
+  // play until the end of the action (Kerrie), which everybody saw there, or
+  // while its title is contested (Guruhi Kholo).
   return `<div class="attached-cards">${under}${attached
     .map((p) => {
       const mark = tableActionMarks(p.card.id, ctx);
@@ -578,6 +625,13 @@ function attachedList(m: MinionState, ctx: TableCtx | null): string {
         ${mark.body}
       </div>`;
     })
+    .join("")}${(m.turnedDown ?? [])
+    .map(
+      (p) => `<div class="attached-card" data-tcard="${esc(p.card.id)}">
+        ${cardImage(p.card.name, "tiny", p.locked)}
+        <span class="badge silenced" title="${esc(p.card.name)} is face down, out of play">${p.tags.includes("title") ? "Out of play while its title is contested" : "Out of play until the end of the action"}</span>
+      </div>`,
+    )
     .join("")}</div>`;
 }
 
@@ -637,6 +691,11 @@ function minionTile(m: MinionState, highlight: boolean, ctx: TableCtx | null): s
   const mark = tableActionMarks(m.id, ctx);
   const badges = [
     m.inTorpor ? `<span class="badge torpor">torpor</span>` : "",
+    // Rowan Ring's and Wooden Stake's mark, which no card has to be there for
+    // any more [LSJ 19980831].
+    m.inTorpor && m.noUnlockWhileInTorpor
+      ? `<span class="badge torpor" title="${esc(m.name)} doesn't unlock as normal while in torpor">Doesn't unlock in torpor</span>`
+      : "",
     m.awake ? `<span class="badge awake">awake</span>` : "",
     titleBadge(m),
     mergedBadge(m),
@@ -651,6 +710,7 @@ function minionTile(m: MinionState, highlight: boolean, ctx: TableCtx | null): s
       : "",
     // Political Struggle's, which no card in play shows any more.
     m.votesGained ? `<span class="badge title">+${m.votesGained} votes</span>` : "",
+    favorsOf(m, ctx?.state),
   ].join("");
   const counters = m.counters
     ? Object.entries(m.counters)
@@ -701,6 +761,8 @@ function permanentTile(p: PermanentInPlay, ctx: TableCtx | null, copies = 1): st
     ${storeOverlay((p.stored ?? []).length)}
     ${boonOverlay(p.boonTarget, p.boonCreditor)}
     ${namedCounterBadges(p)}
+    ${chosenSeatsBadge(p)}
+    ${favorBadge(p, ctx?.state)}
     ${mark.body}
   </div>`;
 }
@@ -876,6 +938,12 @@ function seatMat(
         ${Object.entries(seat.counters ?? {})
           .map(([name, c]) => `<span class="badge" title="${esc(`${name} counter (${c.card})`)}">${esc(name)}</span>`)
           .join("")}
+        ${
+          // Rumors of Gehenna's: the card can be on anybody's side.
+          !seat.ousted && baseMasterActions(state, seat.id) > 1
+            ? `<span class="badge" title="A card in play gives ${esc(seat.id)} ${baseMasterActions(state, seat.id)} master phase actions each turn, instead of 1">${baseMasterActions(state, seat.id)} master actions</span>`
+            : ""
+        }
         ${seat.ousted ? `<span class="badge out">ousted</span>` : ""}
         ${nudge?.seat === seat.id ? nudgeMarkup(nudge) : ""}
         <span class="spacer"></span>
@@ -921,8 +989,8 @@ function seatMat(
           // in it. `state` is the viewer's own redacted view.
           seat.id !== (localSeat ?? dp?.seat ?? null) && seat.hand.some((c) => !isFaceDown(c))
             ? `<button class="pile inhand opens" data-handview="${esc(seat.id)}"
-                       title="look at the cards you know in this hand">Hand <b>${seat.hand.length}</b></button>`
-            : `<span class="pile inhand" title="cards in hand">Hand <b>${seat.hand.length}</b></span>`
+                       title="look at the cards you know in this hand">Hand <b>${handCards(seat).length}</b></button>`
+            : `<span class="pile inhand" title="cards in hand">Hand <b>${handCards(seat).length}</b></span>`
         }
         ${
           // The ash heap "can be examined by any Methuselah at any time"
@@ -1722,7 +1790,8 @@ const ROW_LABEL = "Cards you can play now";
 
 /** A hand card's name, by instance id, from the asked seat's hand. */
 function handCardName(state: GameState, seat: string | null, id: string): string | null {
-  return state.seats.find((s) => s.id === seat)?.hand.find((c) => c.id === id)?.name ?? null;
+  const from = state.seats.find((s) => s.id === seat);
+  return (from && handCards(from).find((c) => c.id === id)?.name) ?? null;
 }
 
 /** What the bottom bar says beside its choices: the label on the left, a
@@ -2297,7 +2366,17 @@ function handStrip(
         <span class="dim hhint">drag to sort</span>
         <span class="dim hnote"${mine ? ` aria-hidden="true"` : ""}>(not your decision)</span></span>
       ${hand.map(card).join("")}
-      ${hand.length === 0 ? `<span class="dim">empty</span>` : ""}
+      ${
+        // Still one of the hand, and only its own player sees which it is
+        // (Charming Lobby). There's nothing to do with it until it's played.
+        seat.setAside
+          ? `<div class="handslot unplayable setaside" title="Set aside: it's played if the action succeeds, and it comes back if not.">
+               ${cardImage(seat.setAside.card.name, "hand-card")}
+               <div class="refusalnote" role="status">Set aside</div>
+             </div>`
+          : ""
+      }
+      ${hand.length === 0 && !seat.setAside ? `<span class="dim">empty</span>` : ""}
     </div>`;
 }
 
@@ -2661,8 +2740,10 @@ const AXIS_QUESTION: Record<string, string> = {
   n: "How much?",
   blood: "How much blood?",
   xBlood: "X is how much blood?",
+  xVotes: "X is how much blood?",
   from: "With which card?",
   fcut: "Which discount?",
+  calls: "Call which referendum?",
 };
 
 /** One axis value, as a person would say it. */
@@ -2867,6 +2948,7 @@ const PARAM_WORD: Record<string, string> = {
   n: "for",
   blood: "for",
   xBlood: "X =",
+  xVotes: "X =",
 };
 
 /** Params that are plumbing, not a choice the player is making. */
@@ -2915,6 +2997,9 @@ export function describePlay(
   }
 
   const variant = o.params["variant"];
+  // An action that calls another card's referendum (Charming Lobby) says
+  // which, first: that's the choice.
+  if (o.calls) return { main: `${versionName(o.mode)}: ${callText(o.calls)}`, detail: whoPlays(o, state) };
   const main = versionName(o.mode, variant);
 
   const bits: string[] = [];
@@ -2955,7 +3040,12 @@ function whoPlays(o: Extract<LegalOption, { kind: "playCard" }>, state: GameStat
  * already a word.
  */
 function resolveId(state: GameState, value: string): string {
+  // Which referendum an action calls: of a card in hand, or of one in play.
+  for (const kind of [CALLS_ASIDE, CALLS_IN_PLAY]) {
+    if (value.startsWith(kind)) return resolveId(state, value.slice(kind.length));
+  }
   for (const s of state.seats) {
+    if (s.setAside?.card.id === value) return s.setAside.card.name;
     if (s.id === value) return s.id;
     if (s.minions.some((m) => m.id === value)) return owned(state, value);
     for (const c of s.hand) if (c.id === value) return c.name || "a card in hand";
@@ -4128,6 +4218,18 @@ export function render(input: RenderInput): string {
         // Everybody at the table knows while the switch is on, guests too.
         handPlayBuiltOn(state)
           ? `<span class="tablekind handon" title="The host turned on Play cards by hand. Built cards can be played by hand at this table.">✋ By hand on</span>`
+          : ""
+      }
+      ${
+        // Political Flux's number, which no card in play shows.
+        state.nextOustPool !== undefined
+          ? `<span class="tablekind" title="Political Flux: the next predator to be paid for an oust gains ${state.nextOustPool} pool, instead of ${OUST_POOL}.">The next oust pays ${state.nextOustPool} pool</span>`
+          : ""
+      }
+      ${
+        // Charming Lobby's, which no card in play shows either.
+        state.nextReferendumAutoPasses
+          ? `<span class="tablekind" title="Charming Lobby: the next referendum that any vampire calls passes, with no votes cast. A blood hunt doesn't use this up.">The next referendum passes automatically</span>`
           : ""
       }
       ${timeLimitChip(input.timeLeft ?? null)}

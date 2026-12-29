@@ -1006,6 +1006,53 @@ than the 1,130 in the table above; the difference is 3 Conviction cards
 a slightly different discipline test. Re-derive it rather than trusting
 either number.
 
+### Bundle K wave K8 — Charming Lobby, December 29, 2026
+
+`docs/laibon-design.md` §8. Built Charming Lobby. All four Laibon decks are whole.
+
+- **New:** an action that calls the referendum of another card, from the hand or in play; a card of
+  the hand that's set aside, face down; and an automatic pass for the next referendum that any
+  vampire calls. "The card that called this referendum" and "the action's card" can now be two cards.
+- **Behavior changed on built cards:** Epikasta Rigatos can take back an action card during a
+  political action, and still not a political action card [LSJ 20090430]. When a referendum that a
+  card in play calls is canceled, that card stays in play. The caller used to get it in hand too.
+
+### Bundle K wave K7 — the kholos, December 29, 2026
+
+`docs/laibon-design.md` §8. Built Akunanse Kholo, Guruhi Kholo, Ishtarri Kholo, and Osebo Kholo.
+The Ishtarri, Osebo, and Akunanse decks are whole.
+
+- **New:** a title card that moves by itself to the oldest vampire who can have the title, a
+  question for its bearer's controller on a tie, and a title contest whose cards are out of play.
+  The card answers to the controller of the vampire that it's on (p. 10).
+- **Behavior changed on built cards:** when a contested vampire is yielded, the cards that are
+  face down on them are burned too. They used to end up in no zone. A vampire that can't play
+  reaction cards is no longer offered one during a referendum (King's Favor, for example).
+
+### Bundle K wave K6 — referendums, December 29, 2026
+
+`docs/laibon-design.md` §8. Built Awe, Overseer, King's Favor, Political Flux, and Rumors of
+Gehenna.
+
+- **New:** votes bought with a card's X, votes that are cast and that the tally ignores, a card
+  that goes into play when its vampire's votes decided the referendum, a number for the next
+  oust to pay, and two master phase actions instead of one.
+- **Behavior changed on built cards:** a title card burns when its vampire gains another title,
+  or loses the title (p. 43, "Title"). It used to stay, and burning it later took the newer
+  title away.
+
+### Bundle K wave K5 — combat, December 28, 2026
+
+`docs/laibon-design.md` §8. Built Elephant Guardian, Kerrie, Disguised Weapon, Improvised
+Flamethrower, Riposte, The Death of My Conscience, and Rowan Ring.
+
+- **New:** a weapon with a second strike that puts it out of play until the end of the action, a
+  weapon that sends its victim to torpor and goes with them, a weapon that goes off when its bearer
+  is damaged at long range, equipping while choosing a strike, and strength for cards burned from
+  hand.
+- **"A minion can have only one" now holds for a retainer.** `compileRetainer` ignored
+  `exclusiveKey`, which no built retainer needed until Elephant Guardian.
+
 ### Bundle K wave K4 — blood and the unlock phase, December 26, 2026
 
 `docs/laibon-design.md` §8. Built Palace Hunting Ground, Jungle Hunting Ground, Ugadja (G4),

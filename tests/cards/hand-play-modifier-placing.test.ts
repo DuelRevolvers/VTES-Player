@@ -330,7 +330,6 @@ describe("the reader deals a reaction that stays in play the same way", () => {
     ["Immaculate Vitae", /^a reaction put on the acting minion, another Methuselah's, .*"Put this card on that vampire; that vampire cannot block/],
     ["Elder Michaelis's Hold", /^a card given to another Methuselah .*"Give this card to the controller of the acting minion/],
     ["Salt of Thoth", /^a card placed this way .*"Cause an action directed at a location you control to fail and put this card on that location\."/],
-    ["King's Favor", /^a card placed this way .*put this card in play\."/],
     ["Eyes of the Beast", /^a burn at a set moment or on a condition .*"Burn this card during your discard phase\."/],
     ["Taking the Skin: Vulture", /^a card in play that differs by version .*"As above, and this vampire gets an optional maneuver each combat\."/],
   ])("NEGATIVE: %s is refused with its sentence", (name, why) => {
@@ -338,9 +337,10 @@ describe("the reader deals a reaction that stays in play the same way", () => {
     expect("refused" in v && v.refused).toMatch(why);
   });
 
-  // Bundle E's wave E7 and Bundle G's wave G4 built these, so their own text
-  // is read as an unbuilt card's.
+  // Bundle E's wave E7, Bundle G's wave G4, and Bundle K's wave K6 built these,
+  // so their own text is read as an unbuilt card's.
   it.each([
+    ["King's Favor", /^a card placed this way .*put this card in play\."/],
     ["Cardinal Sin: Failure of Mission", /^a reaction put on the acting minion, another Methuselah's, .*"Put this card on that vampire\."/],
     ["Darksight", /^a reaction put on the acting minion, another Methuselah's, .*"As above, and if this vampire blocks, put this card on the acting minion\."/],
   ])("NEGATIVE: %s's text is refused with its sentence", (name, why) => {
@@ -472,14 +472,16 @@ describe("the reader deals a combat card that stays in play the same way", () =>
 });
 
 // ---------------------------------------------------------------------------
-// The kholo titles (0.12.67): the family is stopped
+// The kholo titles (0.12.67): a card that moves itself
 // ---------------------------------------------------------------------------
 
-describe("the kholo titles wait on an engine rule", () => {
-  it.each(["Akunanse", "Guruhi", "Ishtarri", "Osebo"])("NEGATIVE: %s Kholo is refused with its moving sentence", (clan) => {
-    const c = card(`${clan} Kholo`);
-    expect(c.types).toEqual(["Action Modifier", "Reaction"]);
-    const v = handCardDef(c);
+describe("a card that moves itself is refused when it isn't built", () => {
+  // Bundle K's wave K7 built the four kholos, so their own cards are read as
+  // unbuilt ones, under a name that no built card has.
+  it.each(["Akunanse", "Guruhi", "Ishtarri", "Osebo"])("NEGATIVE: the text of %s Kholo is refused with its moving sentence", (clan) => {
+    const built = catalog.cards.find((x) => x.name === `${clan} Kholo`)!;
+    expect(built.types).toEqual(["Action Modifier", "Reaction"]);
+    const v = handCardDef({ ...built, name: `Hand ${clan}`, status: "absent" });
     expect("refused" in v && v.refused).toBe(
       `a card that moves itself to another vampire has no built rule yet: "Whenever this vampire is not a ready Laibon ${clan} or there is an older ready untitled Laibon ${clan}, move this card to (one of) the oldest ready untitled Laibon ${clan} (if any)."`,
     );

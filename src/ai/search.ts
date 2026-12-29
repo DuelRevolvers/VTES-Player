@@ -34,11 +34,12 @@
 import type { Agent, PlayerView } from "../engine/agent.ts";
 import { redactFor, viewFor } from "../engine/agent.ts";
 import { botOptions, registryFor } from "../cards/effects/handplay.ts";
-import { titleContestKey } from "../engine/derived.ts";
+import { handCards, handCount, titleContestKey } from "../engine/derived.ts";
 import { VtesEngine } from "../engine/engine.ts";
 import type { HandlerRegistry } from "../engine/handlers.ts";
 import type { DecisionPoint, LegalOption } from "../engine/options.ts";
 import type { GameState, SeatId, SeatState } from "../engine/state.ts";
+import { CALLS, CALLS_ASIDE, HIDDEN_PICK } from "../engine/state.ts";
 import fit from "../../config/search-weights.json" with { type: "json" };
 import { features, type FeatureName } from "./features.ts";
 import { HeuristicAgent, type Weights } from "./heuristic.ts";
@@ -240,6 +241,15 @@ type Ending =
   | "stoppedAtRivalChoice"
   | "settleLimit"
   | "cutShort";
+
+/** Is a rival's action waiting to call the referendum of a card that this
+ *  seat can't see? `redactFor` leaves the same mark whatever the card is. */
+function hasUnseenCall(masked: GameState): boolean {
+  return masked.frames.some((f) => {
+    const params = f.kind === "action" ? f.card?.params : f.kind === "cardPlay" ? f.params : undefined;
+    return params?.[CALLS] === CALLS_ASIDE + HIDDEN_PICK;
+  });
+}
 
 /** The default for `SearchOptions.maxSteps`. */
 export const DEFAULT_MAX_STEPS = 300;
@@ -546,7 +556,7 @@ export class SearchAgent implements Agent {
       if (n <= 1) left.delete(name);
       else left.set(name, n - 1);
     };
-    for (const c of s.hand) spend(c.name);
+    for (const c of handCards(s)) spend(c.name);
     for (const c of s.ashHeap ?? []) spend(c.name);
     for (const p of s.permanents) spend(p.card.name);
     for (const m of s.minions) for (const p of m.attached) spend(p.card.name);
@@ -583,7 +593,7 @@ export class SearchAgent implements Agent {
         this.count(end);
         return null;
       }
-      const value = this.evaluate(end.state, dp.seat);
+      const value = this.evaluate(end.state, dp.seat) - this.unseenCallCost(masked, end.state);
       this.count(end.ending);
       return value;
     } catch {
@@ -591,6 +601,20 @@ export class SearchAgent implements Agent {
       this.count("failed");
       return null;
     }
+  }
+
+  /**
+   * What the simulation leaves out when a rival's action succeeds and would
+   * call the referendum of a card that this seat can't see. The copy has no
+   * card to call, so it calls nothing, and letting the action through would
+   * look free. It costs what the policy makes of any rival's referendum that
+   * it can't price: a guess from who called it, never from the card.
+   * docs/laibon-design.md §8, wave K8
+   */
+  private unseenCallCost(masked: GameState, end: GameState): number {
+    if (!hasUnseenCall(masked)) return 0;
+    const uncalled = end.eventLog.slice(masked.eventLog.length).some((e) => e.type === "ReferendumNotCalled");
+    return uncalled ? this.policy.unpricedRivalReferendum : 0;
   }
 
   /** Where one option leads on a private copy, or why nobody knows. */
@@ -805,7 +829,7 @@ export class SearchAgent implements Agent {
     const mine = state.seats.find((s) => s.id === me);
     if (!mine) return w.ousted;
     if (w.fitted !== 0) return this.fittedValue(state, me);
-    let v = mine.victoryPoints * w.victoryPoints + mine.pool * w.pool + mine.hand.length * w.hand;
+    let v = mine.victoryPoints * w.victoryPoints + mine.pool * w.pool + handCount(state, me) * w.hand;
     if (mine.ousted) v += w.ousted;
     for (const m of mine.minions) {
       if (m.inTorpor) continue;

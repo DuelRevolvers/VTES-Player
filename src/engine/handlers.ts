@@ -14,6 +14,7 @@ import type {
   ActionKind,
   AfterCombatRider,
   AimRider,
+  AlternateStrike,
   AmmoLoad,
   BlockAttemptFrame,
   CardInstance,
@@ -99,6 +100,34 @@ export interface PlayContext {
    *  absent everywhere else, so a gate calls it and then drops exactly as
    *  it did before. docs/meialua-ideas-design.md §4.6.1 */
   refuse?: (r: Refusal) => void;
+  /** Set when another card's action would call this card's referendum
+   *  (Charming Lobby): the minion that performs it. A political action card's
+   *  `options` and a `referendumOptions` then answer for that minion alone,
+   *  and leave out every gate that belongs to an ACTION (the window, unlocked,
+   *  one political action a turn, not the same action again), which the other
+   *  card asks for itself. What the card or effect asks of its caller stays:
+   *  "requirements and cost … apply" [ANK 20220704]. */
+  callingFor?: MinionId;
+  /** The referendums that `minion` could call through the card being played,
+   *  from the hand and from effects in play. The engine answers, because only
+   *  it holds the limits on a play ("cannot be played again this turn").
+   *  Present in `turn.minion`. */
+  referendumsFor?: (minion: MinionId) => ReferendumCall[];
+}
+
+/** One referendum that an action could call through another card. */
+export interface ReferendumCall {
+  /** The value of the play's `CALLS` parameter. */
+  calls: string;
+  /** The card that the referendum belongs to. */
+  name: string;
+  /** The Methuselah who controls the effect in play, if it's one. */
+  inPlayOf?: SeatId;
+  /** The ways to call it now: a card's versions, or the choices of X that its
+   *  caller can pay for. At least one. */
+  plays: LegalOption[];
+  /** What the cheapest of them costs, on top of the calling card's own. */
+  cost: { blood: number; pool: number };
 }
 
 /** What a handler may do when resolving. emit() is the only mutation
@@ -945,6 +974,8 @@ export interface EngineOps {
     /** The Methuselahs a referendum's terms named (Hand Intervention,
      *  Year of Fortune). docs/tremere-antitribu-design.md §10.3 */
     chosenSeats?: SeatId[];
+    /** The two vampires that the card names (King's Favor). */
+    favor?: { to: MinionId; by: MinionId };
   }): void;
   /** Ask one Methuselah a question as part of this card's resolution
    *  (docs/choice-frames-design.md). Optional questions get a decline. */
@@ -1184,6 +1215,10 @@ export interface EngineOps {
    *  `replace` (default true) draws a replacement — a forced "discard
    *  down" is not a play, so it passes false (p. 7). */
   discardFromHand(seat: SeatId, cardId: CardInstanceId, replace?: boolean): void;
+  /** "Burn up to four cards in your hand … Do not replace these cards until
+   *  AFTER COMBAT" (The Death of My Conscience): one of them, in a combat.
+   *  docs/laibon-design.md §2, K5 */
+  burnFromHandInCombat(seat: SeatId, cardId: CardInstanceId): void;
   /** "\<This vampire\> can burn N blood to unlock \<self | the acting
    *  ally\> after action resolution" (Paths in Two Worlds superior, Gifts
    *  From Hereafter superior). Registered on the action frame now, offered
@@ -1305,6 +1340,11 @@ export interface EngineOps {
       stealBlood?: number;
       /** "Send a vampire to torpor or burn an ally as a strike" (Rabbat). */
       incapacitate?: boolean;
+      /** "Send the opposing vampire to torpor. This card is transferred to
+       *  that vampire" (Rowan Ring). */
+      sendsToTorpor?: true;
+      /** "…after strike resolution, turn this weapon face down" (Kerrie). */
+      turnsDown?: true;
     },
   ): void;
 }
@@ -1383,6 +1423,9 @@ export interface CardStrikeParams {
   /** …and of that weapon's strikes, the one its superior version adds
    *  (Tinglestripe). docs/lasombra-design.md §8.6 */
   useSuperiorStrike?: true;
+  /** …or the second strike that it always has (Kerrie's ranged one).
+   *  docs/laibon-design.md §2, K5 */
+  useAlternateStrike?: true;
   /** A strike shaped by hand for a WEAPON played by hand (step 6,
    *  docs/hand-play-design.md §9.8): the params are the strike as its
    *  player shaped it, and it is a weapon strike made with this card for
@@ -1424,6 +1467,11 @@ export interface CardActionParams {
    *  not shown. The action is "of the appropriate type for the chosen card"
    *  [TOM 19960130], so its types and sub-types ride on the announcement. */
   playsCard?: { name: string; types: PlayCostCardType[]; tags: string[] };
+  /** The card in play whose referendum this action will call (Charming
+   *  Lobby), by name: the choice is announced with the action [RTR 19991001].
+   *  A card of the hand isn't named here, because it's kept face down
+   *  [ANK 20220704]. */
+  callsReferendumOf?: string;
   /** The sort of action this is when its text says so without naming a card
    *  (Magic of the Smith searches for "an equipment card"), the twin of
    *  `announceEntryAction`'s `cardTypes`. docs/lasombra-design.md §8.2 */
@@ -1715,6 +1763,15 @@ export interface CardHandler {
     /** The strike that only the superior version adds: "or strike: 1R
      *  damage" (Tinglestripe). Asked in `weaponAlsoStrike`. */
     superiorDamage?: number;
+    /** The second strike that the weapon always has (Kerrie). "All weapons
+     *  that provide ranged strikes are considered 'ranged weapons'"
+     *  [LSJ 20060825]. docs/laibon-design.md §2, K5 */
+    alternate?: AlternateStrike;
+    /** "Strike: Send the opposing vampire to torpor. This card is
+     *  transferred to that vampire" (Rowan Ring). It inflicts no damage, so
+     *  "adding damage to the Ring strike will not deal damage"
+     *  [RTR 19960221]. When it can be used: `torporWeaponUsable`. */
+    sendsToTorpor?: true;
   };
   /** This card's own ranged strike, one that's no weapon's (Laika, Aurora,
    *  Luca, Leopold). May it be taken: `ownStrikeOpen`.
@@ -1807,6 +1864,23 @@ export interface CardHandler {
   isAlly?: boolean;
   /** Political action card: success calls a referendum (p. 24, p. 27). */
   isPoliticalAction?: boolean;
+  /** An action card that calls the referendum of ANOTHER card, chosen as it's
+   *  played (`CALLS`, Charming Lobby). Its action is a political action, but
+   *  the card isn't a "political action card" [ANK 20220704] [LSJ 20050407],
+   *  so `isPoliticalAction` stays off and nothing that asks for one finds it.
+   *  This is what the card adds to that referendum, run as it opens. */
+  callsReferendum?(frame: ReferendumFrame, mode: DisciplineLevel | null, ops: EngineOps): void;
+  /** The referendums that this card IN PLAY lets `ctx.callingFor` call, for a
+   *  card that calls one "allowed by an effect in play". The political half
+   *  of `actionOptions`, without the gates of an action of its own. */
+  referendumOptions?(
+    entry: PermanentInPlay,
+    owner: { seat: SeatId; minion: MinionId | null },
+    ctx: PlayContext,
+  ): LegalOption[];
+  /** …and that referendum was called: "once each turn, a Sabbat vampire can
+   *  call a referendum" (Black Forest Base) is spent. */
+  noteReferendumCalled?(entry: PermanentInPlay): void;
   /**
    * Which way this card's referendum moves POOL — "burn", "gain", or
    * "other" for the many that move minions, cards or titles instead.
@@ -1942,7 +2016,7 @@ export interface CardHandler {
    *  …" on Mata Hari, who can play the card but isn't one, or a title that
    *  doesn't fit the vampire's sect. It says what a play is worth (`idle` on
    *  the option), never whether it's legal. docs/red-list-design.md §8 */
-  idleOn?(m: MinionState): boolean;
+  idleOn?(m: MinionState, state: GameState): boolean;
   /** Title-granting political action (Malkavian/Toreador Justicar, Cardinal
    *  Benediction): its card is held aside until the referendum resolves —
    *  attached to the chosen vampire on a pass, burned on a fail. */
@@ -2973,6 +3047,22 @@ export function minionCardRedirects(
   return handler.redirectsBleed?.(mode, variant) === true;
 }
 
+/**
+ * The types that a card's price is asked about, when the ACTION is a sort of
+ * its own. "Political ACTIONS cost 1 additional blood" (Bureaucratic
+ * Overload) reaches Charming Lobby, whose action is one. It doesn't reach
+ * the card that Lobby plays, because that card's cost "is not a cost of the
+ * action" [LSJ 20091021]. The gate (`costOf`) and the payment both ask here.
+ */
+export function pricedAsAction(
+  types: PlayCostCardType[],
+  callsReferendum: boolean,
+  through: boolean,
+): PlayCostCardType[] {
+  if (through) return types.filter((t) => t !== "politicalAction");
+  return callsReferendum ? [...types, "politicalAction"] : types;
+}
+
 /** What `playCostFor` is asked about a handler's card: the one assembly for
  *  the engine's payment (`priceOf`), its one-shot spend, and a hand-written
  *  handler's own affordability gate, so the gate and the payment cannot
@@ -2983,12 +3073,14 @@ export function pricedCardOf(
   variant: string | undefined,
   /** The chosen X of a card whose printed blood cost is X. */
   xBlood = 0,
+  /** Another card plays this one as its own action succeeds. */
+  through = false,
 ): PricedCard {
   return {
     name: handler.name,
     bloodCost: handler.bloodCost + xBlood,
     poolCost: handler.poolCost ?? 0,
-    types: handler.costTypes?.(mode, variant) ?? [],
+    types: pricedAsAction(handler.costTypes?.(mode, variant) ?? [], handler.callsReferendum !== undefined, through),
     requires: handler.requiresDisciplines?.(mode, variant) ?? [],
     requiresClans: handler.requiresClans?.() ?? [],
     requiresTitles: handler.requiresTitles?.() ?? [],

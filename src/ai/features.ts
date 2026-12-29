@@ -15,6 +15,7 @@
  * card would be a second, hidden card table.
  */
 
+import { handCount } from "../engine/derived.ts";
 import { isReady, type GameState, type MinionState, type SeatId } from "../engine/state.ts";
 import { predatorOf, preyOf } from "./seats.ts";
 
@@ -68,7 +69,7 @@ export function features(state: GameState, me: SeatId): Features {
   f.ousted = mine.ousted ? 1 : 0;
   f.poolLow = Math.min(mine.pool, POOL_SPLIT);
   f.poolHigh = Math.max(mine.pool - POOL_SPLIT, 0);
-  f.hand = mine.hand.length;
+  f.hand = handCount(state, me);
   f.capacity = capacityOf(standing);
   f.blood = sum(standing, (m) => m.blood);
   f.unlockedCapacity = capacityOf(standing.filter((m) => isReady(m) && !m.locked));

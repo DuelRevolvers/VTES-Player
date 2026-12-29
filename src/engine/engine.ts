@@ -58,7 +58,12 @@ import {
   standingVotes,
   defendersFor,
   entersCombat,
+  handCards,
+  handCount,
   handSizeOf,
+  baseMasterActions,
+  castCounts,
+  ignoredWhenFor,
   auraBlocksHunt,
   bearerCannotHunt,
   burnAnsweredAs,
@@ -120,6 +125,8 @@ import {
   votesNotCast,
   withCostCredit,
   bearerFits,
+  mayBearSought,
+  oldestForTitle,
 } from "./derived.ts";
 import { rngInt } from "./rng.ts";
 import type {
@@ -129,6 +136,7 @@ import type {
   EngineOps,
   HandlerRegistry,
   PlayContext,
+  ReferendumCall,
   RegistryBuilder,
   VoteGrantTo,
 } from "./handlers.ts";
@@ -198,6 +206,7 @@ import type {
   Strike,
   StrikeKind,
   GrantedStrike,
+  TitleMoveReason,
   TurnFrame,
   VoteGrants,
 } from "./state.ts";
@@ -206,6 +215,7 @@ import {
   HAND_PLAY_ON,
   HAND_STRIKE,
   NO_STRIKE,
+  OUST_POOL,
   TIME_UP,
   TITLE_VOTES,
   gameWinner,
@@ -225,6 +235,9 @@ import {
   isTableCommand,
   resolvePerSeat,
   secretSeat,
+  CALLS,
+  CALLS_ASIDE,
+  CALLS_IN_PLAY,
 } from "./state.ts";
 import {
   canAct,
@@ -243,6 +256,7 @@ import {
   pressBarred,
   damagedPresses,
   equipmentUseBarred,
+  cardUseBarred,
   EQUIPMENT_USE_STATICS,
   spendCredit,
   usableCredits,
@@ -264,6 +278,10 @@ import {
  * docs/temporary-hand-size-design.md §4
  */
 const HAND_SIZE_DOWN = "handSizeDown";
+/** Which way to play the card that Charming Lobby chose: a version of it, or
+ *  its X, "chosen at resolution" [LSJ 20100819]. Asked only when there's more
+ *  than one, and answered by the engine, which alone lists a card's plays. */
+const CALL_VERSION = "callVersion";
 /** "…draw an additional card and discard down to your hand size" (Infernal
  *  Pursuit): one discard for each additional card that arrived, answered by
  *  the engine for the same reason. docs/brujah-camarilla-design.md §14.4 */
@@ -291,12 +309,19 @@ const HAND_SIZE_EVENTS: ReadonlySet<GameEvent["type"]> = new Set<GameEvent["type
   "PermanentMoved",
   "PermanentSetAside",
   "EquipmentMoved",
+  "CardTurnedDown",
+  "CardTurnedUp",
   "ContestBegan",
   "ContestWon",
   "ControlChanged",
   "MovedToUncontrolled",
   "Ousted",
 ]);
+/** "Send the opposing vampire to torpor. This card is transferred to that
+ *  vampire" (Rowan Ring): what its strike does, by its own option or by a card
+ *  that says "use a melee weapon strike". docs/laibon-design.md §2, K5 */
+const TORPOR_STRIKE = { incapacitate: true, incapacitateVampireOnly: true, weaponFollowsVictim: true } as const;
+
 /** `count` replacements due to one seat. `by` lists the minion plays among
  *  them, and can be shorter. */
 function drawsDueFor(seat: SeatId, count: number, by: readonly PlayedBy[] = []): DrawDue[] {
@@ -401,10 +426,10 @@ function disciplinesMerged(m: MinionState, advanced: MinionState): MinionState["
  *
  * The title that the vampire has stays unless the merge brings one: "if a
  * vampire with a title gains another, they lose the first title" (p. 39),
- * and a contested one is yielded. The card that gave the old title stays on
- * the vampire, and gives nothing any more. The base card's printed title is
- * text, so it stays too (owner, 2026-12-24), unless the advanced card prints
- * one, which has precedence even if it was lost before the merge.
+ * and a contested one is yielded. The caller burns the card that gave the
+ * old title (p. 43, "Title"). The base card's printed title is text, so it
+ * stays (owner, 2026-12-24), unless the advanced card prints one, which has
+ * precedence even if it was lost before the merge.
  *
  * Answers whether the title that the vampire had, or claimed, is gone.
  * docs/anarchs-design.md §8.8, docs/hand-play-merge-design.md §7
@@ -436,7 +461,6 @@ function mergeInto(m: MinionState, incoming: MinionState, newTitle: boolean): bo
       delete m.titleCity;
     }
     delete m.titleContest;
-    for (const p of m.attached) p.tags = p.tags.filter((t) => t !== "title");
   }
   m.printedTitle = {
     title: advanced.title,
@@ -511,6 +535,11 @@ const TROPHY_MOVE = "trophyMove";
  *  over a title, where there is no card to ask at all.
  *  docs/contested-design.md §4 */
 const CONTEST = "contest";
+/** To which of the oldest vampires a title card moves: "move this card to
+ *  (ONE OF) the oldest ready untitled Laibon Guruhi" (Guruhi Kholo).
+ *  Engine-owned, because the move is (`settleTitleCards`).
+ *  docs/laibon-design.md §5 question 3 */
+const TITLE_MOVE = "titleMove";
 /** "Minions must burn 1 blood to attempt to block", played while a minion is
  *  attempting (Tenebrous Form): pay to carry on, or resign the attempt and
  *  pay nothing [LSJ 20031121-2]. Engine-owned, as the toll is.
@@ -897,6 +926,11 @@ export class VtesEngine implements EngineOps {
     return null;
   }
 
+  /** The minion that a card in play is on, or null for one on none. */
+  private bearerOf(cardId: CardInstanceId): MinionState | null {
+    return this.state.seats.flatMap((s) => s.minions).find((m) => m.attached.some((p) => p.card.id === cardId)) ?? null;
+  }
+
   private findPermanent(cardId: string): PermanentInPlay {
     const entry = this.findEntry(cardId);
     if (!entry) throw new Error(`no permanent in play: ${cardId}`);
@@ -1122,7 +1156,7 @@ export class VtesEngine implements EngineOps {
 
   private reconcileHandSize(seatId: SeatId): void {
     const seat = getSeat(this.state, seatId);
-    while (seat.hand.length < this.handSizeOf(seatId) && seat.library.length > 0) {
+    while (handCount(this.state, seatId) < this.handSizeOf(seatId) && seat.library.length > 0) {
       // STOP when the draw did not actually happen. A draw can be
       // redirected to a store (Black Market Cache, Shilmulo Tarot), which
       // asks a question instead of drawing — and this loop's condition is
@@ -1213,6 +1247,23 @@ export class VtesEngine implements EngineOps {
     // read here because every `TitleGranted` passes through this point.
     const titleBefore =
       ev.type === "TitleGranted" ? (findMinion(this.state, ev.minion)?.title ?? null) : null;
+    // "If a vampire with a contested title gains a title, they immediately
+    // yield the contested title" (p. 39). Its card burns below, once the new
+    // title says which card stands for it.
+    const contested = ev.type === "TitleGranted" ? findMinion(this.state, ev.minion)?.titleContest : undefined;
+    if (ev.type === "TitleGranted" && contested) {
+      this.emit({ type: "TitleYielded", minion: ev.minion, title: contested.title });
+    }
+    // A vampire who leaves play with their cards isn't "a ready Laibon"
+    // either, so a kholo moves off them first. One who burns, or is removed
+    // from the game, is `burnNow`'s and `removeMinionFromGame`'s, because
+    // their cards burn one by one. One contested as a card is
+    // `settleContests`'s, because every copy goes at that moment.
+    // docs/laibon-design.md §5 question 4
+    if (ev.type === "MovedToUncontrolled") {
+      const going = findMinion(this.state, ev.minion);
+      if (going) this.moveTitleCardsOff(going);
+    }
     const anathemaWatch = this.combatantsToWatchForEmptying();
     this.state.eventLog.push(ev);
     this.applyToEntities(ev);
@@ -1222,7 +1273,11 @@ export class VtesEngine implements EngineOps {
     // bearer, or for one who has just changed sect (`onlyForBearer`).
     if (HAND_SIZE_EVENTS.has(ev.type) || ev.type === "MinionSectChanged") this.syncSilencedCards();
     if (sizesBefore) this.reconcileHandSizes(sizesBefore);
-    if (ev.type === "TitleGranted") this.fireTitleGained(ev, titleBefore);
+    if (ev.type === "TitleGranted") {
+      this.burnTitleCards(ev.minion, ev.card);
+      this.fireTitleGained(ev, titleBefore);
+    }
+    if (ev.type === "TitleLost" && ev.card === undefined) this.burnTitleCards(ev.minion);
     // A withdrawal in progress is broken by losing blood or pool, or by a
     // minion entering combat (p. 38). Checked at the one point every event
     // passes through, so no future emit site can forget it.
@@ -1296,6 +1351,47 @@ export class VtesEngine implements EngineOps {
     return false;
   }
 
+  /**
+   * "A title card is a placeholder for a title. If the title is yielded or
+   * lost, the card is burned" (p. 43, "Title"). Burns every title card of
+   * the vampire but `stands`, the one for the title that they have now. One
+   * that is face down in a contest of its own is yielded, or winning it
+   * would give the old title back.
+   *
+   * Asked wherever a title is gained, lost, or yielded, so no card is left
+   * whose burning would take a newer title away.
+   * docs/laibon-design.md §7 item 1
+   */
+  private burnTitleCards(minion: MinionId, stands?: CardInstanceId): void {
+    for (const p of [...(findMinion(this.state, minion)?.attached ?? [])]) {
+      if (!p.tags.includes("title") || p.card.id === stands) continue;
+      // It stands for no title now, so burning it takes none away.
+      p.tags = p.tags.filter((t) => t !== "title");
+      this.burnPermanent(p.card.id);
+    }
+    // One whose title is contested is face down, and its title is off the
+    // vampire already (Guruhi Kholo).
+    for (const p of [...(findMinion(this.state, minion)?.turnedDown ?? [])]) {
+      if (p.tags.includes("title")) this.emit({ type: "PermanentBurned", cardId: p.card.id, name: p.card.name });
+    }
+    for (const s of this.state.seats) {
+      for (const held of [...(s.contested ?? [])]) {
+        if (held.bearer !== minion || !held.permanent?.tags.includes("title")) continue;
+        this.emit({ type: "ContestYielded", seat: s.id, cardId: held.card.id, name: held.card.name });
+        this.emit({ type: "CardBurned", cardId: held.card.id, name: held.card.name, seat: held.permanent.owner ?? s.id });
+      }
+    }
+  }
+
+  /** A vampire yields a title: contested, or dormant and claimed by another
+   *  (p. 18, p. 39). They have no title then, and no card for one. */
+  private yieldTitle(m: MinionState): void {
+    const title = m.titleContest?.title ?? m.title;
+    if (title === null) return;
+    this.emit({ type: "TitleYielded", minion: m.id, title });
+    this.burnTitleCards(m.id);
+  }
+
   /** A minion gained a title (Sela). Every card in play is asked, so a
    *  crypt ability is reached as well as a card on the minion.
    *  docs/brujah-antitribu-design.md §8.3 */
@@ -1326,7 +1422,9 @@ export class VtesEngine implements EngineOps {
         ? ev.attachedTo
         : ev.type === "PermanentMoved" || ev.type === "EquipmentMoved"
           ? ev.to
-          : null;
+          : ev.type === "CardTurnedUp"
+            ? ev.minion
+            : null;
     if (!to) return;
     const m = findMinion(this.state, to);
     if (!m || !m.attached.some((p) => p.statics.barsCardsRequiring)) return;
@@ -1338,6 +1436,18 @@ export class VtesEngine implements EngineOps {
         disciplines: h?.requiresDisciplines?.(null) ?? [],
       };
       if (bearerBarsCard(m, req)) this.burnPermanent(p.card.id);
+    }
+  }
+
+  /** A vampire has left play, so a favor between them and another vampire is
+   *  over (King's Favor): the card stays in play and does nothing from now
+   *  on, even if they come back. Asked wherever a vampire leaves play with
+   *  an ID that can return. docs/laibon-design.md §5 question 10 */
+  private endFavorsOf(minion: MinionId): void {
+    for (const s of this.state.seats) {
+      for (const p of s.permanents) {
+        if (p.favor?.to === minion || p.favor?.by === minion) delete p.favor;
+      }
     }
   }
 
@@ -1443,6 +1553,9 @@ export class VtesEngine implements EngineOps {
         if (tm) {
           notePrintedTitle(tm);
           tm.title = null;
+          // The claim goes too, or the vampire could win back a title that
+          // no card stands for.
+          delete tm.titleContest;
         }
         break;
       }
@@ -1616,6 +1729,14 @@ export class VtesEngine implements EngineOps {
       case "HandPlaySwitched":
         this.state.handPlayBuilt = { on: ev.on };
         break;
+      case "NextOustPoolSet":
+        if (ev.amount === null) delete this.state.nextOustPool;
+        else this.state.nextOustPool = ev.amount;
+        break;
+      case "NextReferendumAutoPassSet":
+        if (ev.on) this.state.nextReferendumAutoPasses = true;
+        else delete this.state.nextReferendumAutoPasses;
+        break;
       case "PoolDebtChanged": {
         const s = getSeat(this.state, ev.seat);
         if (ev.debt > 0) s.poolDebt = ev.debt;
@@ -1733,12 +1854,10 @@ export class VtesEngine implements EngineOps {
         // Its owner is written down as it leaves the region, like one that
         // enters play (p. 16).
         card.owner ??= ev.seat;
-        if (!mergeInto(getMinion(this.state, ev.minion), card, ev.newTitle === true)) break;
-        // A title card of its own that is contested won't give the old title
-        // back when it's won.
-        for (const s of this.state.seats) {
-          for (const held of s.contested ?? []) if (held.bearer === ev.minion) delete held.title;
-        }
+        const gone = mergeInto(getMinion(this.state, ev.minion), card, ev.newTitle === true);
+        // The `TitleGranted` that follows a new title burns the old one's
+        // card. The advanced card's printed title has no such event.
+        if (gone && ev.newTitle !== true) this.burnTitleCards(ev.minion);
         break;
       }
       case "LeftTorpor":
@@ -1788,6 +1907,7 @@ export class VtesEngine implements EngineOps {
         if (ev.chosenMinion !== undefined) entry.chosenMinion = ev.chosenMinion;
         if (ev.chosenMinions !== undefined) entry.chosenMinions = [...ev.chosenMinions];
         if (ev.chosenSeats !== undefined) entry.chosenSeats = [...ev.chosenSeats];
+        if (ev.favor !== undefined) entry.favor = { ...ev.favor };
         if (ev.unblockable !== undefined) entry.unblockable = ev.unblockable;
         // p. 16: a master is controlled by the Methuselah who played it,
         // even on another Methuselah's minion.
@@ -1976,6 +2096,14 @@ export class VtesEngine implements EngineOps {
         if (leaving && !ev.removed) {
           this.toAshHeap(leaving.entry.owner ?? leaving.owner.seat, leaving.entry.card);
         }
+        // One that is out of play burns only with its minion (Kerrie).
+        const under = leaving ? null : this.hasTurnedDown(ev.cardId);
+        const down = under?.turnedDown?.find((p) => p.card.id === ev.cardId);
+        if (under && down) {
+          if (!ev.removed) this.toAshHeap(down.owner ?? under.controller, down.card);
+          under.turnedDown = under.turnedDown!.filter((p) => p !== down);
+          if (under.turnedDown.length === 0) delete under.turnedDown;
+        }
         for (const seat of this.state.seats) {
           seat.permanents = seat.permanents.filter((p) => p.card.id !== ev.cardId);
           for (const m of seat.minions) {
@@ -2000,6 +2128,7 @@ export class VtesEngine implements EngineOps {
           // "Has been contested" (Toy Chest Test) outlives the contest.
           m.contested = true;
           seat.minions = seat.minions.filter((x) => x.id !== ev.minion);
+          this.endFavorsOf(m.id);
         } else if (ev.contests) {
           // Political Seizure goes straight from the hand to the contest: it
           // has no life in play to keep. docs/lasombra-design.md §8.11
@@ -2073,6 +2202,7 @@ export class VtesEngine implements EngineOps {
                 minion: bearer.id,
                 title: held.title,
                 restored: true,
+                card: held.card.id,
               });
             }
           } else {
@@ -2176,6 +2306,7 @@ export class VtesEngine implements EngineOps {
           if (si >= 0) moved = seat.permanents.splice(si, 1)[0] ?? null;
         }
         if (!moved) throw new Error(`no card to move: ${ev.cardId}`);
+        delete moved.cameOff;
         moved.controller = ev.controller;
         getMinion(this.state, ev.to).attached.push(moved);
         break;
@@ -2218,6 +2349,7 @@ export class VtesEngine implements EngineOps {
         }
         if (!held) throw new Error(`no card to set aside: ${ev.cardId}`);
         held.controller = ev.seat;
+        if (ev.from !== undefined) held.cameOff = ev.from;
         getSeat(this.state, ev.seat).permanents.push(held);
         break;
       }
@@ -2269,6 +2401,28 @@ export class VtesEngine implements EngineOps {
         // earlier change of control follows the new bearer.
         if (entry.controller !== undefined) entry.controller = to.controller;
         to.attached.push(entry);
+        break;
+      }
+      case "CardTurnedDown": {
+        // Out of play, whole: what is on it comes back with it, as for a
+        // contested card. docs/laibon-design.md §2, K5
+        const m = findMinion(this.state, ev.minion);
+        const entry = m?.attached.find((p) => p.card.id === ev.cardId);
+        if (!m || !entry) break;
+        m.attached = m.attached.filter((p) => p !== entry);
+        (m.turnedDown ??= []).push(entry);
+        break;
+      }
+      case "CardTurnedUp": {
+        const m = this.hasTurnedDown(ev.cardId);
+        const entry = m?.turnedDown?.find((p) => p.card.id === ev.cardId);
+        if (!m || !entry) break;
+        m.turnedDown = m.turnedDown!.filter((p) => p !== entry);
+        if (m.turnedDown.length === 0) delete m.turnedDown;
+        // Its minion can have changed hands meanwhile: a minion card "is
+        // controlled by the controller of the minion it is on" (p. 10).
+        if (entry.controller !== undefined) entry.controller = m.controller;
+        m.attached.push(entry);
         break;
       }
       case "AllyEnteredPlay": {
@@ -2419,6 +2573,7 @@ export class VtesEngine implements EngineOps {
         for (const seat of this.state.seats) {
           seat.minions = seat.minions.filter((m) => m.id !== ev.minion);
         }
+        this.endFavorsOf(ev.minion);
         break;
       }
       case "MinionMovedFromAshHeap": {
@@ -2500,10 +2655,13 @@ export class VtesEngine implements EngineOps {
           }
           // And a location on it (Pier 13) whose controller IS written down,
           // because it was stolen earlier: it follows its bearer (p. 10).
-          // Only a location: "you still control this card" (Heroic Might)
-          // writes its player down too, and must not follow.
+          // So does a title card that moved by itself (Guruhi Kholo), whose
+          // move wrote its controller down. Only these two: "you still
+          // control this card" (Heroic Might) writes its player down too,
+          // and must not follow.
           for (const a of m!.attached) {
-            if (!a.tags.includes("location") || a.controller !== ev.from) continue;
+            const follows = a.tags.includes("location") || a.statics.titleSeeks !== undefined;
+            if (!follows || a.controller !== ev.from) continue;
             if (this.registry[a.card.name]?.isMasterCard !== true) a.controller = ev.to;
           }
           m!.controller = ev.to;
@@ -2535,8 +2693,14 @@ export class VtesEngine implements EngineOps {
         const [m] = seat.minions.splice(idx, 1);
         // Votes that Political Struggle gave go when the vampire leaves play.
         delete m!.votesGained;
+        this.endFavorsOf(ev.minion);
         const home = getSeat(this.state, m!.owner ?? ev.seat);
         m!.controller = home.id;
+        // A kholo that nobody could take goes along, and answers to its
+        // bearer's controller when they come back (p. 10).
+        for (const a of m!.attached) {
+          if (a.statics.titleSeeks !== undefined && a.controller !== undefined) a.controller = home.id;
+        }
         home.uncontrolled.push({ card: m!, counters: m!.blood });
         break;
       }
@@ -2664,6 +2828,12 @@ export class VtesEngine implements EngineOps {
       // A sweep for the same reason as the two above: it holds whenever
       // it becomes false, however the card got there.
       if (this.settleContests()) continue;
+
+      // "Whenever this vampire is not a ready Laibon Guruhi or there is an
+      // older ready untitled Laibon Guruhi, move this card" (Guruhi Kholo).
+      // After the contests, because a contested title's card is out of play
+      // and doesn't move. docs/laibon-design.md §2, K7
+      if (this.settleTitleCards()) continue;
 
       // "Burn this card … when this minion's controller has less than 6
       // pool" (Lesser Boon) — a sweep for the same reason as the three
@@ -3062,6 +3232,12 @@ export class VtesEngine implements EngineOps {
     for (const [name, list] of claims) {
       const toMove = list.filter((c) => !c.held);
       if (toMove.length === 0) continue; // already all face down: stable
+      // A contested vampire isn't "a ready Laibon", so a kholo moves off them
+      // first. All the copies go at one moment, so none of them can take it.
+      // docs/laibon-design.md §5 question 4
+      const going = toMove.flatMap((c) => c.minion ?? []);
+      const leaving = new Set(going.map((m) => m.id));
+      for (const m of going) this.moveTitleCardsOff(m, leaving);
       // Each under its own card's name: two printings of one vampire share
       // the key, and the log names the cards.
       for (const c of toMove) this.turnContestedDown(c.entry?.card.name ?? c.minion?.name ?? name, c);
@@ -3085,7 +3261,7 @@ export class VtesEngine implements EngineOps {
           );
         const unfit = m.titleContest !== undefined && !titleFitsSect(m.sect, m.titleContest.title);
         if (!claimed && !unfit) continue;
-        this.emit({ type: "TitleYielded", minion: m.id, title: m.titleContest?.title ?? m.title! });
+        this.yieldTitle(m);
         return true;
       }
     }
@@ -3116,10 +3292,127 @@ export class VtesEngine implements EngineOps {
           title: m.title!,
           ...(m.titleCity !== undefined ? { city: m.titleCity } : {}),
         });
+        // "The card would be turned face down and out of play", as long as the
+        // title that it stands for is contested [LSJ 20070808-2]. Only a card
+        // that is a title and not a unique card: a unique one has a contest of
+        // its own, above. docs/laibon-design.md §5 question 5
+        for (const p of m.attached.filter((x) => x.statics.titleSeeks !== undefined)) {
+          this.emit({ type: "CardTurnedDown", cardId: p.card.id, name: p.card.name, minion: m.id, contest: true });
+        }
       }
       return true;
     }
     return false;
+  }
+
+  /**
+   * "Whenever this vampire is not a ready Laibon Guruhi or there is an older
+   * ready untitled Laibon Guruhi, move this card to (one of) the oldest ready
+   * untitled Laibon Guruhi (if any)" (Guruhi Kholo). A sweep, as the contests
+   * are: a vampire comes into play, grows older, loses a title, or goes to
+   * torpor in too many ways to ask at each.
+   *
+   * It ends, because a card moves only to a vampire who may have it, and from
+   * one who may only to an older one. Returns true if it changed anything.
+   * docs/laibon-design.md §2, K7
+   */
+  private settleTitleCards(): boolean {
+    for (const s of this.state.seats) {
+      if (s.ousted) continue;
+      // Lifted off a bearer who has left play, with two to choose from.
+      for (const p of s.permanents) if (p.statics.titleSeeks && this.moveTitleCard(p, null)) return true;
+      for (const m of s.minions) {
+        for (const p of m.attached) if (p.statics.titleSeeks && this.moveTitleCard(p, m)) return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Where a title card has to go now, and why, or null if it stays: with a
+   * bearer who may have it and is the oldest, or with nobody to take it (in
+   * torpor, for example). `leaving`: the vampires who are leaving play.
+   */
+  private titleCardGoesTo(
+    p: PermanentInPlay,
+    bearer: MinionState | null,
+    leaving: ReadonlySet<MinionId> = new Set(),
+  ): { to: MinionState[]; because: TitleMoveReason } | null {
+    const seeks = p.statics.titleSeeks;
+    if (!seeks) return null;
+    const to = oldestForTitle(this.state, seeks, new Set([...leaving, ...(bearer ? [bearer.id] : [])]));
+    if (to.length === 0) return null;
+    const fits = bearer !== null && !leaving.has(bearer.id) && mayBearSought(bearer, seeks);
+    if (fits && capacityOf(to[0]!) <= capacityOf(bearer)) return null;
+    return { to, because: fits ? "older" : "unfit" };
+  }
+
+  /** Move a title card that has to move, or ask its controller, who is its
+   *  bearer's (p. 10), which of the oldest gets it (docs/laibon-design.md §5
+   *  question 3). Lifted off a bearer who has left play, with nobody to take
+   *  it by now, it burns. */
+  private moveTitleCard(p: PermanentInPlay, bearer: MinionState | null): boolean {
+    const id = p.card.id;
+    const goes = this.titleCardGoesTo(p, bearer);
+    if (!goes) {
+      if (bearer) return false;
+      this.burnPermanent(id);
+      return true;
+    }
+    if (goes.to.length === 1) {
+      this.giveTitleCard(p, bearer, goes.to[0]!, goes.because);
+      return true;
+    }
+    // Asked already. No question can be waiting in `deferredChoices`: they're
+    // all flushed before anything settles, and this runs only there.
+    if (this.state.frames.some((f) => f.kind === "choice" && f.key === TITLE_MOVE && f.cardId === id)) return false;
+    this.raiseChoice({ seat: this.controllerOfEntry(id)!, cardName: p.card.name, cardId: id, key: TITLE_MOVE });
+    return true;
+  }
+
+  /** The card and its title go to `to` together, and `to`'s controller
+   *  controls the card from then on: "a minion card in play is controlled by
+   *  the controller of the minion it is on" (p. 10;
+   *  docs/laibon-design.md §5 question 2). */
+  private giveTitleCard(p: PermanentInPlay, bearer: MinionState | null, to: MinionState, because: TitleMoveReason): void {
+    const cardId = p.card.id;
+    const from = bearer?.id ?? p.cameOff;
+    const { title } = p.statics.titleSeeks!;
+    if (bearer) this.emit({ type: "TitleLost", minion: bearer.id, card: cardId });
+    this.emit({
+      type: "PermanentMoved",
+      cardId,
+      to: to.id,
+      controller: to.controller,
+      ...(from !== undefined ? { from } : {}),
+      because,
+    });
+    // Their equipment can have burned it on arrival (Martinelli's Ring).
+    if (this.findEntry(cardId)) this.emit({ type: "TitleGranted", minion: to.id, title, card: cardId });
+  }
+
+  /**
+   * A vampire is leaving play, so a title card on them that somebody else can
+   * have goes to that vampire first. On a tie it's set aside with their last
+   * controller, whom the next `settle` asks. With nobody to take it, it stays,
+   * and burns with them or goes where they go. `leaving`: everybody who goes
+   * at that moment. docs/laibon-design.md §5 questions 3 and 4
+   *
+   * Not asked when a Methuselah is ousted or withdraws: they control the card
+   * as well as its bearer, so both leave the game together (p. 37, p. 38).
+   */
+  private moveTitleCardsOff(m: MinionState, leaving: ReadonlySet<MinionId> = new Set([m.id])): void {
+    for (const p of [...m.attached]) {
+      const goes = this.titleCardGoesTo(p, m, leaving);
+      if (!goes) continue;
+      if (goes.to.length === 1) {
+        this.giveTitleCard(p, m, goes.to[0]!, goes.because);
+        continue;
+      }
+      const cardId = p.card.id;
+      this.emit({ type: "TitleLost", minion: m.id, card: cardId });
+      this.emit({ type: "PermanentSetAside", cardId, seat: m.controller, from: m.id });
+    }
   }
 
   /** A card in play goes face down in a contest, out of play (p. 17). */
@@ -3137,9 +3430,9 @@ export class VtesEngine implements EngineOps {
       c.bearer !== undefined && c.entry?.tags.includes("title")
         ? findMinion(this.state, c.bearer)
         : null;
-    const heldTitle = bearer?.title ?? undefined;
+    const heldTitle = bearer?.title ?? bearer?.titleContest?.title;
     if (bearer && heldTitle !== undefined) {
-      this.emit({ type: "TitleLost", minion: bearer.id });
+      this.emit({ type: "TitleLost", minion: bearer.id, card: c.entry!.card.id });
     }
     this.emit({
       type: "ContestBegan",
@@ -3328,14 +3621,20 @@ export class VtesEngine implements EngineOps {
         .filter((x) => x.id !== m.id && titleContestKey(x) === key);
       if (rivals.length > 0) continue;
       // With its city, or the title that was won names none and can't be
-      // contested again (p. 39).
+      // contested again (p. 39). The claim is over first, because a title
+      // gained makes a vampire yield one that they're still contesting.
+      delete m.titleContest;
+      // The title's own card comes back with it (Guruhi Kholo).
+      const down = m.turnedDown?.find((p) => p.tags.includes("title"));
+      if (down) this.emit({ type: "CardTurnedUp", cardId: down.card.id, name: down.card.name, minion: m.id });
+      const own = m.attached.find((p) => p.tags.includes("title"));
       this.emit({
         type: "TitleGranted",
         minion: m.id,
         title: claim.title,
         ...(claim.city !== undefined ? { city: claim.city } : {}),
+        ...(own ? { card: own.card.id } : {}),
       });
-      delete m.titleContest;
       return true;
     }
 
@@ -3349,7 +3648,7 @@ export class VtesEngine implements EngineOps {
       if (!claim || handled.includes(m.id)) continue;
       if (m.inTorpor || m.blood < 1 || forcesTitleYield(this.state, m)) {
         handled.push(m.id);
-        this.emit({ type: "TitleYielded", minion: m.id, title: claim.title });
+        this.yieldTitle(m);
         return true;
       }
     }
@@ -3540,6 +3839,7 @@ export class VtesEngine implements EngineOps {
     // (docs/granted-rush-design.md §6); a minion already in torpor is not
     // leaving the ready region, it left when it went there.
     if (!m.inTorpor) this.notifyLeaveReady(minionId, "burned");
+    this.moveTitleCardsOff(m);
     // Attached cards (equipment, retainers, the ally's own card entry)
     // burn with the minion (p. 11) — except "If the employer is about to
     // be burned, their controller can put Charnas on another minion".
@@ -3579,6 +3879,7 @@ export class VtesEngine implements EngineOps {
       }
       this.emit({ type: "PermanentBurned", cardId: p.card.id, name: p.card.name });
     }
+    this.burnTurnedDown(m);
     this.emit({ type: "MinionBurned", minion: minionId });
     if (redListBurner && findMinion(this.state, redListBurner.id)) this.startTrophyAward(redListBurner, null);
   }
@@ -3607,6 +3908,7 @@ export class VtesEngine implements EngineOps {
   removeMinionFromGame(minionId: MinionId): void {
     const m = getMinion(this.state, minionId);
     if (!m.inTorpor) this.notifyLeaveReady(minionId, "removed");
+    this.moveTitleCardsOff(m);
     for (const p of [...m.attached]) {
       this.emit({
         type: "PermanentBurned",
@@ -3615,7 +3917,49 @@ export class VtesEngine implements EngineOps {
         ...(isOwnCard(m, p.card.id) ? { removed: true } : {}),
       });
     }
+    this.burnTurnedDown(m);
     this.emit({ type: "MinionRemovedFromGame", minion: minionId });
+  }
+
+  /** The cards that a minion leaving play has out of play (Kerrie) burn with
+   *  it, as the cards on a yielded card do (p. 17; owner,
+   *  docs/laibon-design.md §5 question 17). */
+  private burnTurnedDown(m: MinionState): void {
+    for (const p of [...(m.turnedDown ?? [])]) {
+      this.emit({ type: "PermanentBurned", cardId: p.card.id, name: p.card.name });
+    }
+  }
+
+  /**
+   * "…turn this weapon face down (OUT OF PLAY) until the end of the action"
+   * (Kerrie). Every card so turned comes back at once, wherever its minion is
+   * by then: in torpor, under another Methuselah, contested, or back in an
+   * uncontrolled region. docs/laibon-design.md §2, K5
+   *
+   * Not a title card: that one waits for the end of its title's contest.
+   */
+  private turnCardsUp(): void {
+    for (const m of this.minionsAnywhere()) {
+      for (const p of (m.turnedDown ?? []).filter((x) => !x.tags.includes("title"))) {
+        const minion = findMinion(this.state, m.id) ? m.id : null;
+        this.emit({ type: "CardTurnedUp", cardId: p.card.id, name: p.card.name, minion });
+      }
+    }
+  }
+
+  /** Every minion that can have a card out of play: in play, contested, or in
+   *  an uncontrolled region. */
+  private minionsAnywhere(): MinionState[] {
+    return this.state.seats.flatMap((s) => [
+      ...s.minions,
+      ...s.uncontrolled.map((u) => u.card),
+      ...(s.contested ?? []).flatMap((c) => (c.minion ? [c.minion] : [])),
+    ]);
+  }
+
+  /** The minion that has this card out of play. */
+  private hasTurnedDown(cardId: CardInstanceId): MinionState | null {
+    return this.minionsAnywhere().find((m) => m.turnedDown?.some((p) => p.card.id === cardId)) ?? null;
   }
 
   burnRetainerLife(cardId: string, amount: number, source?: MinionId): void {
@@ -3652,7 +3996,7 @@ export class VtesEngine implements EngineOps {
   private canAnnounceWithdrawal(seatId: SeatId): boolean {
     const seat = getSeat(this.state, seatId);
     if (seat.ousted || seat.withdrawing) return false;
-    return seat.library.length === 0 && seat.hand.length < handSizeOf(this.state, seatId);
+    return seat.library.length === 0 && handCount(this.state, seatId) < handSizeOf(this.state, seatId);
   }
 
   /**
@@ -3722,7 +4066,7 @@ export class VtesEngine implements EngineOps {
     for (const { entry, owner } of this.activeEntries()) {
       this.registry[entry.card.name]?.onSeatWithdrew?.(entry, owner, seatId, this);
     }
-    this.emit({ type: "Withdrew", seat: seatId, ...(half ? { half: true as const } : {}) });
+    this.emit({ type: "Withdrew", seat: seatId,...(half ? { half: true as const } : {}) });
     this.burnCountedOutCards();
     // "If you successfully withdraw, you receive 1 victory point" (p. 38).
     this.gainVictoryPoint(seatId, half);
@@ -4323,10 +4667,11 @@ export class VtesEngine implements EngineOps {
         this.nextUnlockAbilitySeat(tf) === null
       ) {
         tf.phase = "master";
-        // 1 master phase action by default, minus the out-of-turn debt
+        // 1 master phase action by default, or the 2 of Rumors of Gehenna,
+        // minus the one out-of-turn master that a Methuselah can owe for
         // (p. 8, p. 18).
         const seat = getSeat(this.state, tf.seat);
-        tf.masterActionsLeft = seat.outOfTurnMasterUsed ? 0 : 1;
+        tf.masterActionsLeft = baseMasterActions(this.state, seat.id) - (seat.outOfTurnMasterUsed ? 1 : 0);
         seat.outOfTurnMasterUsed = false;
         tf.trifleGained = false;
         // Actions booked for THIS phase while it was somebody else's turn:
@@ -4442,6 +4787,13 @@ export class VtesEngine implements EngineOps {
         this.registry[entry.card.name]?.onSeatOusted?.(entry, owner, v, this);
       }
     }
+    // "The amount of pool the next predator will earn for ousting his or her
+    // prey (instead of the usual 6 pool)" (Political Flux): one predator, and
+    // the first in turn order if two are paid at once.
+    // docs/laibon-design.md §5 question 11
+    const paid = predators.filter((p, i) => p !== victims[i] && !victims.includes(p));
+    const next = this.state.nextOustPool;
+    const fluxed = next === undefined ? undefined : sequencingOrder(this.state, this.turnSeat(), []).find((s) => paid.includes(s));
     for (const v of victims) this.emit({ type: "Ousted", seat: v });
     victims.forEach((v, i) => {
       const predator = predators[i]!;
@@ -4450,9 +4802,11 @@ export class VtesEngine implements EngineOps {
       // even a predator going out in the same oust (p. 46).
       this.gainVictoryPoint(predator);
       // …and the 6 pool only to a predator who survives it (p. 37).
-      if (!victims.includes(predator)) {
-        this.emit({ type: "PoolGained", seat: predator, amount: 6 });
-      }
+      if (victims.includes(predator)) return;
+      this.emit({ type: "PoolGained", seat: predator, amount: predator === fluxed ? next! : OUST_POOL });
+      // Earned, so it's used up, even if The Rising sends the pool to the
+      // blood bank.
+      if (predator === fluxed) this.emit({ type: "NextOustPoolSet", amount: null });
     });
     this.beingOusted = [];
     // Fewer Methuselahs in the game (Strained Vitae Supply).
@@ -4597,6 +4951,18 @@ export class VtesEngine implements EngineOps {
       const burned = cf.weaponsToBurn;
       delete cf.weaponsToBurn;
       for (const card of burned) if (this.findEntry(card)) this.burnPermanent(card);
+      return true;
+    }
+    // "…and, after strike resolution, turn this weapon face down" (Kerrie):
+    // the same moment, on whichever minion has it by then.
+    if (cf.weaponsToTurnDown?.length && !damageLeft()) {
+      const down = cf.weaponsToTurnDown;
+      delete cf.weaponsToTurnDown;
+      for (const cardId of down) {
+        const on = this.allEntries().find((e) => e.entry.card.id === cardId);
+        if (!on || on.owner.minion === null) continue;
+        this.emit({ type: "CardTurnedDown", cardId, name: on.entry.card.name, minion: on.owner.minion });
+      }
       return true;
     }
     if (
@@ -5022,6 +5388,10 @@ export class VtesEngine implements EngineOps {
             // them after the frame that held them is gone.
             this.holdAsDue(cf.drawAfterCombat, cf.drawAfterCombatBy);
             this.pop();
+            // "…out of play until the END OF THE ACTION" (Kerrie), in a
+            // combat queued for after its action (Hedonism): that end has
+            // passed, so the card comes back with the combat's.
+            if (!this.action()) this.turnCardsUp();
             // AFTER the pop, not before: a hook here may raise a choice
             // frame, and the combat's own pop() would eat it and leave the
             // combat frame in place — an infinite end-combat loop. The
@@ -5223,6 +5593,11 @@ export class VtesEngine implements EngineOps {
         this.armAutoPassReferendum(pt.seat, {
           ...(pt.thisTurnOnly ? { thisTurnOnly: true } : {}),
         });
+      } else if (pt.kind === "nextReferendumAutoPasses") {
+        // "If the referendum passes, then the next referendum called by any
+        // vampire thereafter passes automatically" (Charming Lobby): the
+        // table's, so it outlives its Methuselah.
+        if (passed) this.emit({ type: "NextReferendumAutoPassSet", on: true });
       } else if (pt.kind === "lockOnPass") {
         // "…lock that vampire at the end of the action if the referendum
         // passes" (Under the Skin superior). The referendum is inside the
@@ -5252,6 +5627,31 @@ export class VtesEngine implements EngineOps {
           if (getSeat(this.state, seat).ousted) continue;
           this.emit({ type: "PoolBurned", seat, amount: pt.amount });
         }
+      } else if (pt.kind === "putInPlayOnNarrowPass") {
+        // "If this Guruhi casts votes in favor, and the referendum passes by
+        // the number of votes this Guruhi cast or fewer, put this card in
+        // play" (King's Favor): all their votes in favor, whatever gave them,
+        // less any that the tally ignores (Overseer). With no acting vampire
+        // the card has nobody to name, so it stays in the ash heap.
+        // docs/laibon-design.md §5 question 9
+        const seat = getSeat(this.state, pt.seat);
+        if (!passed || seat.ousted || rf.callingMinion === null) continue;
+        const cast = rf.votes
+          .filter((v) => v.minion === pt.voter && v.inFavor && castCounts(v))
+          .reduce((n, v) => n + v.count, 0);
+        if (cast < 1 || (rf.margin ?? 0) > cast) continue;
+        const card = (seat.ashHeap ?? []).find((c) => c.id === pt.cardId);
+        if (!card) continue;
+        const both = findMinion(this.state, pt.voter) && findMinion(this.state, rf.callingMinion);
+        this.emit({ type: "CardLeftZone", seat: pt.seat, cardId: card.id, name: card.name, zone: "ashHeap" });
+        this.putPermanentInPlay({
+          card,
+          seat: pt.seat,
+          attachTo: null,
+          statics: pt.statics,
+          tags: pt.tags,
+          ...(both ? { favor: { to: pt.voter, by: rf.callingMinion } } : {}),
+        });
       }
     }
     if (!passed) {
@@ -5515,11 +5915,29 @@ export class VtesEngine implements EngineOps {
     const held = cf.heldStrike?.[side];
     if (held) return held.ranged;
     for (const p of m.attached) {
-      const h = this.handler(p.card.name);
-      if (h?.weaponProfile?.ranged && !weaponSpent(cf, p.card.id, h.weaponStrike?.usableOnce)) return true;
+      // Asked about both combatants, so a card with no handler has no strike
+      // here, as in the other reads of cards in play.
+      const h = this.registry[p.card.name];
+      const reaches =
+        (h?.weaponProfile?.ranged || h?.weaponStrike?.alternate?.ranged) &&
+        !cardUseBarred(this.state, cf, side, p.tags);
+      if (reaches && !weaponSpent(cf, p.card.id, h?.weaponStrike?.usableOnce)) return true;
       if (h?.ownStrike && ownStrikeRanged(h.ownStrike) && ownStrikeOpen(cf, p, m, h.ownStrike)) return true;
     }
     return openGrants(cf, side).some((g) => g.kind === "stealBlood" || g.kind === "ranged");
+  }
+
+  /** Who can strike at long range, for a minion that may change the range:
+   *  itself, and the other one. All of it is on the table. */
+  private reachOf(
+    cf: CombatFrame,
+    side: "acting" | "opposing",
+  ): { rangedStrikeAvailable: boolean; opposingRangedStrikeAvailable: boolean } {
+    const other = side === "acting" ? "opposing" : "acting";
+    return {
+      rangedStrikeAvailable: this.hasRangedStrike(cf[side], side, cf),
+      opposingRangedStrikeAvailable: this.hasRangedStrike(cf[other], other, cf),
+    };
   }
 
   /**
@@ -5666,6 +6084,7 @@ export class VtesEngine implements EngineOps {
       // paid stays paid. A held "do not replace until" waits on an effect
       // that will never happen, so it is released, as a cancel's is.
       this.emit({ type: "CardFailed", cardId: cp.card.id, name: cp.card.name, minion: cp.minion! });
+      this.returnSetAside(cp.seat, cp.params);
       if (!this.allEntries().some((e) => e.entry.card.id === cp.card.id)) {
         this.toAshHeap(cp.seat, cp.card);
       }
@@ -5762,6 +6181,7 @@ export class VtesEngine implements EngineOps {
       // A canceled action card never locked its minion and may be played
       // again (p. 16); nothing to undo because everything was deferred.
       this.emit({ type: "CardCanceled", cardId: cp.card.id, name: cp.card.name });
+      this.returnSetAside(cp.seat, cp.params);
       // "A cancelled card has no effect, but it is STILL CONSIDERED PLAYED"
       // (p. 16) — so it goes where a played card goes. This branch used to
       // file it nowhere: the card left the hand at play and simply ceased
@@ -5896,6 +6316,7 @@ export class VtesEngine implements EngineOps {
       ...(announcedTags.length > 0 ? { cardTags: announcedTags } : {}),
       ...(announcedDisciplines.length > 0 ? { cardDisciplines: [...announcedDisciplines] } : {}),
       ...(params.playsCard ? { playsCard: params.playsCard.name } : {}),
+      ...(params.callsReferendumOf !== undefined ? { callsReferendumOf: params.callsReferendumOf } : {}),
     });
     // Reached only once the card has survived its as-played window, so a
     // card cancelled as played pays no toll [LSJ 20090208]. After the
@@ -5925,7 +6346,9 @@ export class VtesEngine implements EngineOps {
       // Recorded HERE, where the handler is already in hand: this is the
       // only one of the three action-frame sites that has a card at all,
       // the other two being built-in actions and granted entry actions.
-      ...(this.handler(play.card.name)?.isPoliticalAction ? { political: true } : {}),
+      // A card that isn't a political action card can announce a political
+      // action too (Charming Lobby), and says so.
+      ...(this.handler(play.card.name)?.isPoliticalAction || params.political ? { political: true } : {}),
       acting: m.id,
       actingSeat: seat,
       target,
@@ -6684,7 +7107,11 @@ export class VtesEngine implements EngineOps {
           // Damage after combat that comes from the opposing minion's
           // strike is still reduced (Nephandus, [LSJ 20080630]) — the same
           // read the in-combat chokepoint makes.
-          const amount = Math.max(0, r.amount - opposingDamageReductionOf(struck));
+          // "If any damage from this strike is successfully inflicted … they
+          // take +2 damage from this strike" (Target Vitals on Riposte): with
+          // the strike's own, before the one reduction, as in combat.
+          const aimed = (r.aims ?? []).reduce((n, a) => n + (a.damage ?? 0), r.amount);
+          const amount = Math.max(0, aimed - opposingDamageReductionOf(struck));
           if (amount === 0) break;
           // Immune to its source (Carolina Vález): inflicted unsuccessfully
           // (p. 32), through the helper the in-combat chokepoint asks.
@@ -6702,6 +7129,11 @@ export class VtesEngine implements EngineOps {
             // made — the same helper the chokepoint reads.
             aggravated: damageAggravatedAgainst(this.state, struck, r.source),
           });
+          // What else an aim does when the damage is inflicted. Only the
+          // weapon outlives the combat (Target Hand): "this round" and a next
+          // round are over, and the strength and the moves barred "this
+          // action" are kept on the combat (docs/aim-design.md §7).
+          for (const a of r.aims ?? []) this.askAimedWeapon(a, victim);
           break;
         }
         case "stun": {
@@ -7066,7 +7498,17 @@ export class VtesEngine implements EngineOps {
       ) {
         continue;
       }
-      cf.afterCombatEnds.push(r);
+      if (r.kind !== "damage" || !r.ofStrike) {
+        cf.afterCombatEnds.push(r);
+        continue;
+      }
+      // The strike's own damage, done after combat (Riposte): what adds to a
+      // strike's damage is read now, as for any strike, and its aims go with it.
+      cf.afterCombatEnds.push({
+        ...r,
+        amount: r.amount + this.strikeBonusOf(cf, side, strike) + this.bonusVsNonMortalAlly(cf, side),
+        aims: [...(cf.aimRiders?.[side] ?? [])],
+      });
     }
   }
 
@@ -8088,22 +8530,7 @@ export class VtesEngine implements EngineOps {
         aggravated = true;
       }
     }
-    // "For the remainder of combat, all damaging strikes that require
-    // Potence made by this vampire inflict +1 damage" (Increased
-    // Strength). Read here, like ammo, because it reaches strikes that do
-    // not exist yet. On `amount`, so it is the strike's own type
-    // [RTR 19970630]. docs/commons-design.md §3.1
-    for (const b of cf.disciplineStrikeBonus?.[from] ?? []) {
-      if (strike.disciplines?.includes(b.discipline)) amount += b.amount;
-    }
-    // The same sentence printed on a VAMPIRE, so standing rather than
-    // per-combat (Reverend Blackwood). Same loop, so the two cannot read
-    // "require" differently. docs/tremere-antitribu-design.md §6.1
-    const standing = findMinion(this.state, from === "acting" ? cf.acting : cf.opposing);
-    for (const p of standing?.attached ?? []) {
-      const b = p.statics.strikeBonusForDiscipline;
-      if (b && strike.disciplines?.includes(b.discipline)) amount += b.amount;
-    }
+    amount += this.strikeBonusOf(cf, from, strike);
     // AMMO, read here rather than stamped on the Strike when it was
     // loaded: "for the remainder of this combat" reaches strikes that
     // do not exist yet, and this is the one place a strike becomes
@@ -8121,26 +8548,15 @@ export class VtesEngine implements EngineOps {
       // carries this strike's aggravated flag and its noPreventBy.
       amount += byRange;
     }
-    // "THE STRIKE DOES +2 DAMAGE" (Target Head) — part of what the
-    // strike deals, so it is added here and prevention eats it, unlike
-    // the aim RIDER's bonus, which is added at the chokepoint to damage
-    // that already got through. [RTR 19960221]: adding damage to a
-    // strike that deals none has no effect, which the `amount > 0` gate
-    // already is. docs/aim-design.md §3
-    amount += cf.aimStrikeBonus?.[from] ?? 0;
-    // "DAMAGE-DEALING strikes Harry makes against non-mortal allies are at +1
-    // damage" (Harry Reese): any strike of his that would deal damage, so it's
-    // asked after the other bonuses. The victim can have left play.
-    // docs/sabbat-clans-design.md §8
+    // "DAMAGE-DEALING strikes" (Harry Reese): any strike that would deal
+    // damage, so it's asked after the other bonuses.
     if (amount > 0) {
-      const victim = findMinion(this.state, from === "acting" ? cf.opposing : cf.acting);
-      if (victim?.kind === "ally" && !minionHasTag(victim, "mortal")) {
-        for (const p of standing?.attached ?? []) amount += p.statics.strikeBonusVsNonMortalAllies ?? 0;
-      }
+      amount += this.bonusVsNonMortalAlly(cf, from);
       // "Jaroslav inflicts +2 damage with melee weapons": none on a strike
       // that deals no damage [RTR 19960221]. docs/red-list-design.md §8
       if (melee !== null) {
-        for (const p of standing?.attached ?? []) amount += p.statics.meleeWeaponDamage ?? 0;
+        const striker = findMinion(this.state, from === "acting" ? cf.acting : cf.opposing);
+        for (const p of striker?.attached ?? []) amount += p.statics.meleeWeaponDamage ?? 0;
       }
     }
     // "If more than N damage is INFLICTED with this strike, ignore the
@@ -8150,6 +8566,48 @@ export class VtesEngine implements EngineOps {
     // applied at prevention time would leave two points to prevent.
     if (strike.capDamage !== undefined) amount = Math.min(amount, strike.capDamage);
     return { amount, aggravated, load };
+  }
+
+  /**
+   * What is added to a strike's damage by its Discipline and its aim, for a
+   * strike resolved in combat (`strikeDamageOf`) and for one whose damage is
+   * done after combat (Riposte, `queueStrikeRiders`).
+   */
+  private strikeBonusOf(cf: CombatFrame, from: "acting" | "opposing", strike: Strike): number {
+    let bonus = 0;
+    // "For the remainder of combat, all damaging strikes that require
+    // Potence made by this vampire inflict +1 damage" (Increased
+    // Strength). Read here, like ammo, because it reaches strikes that do
+    // not exist yet. On the amount, so it is the strike's own type
+    // [RTR 19970630]. docs/commons-design.md §3.1
+    for (const b of cf.disciplineStrikeBonus?.[from] ?? []) {
+      if (strike.disciplines?.includes(b.discipline)) bonus += b.amount;
+    }
+    // The same sentence printed on a VAMPIRE, so standing rather than
+    // per-combat (Reverend Blackwood). Same loop, so the two cannot read
+    // "require" differently. docs/tremere-antitribu-design.md §6.1
+    const striker = findMinion(this.state, from === "acting" ? cf.acting : cf.opposing);
+    for (const p of striker?.attached ?? []) {
+      const b = p.statics.strikeBonusForDiscipline;
+      if (b && strike.disciplines?.includes(b.discipline)) bonus += b.amount;
+    }
+    // "THE STRIKE DOES +2 DAMAGE" (Target Head) — part of what the
+    // strike deals, so it is added here and prevention eats it, unlike
+    // the aim RIDER's bonus, which is added at the chokepoint to damage
+    // that already got through. [RTR 19960221]: adding damage to a
+    // strike that deals none has no effect, which the `amount > 0` gate
+    // already is. docs/aim-design.md §3
+    return bonus + (cf.aimStrikeBonus?.[from] ?? 0);
+  }
+
+  /** "Damage-dealing strikes Harry makes against non-mortal allies are at +1
+   *  damage" (Harry Reese). The victim can have left play.
+   *  docs/sabbat-clans-design.md §8 */
+  private bonusVsNonMortalAlly(cf: CombatFrame, from: "acting" | "opposing"): number {
+    const victim = findMinion(this.state, from === "acting" ? cf.opposing : cf.acting);
+    if (victim?.kind !== "ally" || minionHasTag(victim, "mortal")) return 0;
+    const striker = findMinion(this.state, from === "acting" ? cf.acting : cf.opposing);
+    return (striker?.attached ?? []).reduce((n, p) => n + (p.statics.strikeBonusVsNonMortalAllies ?? 0), 0);
   }
 
   /**
@@ -8411,6 +8869,12 @@ export class VtesEngine implements EngineOps {
         // still pay a pool to unlock [LSJ 20050114]: the sweep reads the
         // two apart.
         if (strike.incapacitateSkipUnlock && v?.kind === "vampire") v.skipNextUnlock = true;
+        // "This card is transferred to that vampire" (Rowan Ring), as they
+        // arrive in torpor: the Wooden Stake's road (`stakeArrives`).
+        // docs/laibon-design.md §2, K5
+        if (strike.weaponFollowsVictim && strike.weaponCard && v?.kind === "vampire") {
+          v.stakedBy = strike.weaponCard;
+        }
         this.sendToTorpor(victim, source);
         return;
       }
@@ -8644,6 +9108,11 @@ export class VtesEngine implements EngineOps {
       if (strike.burnWeaponAfterStrike && strike.weaponCard !== undefined) {
         this.burnPermanent(strike.weaponCard);
       }
+      // "…and, after strike resolution, turn this weapon face down" (Kerrie):
+      // dodged or not, and after its damage is handled (`settleCombat`).
+      if (strike.turnsWeaponDown && strike.weaponCard !== undefined) {
+        (cf.weaponsToTurnDown ??= []).push(strike.weaponCard);
+      }
     };
     if (resolves("opposing")) oneShotRiders("opposing", so);
     if (resolves("acting")) oneShotRiders("acting", sa);
@@ -8707,6 +9176,10 @@ export class VtesEngine implements EngineOps {
         const crd = p.statics.combatRoundDamage;
         if (!crd) continue;
         if (cf.range === "long" && !crd.ranged) continue;
+        // "…in combat with an ACTING minion, the acting minion takes 2
+        // damage" (Elephant Guardian): the one performing the action, so
+        // nothing for its own bearer's action or a combat after the action.
+        if (crd.onlyVsActing && this.action()?.acting !== victim) continue;
         this.pushPendingDamage(cf, {
           minion: victim,
           amount: crd.amount,
@@ -9046,8 +9519,13 @@ export class VtesEngine implements EngineOps {
         // A FIXED-damage weapon (a gun) ignores `handBonus` at resolution, so
         // the card's bonus has to fold into the number; a strength-based one
         // (every melee weapon in the pool) takes it as a bonus.
+        // Kerrie's second strike has its own reach and bonus.
+        const alt = strike.useAlternateStrike ? ws?.alternate : undefined;
         const own = strike.useSuperiorStrike ? ws?.superiorDamage : ws?.damage;
         const fixed = own ?? null;
+        // "Adding damage to the Ring strike will not deal damage"
+        // [RTR 19960221].
+        const inflicts = !ws?.sendsToTorpor;
         // A use of the weapon like any other: "can be used to strike only
         // once each round".
         if (ws?.usableOnce === "combat") this.markUsedThisCombat(strike.useWeapon);
@@ -9060,10 +9538,12 @@ export class VtesEngine implements EngineOps {
           name: entry.card.name,
           // Bundi's is still a hand strike here [LSJ 20090114].
           ...(ws?.handStrike ? { handStrike: true } : {}),
-          handBonus: fixed === null ? (ws?.handBonus ?? 0) + cardBonus : 0,
+          handBonus: fixed === null ? ((alt ?? ws)?.handBonus ?? 0) + cardBonus : 0,
           ...disciplines,
-          damage: fixed === null ? null : fixed + cardBonus,
-          ranged: ws?.ranged ?? false,
+          damage: fixed === null ? null : inflicts ? fixed + cardBonus : fixed,
+          ranged: (alt ?? ws)?.ranged ?? false,
+          ...(alt?.turnsDown ? { turnsWeaponDown: true as const } : {}),
+          ...(inflicts ? {} : TORPOR_STRIKE),
           combatEnds: false,
           unlockSelf: false,
           dodge: false,
@@ -9639,20 +10119,24 @@ export class VtesEngine implements EngineOps {
       // here it pushes a choice frame immediately — `deferChoices` is only
       // set while an ACTION resolves — so the weapon is gone before the
       // round can offer another strike with it.
-      if (r.destroyWeapon) {
-        const target = findMinion(this.state, side === "acting" ? cf.opposing : cf.acting);
-        if (target?.attached.some((p) => p.tags.includes("weapon"))) {
-          this.raiseChoice({
-            seat: r.seat,
-            cardName: r.cardName,
-            cardId: r.cardId,
-            key: AIM_BURN_WEAPON,
-            params: { victim: target.id },
-            optional: true,
-          });
-        }
-      }
+      this.askAimedWeapon(r, side === "acting" ? cf.opposing : cf.acting);
     }
+  }
+
+  /** "…and you may destroy a weapon he or she has" (Target Hand), if there
+   *  is one. In combat, and after it for a strike whose damage waits until
+   *  then (Riposte). */
+  private askAimedWeapon(r: AimRider, victim: MinionId): void {
+    if (!r.destroyWeapon) return;
+    if (!findMinion(this.state, victim)?.attached.some((p) => p.tags.includes("weapon"))) return;
+    this.raiseChoice({
+      seat: r.seat,
+      cardName: r.cardName,
+      cardId: r.cardId,
+      key: AIM_BURN_WEAPON,
+      params: { victim },
+      optional: true,
+    });
   }
 
   /** "The bearer gets 1 press (mandatory), only usable to continue combat
@@ -10175,6 +10659,8 @@ export class VtesEngine implements EngineOps {
     linkedMinion?: MinionId;
     /** The Methuselahs a referendum's terms named (Hand Intervention). */
     chosenSeats?: SeatId[];
+    /** The two vampires that the card names (King's Favor). */
+    favor?: { to: MinionId; by: MinionId };
   }): void {
     // A BOON is a printed keyword, and "burn all boons" (Blood Trade) reads
     // the entry's tags — so every boon in play carries the tag, whichever
@@ -10202,6 +10688,7 @@ export class VtesEngine implements EngineOps {
     if (args.againstSeat !== undefined) ev.againstSeat = args.againstSeat;
     if (args.linkedMinion !== undefined) ev.linkedMinion = args.linkedMinion;
     if (args.chosenSeats !== undefined) ev.chosenSeats = [...args.chosenSeats];
+    if (args.favor !== undefined) ev.favor = { ...args.favor };
     this.emit(ev);
     this.notifyEnterPlay(args.card.id);
   }
@@ -10300,11 +10787,10 @@ export class VtesEngine implements EngineOps {
    *  grant in force. An empty library simply stops.
    *  docs/hand-churn-design.md §2 */
   drawUpToHandSize(seatId: SeatId): void {
-    const seat = getSeat(this.state, seatId);
     // Bounded by the hand size rather than by a count: the draw itself can
     // change what the hand holds (a redirect), so the loop re-reads.
     for (let i = 0; i < 20; i++) {
-      if (seat.hand.length >= handSizeOf(this.state, seatId)) return;
+      if (handCount(this.state, seatId) >= handSizeOf(this.state, seatId)) return;
       if (!this.drawToReplace(seatId, "extra")) return;
     }
   }
@@ -10485,8 +10971,8 @@ export class VtesEngine implements EngineOps {
     const bearer = this.state.seats
       .flatMap((s) => s.minions)
       .find((m) => m.attached.some((p) => p.card.id === cardId));
-    if (entry.tags.includes("title") && bearer) {
-      this.emit({ type: "TitleLost", minion: bearer.id });
+    if (entry.tags.includes("title") && bearer && (bearer.title !== null || bearer.titleContest)) {
+      this.emit({ type: "TitleLost", minion: bearer.id, card: cardId });
     }
     this.emit({ type: "PermanentBurned", cardId, name: entry.card.name });
     this.releaseDrawForLeavingCard(cardId);
@@ -10691,6 +11177,22 @@ export class VtesEngine implements EngineOps {
    *  passes false. */
   discardFromHand(seatId: SeatId, cardId: string, replace = true): void {
     this.discardCard(seatId, cardId, replace);
+  }
+
+  /** See `EngineOps.burnFromHandInCombat`. The owed draw is held on the
+   *  combat, as `scheduleReplacement` holds the played card's, so the hand
+   *  size counts it and all of them come back together. */
+  burnFromHandInCombat(seatId: SeatId, cardId: string): void {
+    const cf = this.requireCombat();
+    const seat = getSeat(this.state, seatId);
+    const idx = seat.hand.findIndex((c) => c.id === cardId);
+    if (idx < 0) throw new Error(`card not in hand: ${cardId}`);
+    const [card] = seat.hand.splice(idx, 1);
+    // Burned, not discarded, so no card that waits for a discard hears it
+    // (Powerbase: Los Angeles).
+    this.emit({ type: "CardDiscarded", seat: seatId, cardId, burned: true });
+    this.toAshHeap(seatId, card!);
+    (cf.drawAfterCombat ??= []).push(seatId);
   }
 
   /** "Draw 1 card from your crypt" — the top crypt card goes to the
@@ -10982,6 +11484,10 @@ export class VtesEngine implements EngineOps {
       stealBlood?: number;
       /** "Send a vampire to torpor or burn an ally as a strike" (Rabbat). */
       incapacitate?: boolean;
+      /** Rowan Ring's strike. */
+      sendsToTorpor?: true;
+      /** "…after strike resolution, turn this weapon face down" (Kerrie). */
+      turnsDown?: true;
     },
   ): void {
     const cf = this.requireCombat();
@@ -11022,6 +11528,8 @@ export class VtesEngine implements EngineOps {
       aggravated: strike.aggravated ?? false,
       stealBlood: strike.stealBlood ?? 0,
       ...(strike.incapacitate ? { incapacitate: true } : {}),
+      ...(strike.sendsToTorpor ? TORPOR_STRIKE : {}),
+      ...(strike.turnsDown ? { turnsWeaponDown: true as const } : {}),
       weaponCard: cardId,
       ...(strike.disciplines?.length ? { disciplines: [...strike.disciplines] } : {}),
       ...(strike.depletes ? { depletesCard: cardId } : {}),
@@ -11182,11 +11690,13 @@ export class VtesEngine implements EngineOps {
     xBlood = 0,
     /** The play uses an optional reducer (`COST_CREDIT`). */
     usesCredit = false,
+    /** Another card's action plays this one (`pricedAsAction`). */
+    through = false,
   ): { blood: number; pool: number } {
     const cf = this.combatFrame();
     return playCostFor(
       this.state,
-      pricedCardOf(handler, mode, variant, xBlood),
+      pricedCardOf(handler, mode, variant, xBlood, through),
       minion,
       this.action(),
       cf && usesCredit ? withCostCredit(cf) : cf,
@@ -11212,8 +11722,9 @@ export class VtesEngine implements EngineOps {
     variant: string | undefined,
     payer: MinionId | null,
     payerSeat: SeatId,
+    through = false,
   ): void {
-    const priced = pricedCardOf(handler, mode, variant);
+    const priced = pricedCardOf(handler, mode, variant, 0, through);
     const card = { ...priced, types: typesAsPlayed(this.state, priced.types, payer) };
     for (const frame of [this.action(), this.combatFrame()]) {
       if (!frame) continue;
@@ -11611,12 +12122,15 @@ export class VtesEngine implements EngineOps {
         amount: option.toll,
       });
     }
+    const caster = option.minion === undefined ? null : findMinion(this.state, option.minion);
     const record: CastRecord = {
       seat,
       source: option.source,
       count: option.count,
       inFavor: option.inFavor,
       ...(option.minion !== undefined ? { minion: option.minion } : {}),
+      // Whichever way they go now: a card may still turn them.
+      ...(caster && ignoredWhenFor(rf, caster) ? { ignoredFor: true as const } : {}),
     };
     if (option.ballot) (rf.ballots ??= []).push(record);
     else rf.votes.push(record);
@@ -11663,6 +12177,7 @@ export class VtesEngine implements EngineOps {
       inFavor: option.inFavor,
       ...(option.minion !== undefined ? { minion: option.minion } : {}),
       ...(option.ballot ? { ballot: true as const, block: prisciBlock(rf).side } : {}),
+      ...(castCounts(record) ? {} : { ignored: true as const }),
     });
     // "When a vampire votes in this referendum, lock him or her"
     // (Disarming Presence) — casting a ballot is voting in the prisci
@@ -11775,12 +12290,15 @@ export class VtesEngine implements EngineOps {
     const by = this.resolvingPlay?.seat;
     if (by !== undefined) rf.cancelledBy = by;
     this.emit({ type: "ReferendumCancelled", actionId: rf.actionId, cardName: rf.cardName });
-    if (rf.cardInstanceId) {
+    // "If you PLAYED a political action card": a card in play that calls its
+    // own referendum stays there [LSJ 20041130] [LSJ 20100527]. The card that
+    // Charming Lobby played goes back, and Lobby doesn't [ANK 20201029-2].
+    if (rf.cardInstanceId && !rf.fromCardInPlay) {
       this.returnCardToHand(rf.caller, rf.cardInstanceId, rf.cardName);
       // "(discard down afterward)" — p. 7's standing rule spelled out on
       // the card: a hand over its size sheds one, chosen by its OWNER,
       // who need not be the Methuselah who played the cancel.
-      if (getSeat(this.state, rf.caller).hand.length > this.handSizeOf(rf.caller)) {
+      if (handCount(this.state, rf.caller) > this.handSizeOf(rf.caller)) {
         this.raiseChoice({
           seat: rf.caller,
           cardName: "Telepathic Vote Counting",
@@ -11955,9 +12473,11 @@ export class VtesEngine implements EngineOps {
     // REFERENDUM (Delaying Tactics). The action frame is under it since
     // 0.11.61 (docs/hand-rush-design.md §5.3), but its key is the ActionKind
     // when the referendum was called from a card in play, not the card.
+    // An action that called another card's referendum is the action that's
+    // forbidden: "cannot perform Charming Lobby again" [ANK 20201029-2].
     const rf = this.referendumFrame();
     const af = rf ? null : this.action();
-    const key = af ? actionKeyOf(af) : rf?.cardName;
+    const key = af ? actionKeyOf(af) : (rf?.calledThrough ?? rf?.cardName);
     const seatId = af ? af.actingSeat : rf?.caller;
     const actorId = af ? af.acting : rf?.callingMinion;
     if (key === undefined || seatId === undefined) return;
@@ -13872,6 +14392,7 @@ export class VtesEngine implements EngineOps {
           minion: bearer,
           title: entry.grantsTitle,
           ...(entry.grantsTitleCity !== undefined ? { city: entry.grantsTitleCity } : {}),
+          card: af.card.instance.id,
         });
       }
       // The same omission as `putsInPlayOnSuccess` above, for the same
@@ -14061,7 +14582,8 @@ export class VtesEngine implements EngineOps {
     const names = which ? new Set([...listed].filter(which)) : listed;
     if (names.size === 0) return false;
     const s = getSeat(this.state, seat);
-    if (s.hand.some((c) => names.has(c.name))) return true;
+    // With a card that's set aside, or the window would say what it is.
+    if (handCards(s).some((c) => names.has(c.name))) return true;
     if (s.library.some((c) => names.has(c.name))) return true;
     for (const { entry, owner } of this.activeEntries()) {
       if (owner.seat !== seat) continue;
@@ -15158,6 +15680,11 @@ export class VtesEngine implements EngineOps {
    * the two (docs/after-resolution-design.md §2).
    */
   private finishAction(af: ActionFrame, success: boolean): void {
+    // The political action card that Charming Lobby chose and didn't play: "if
+    // the action is canceled or failed, the political action card stays in
+    // hand" [ANK 20220704]. Here, because a blocked action can still go on as
+    // if unblocked (Go-getter) until it's over.
+    this.returnSetAside(af.actingSeat, af.card?.params);
     // THE END OF THE ACTION: after every combat it caused and after the
     // after-resolution window [LSJ 20001120] [LSJ 20101021]. Every way out
     // of an action passes through here, which is why the tail lives here
@@ -15231,6 +15758,8 @@ export class VtesEngine implements EngineOps {
     for (const { entry, owner } of this.activeEntries()) {
       this.registry[entry.card.name]?.onActionEnded?.(entry, owner, this);
     }
+    // "…until the end of the action" (Kerrie).
+    this.turnCardsUp();
     // "Lock this vampire and the blocking minion, and queue a combat
     // between them" (Hedonism). Queued, not entered: the action it was
     // played into had to finish first, so this waits until the frame is
@@ -15260,6 +15789,199 @@ export class VtesEngine implements EngineOps {
     );
   }
 
+  // -- a referendum called through another card (Charming Lobby) -------------
+  // docs/laibon-design.md §2, K8
+
+  /** Put a card of the hand aside, face down. It stays part of the hand
+   *  (`handCount`, `handCards`), and nothing can play or take it. */
+  private setCardAside(seat: SeatState, cardId: CardInstanceId): void {
+    const at = seat.hand.findIndex((c) => c.id === cardId);
+    const [card] = at < 0 ? [] : seat.hand.splice(at, 1);
+    if (!card) throw new Error(`card not in hand: ${cardId}`);
+    seat.setAside = { card, at };
+    this.emit({ type: "CardSetAside", seat: seat.id });
+  }
+
+  /** The card that this play or action set aside goes back in its place,
+   *  unplayed. Nothing to do once it has been played. */
+  private returnSetAside(seatId: SeatId, params: Readonly<Record<string, string>> | undefined): void {
+    const seat = getSeat(this.state, seatId);
+    if (!seat.setAside || params?.[CALLS] !== CALLS_ASIDE + seat.setAside.card.id) return;
+    seat.hand = handCards(seat);
+    delete seat.setAside;
+    this.emit({ type: "SetAsideReturned", seat: seatId });
+  }
+
+  /** The context a minion's referendum choices are asked in. */
+  private callingContext(seat: SeatId, minion: MinionId): PlayContext {
+    return {
+      state: this.state,
+      seat,
+      turnSeat: this.turnSeat(),
+      window: "turn.minion",
+      action: this.action(),
+      blockAttempt: null,
+      inBlockAttempt: false,
+      combat: null,
+      pendingCard: null,
+      referendum: null,
+      registry: this.registry,
+      callingFor: minion,
+    };
+  }
+
+  /** The ways that `ctx.callingFor` can play this political action card
+   *  through another card's action. "Requirements and cost apply"
+   *  [ANK 20220704], and so does a limit on playing the card at all. */
+  private playsThrough(card: CardInstance, ctx: PlayContext): LegalOption[] {
+    const handler = this.registry[card.name];
+    if (!handler?.isPoliticalAction || this.handCardBar(card, ctx.seat)) return [];
+    return this.playsOf(handler, card, ctx).filter((o) => o.kind === "playCard" && !this.barOnPlay(handler, o));
+  }
+
+  /** The ways that `ctx.callingFor` can call the referendum of a card in
+   *  play, whoever controls it. */
+  private callsInPlay(ctx: PlayContext): Array<{ entry: PermanentInPlay; seat: SeatId; plays: LegalOption[] }> {
+    return this.activeEntries().flatMap(({ entry, owner }) => {
+      const plays = this.registry[entry.card.name]?.referendumOptions?.(entry, owner, ctx) ?? [];
+      return plays.length > 0 ? [{ entry, seat: entry.controller ?? owner.seat, plays }] : [];
+    });
+  }
+
+  /** What one of those ways costs, on top of the action's own cost. */
+  private callCost(o: LegalOption, minion: MinionId, seat: SeatId): { blood: number; pool: number } {
+    if (o.kind === "useEntryAction") return { blood: o.cost?.blood ?? 0, pool: o.cost?.pool ?? 0 };
+    if (o.kind !== "playCard") return { blood: 0, pool: 0 };
+    const version = playedVersion(this.handler(o.name), o.params);
+    const price = this.priceOf(
+      version,
+      o.mode,
+      o.params["variant"],
+      findMinion(this.state, minion),
+      null,
+      seat,
+      version.printedXBlood?.(o.mode, o.params) ?? 0,
+      false,
+      true,
+    );
+    return {
+      blood: price.blood + Number(o.params["xBlood"] ?? "0"),
+      pool: price.pool + Number(o.params["xPool"] ?? "0"),
+    };
+  }
+
+  /** `PlayContext.referendumsFor`: "a referendum listed on a political action
+   *  card in your hand … or allowed by an effect in play". Not a card stored
+   *  in play, which is only played "as if from hand" [ANK 20201029]. */
+  private referendumsFor(seat: SeatId, minion: MinionId): ReferendumCall[] {
+    const ctx = this.callingContext(seat, minion);
+    const out: ReferendumCall[] = [];
+    const add = (call: Omit<ReferendumCall, "cost">): void => {
+      const costs = call.plays.map((o) => this.callCost(o, minion, seat));
+      const cost = costs.reduce((a, b) => (b.blood + b.pool < a.blood + a.pool ? b : a), costs[0]!);
+      out.push({ ...call, cost });
+    };
+    const named = new Set<string>();
+    for (const card of getSeat(this.state, seat).hand) {
+      // Two copies of a card are one choice.
+      if (named.has(card.name)) continue;
+      named.add(card.name);
+      const plays = this.playsThrough(card, ctx);
+      if (plays.length > 0) add({ calls: CALLS_ASIDE + card.id, name: card.name, plays });
+    }
+    for (const c of this.callsInPlay(ctx)) {
+      add({ calls: CALLS_IN_PLAY + c.entry.card.id, name: c.entry.card.name, inPlayOf: c.seat, plays: c.plays });
+    }
+    return out;
+  }
+
+  /** The ways to call the referendum that this action chose, asked again as
+   *  the action succeeds. Null for an action that chose none, or whose card
+   *  has been played. None at all is "no referendum": the card can't be paid
+   *  for or isn't allowed any more (docs/laibon-design.md §5 question 20). */
+  private chosenPlays(af: ActionFrame): LegalOption[] | null {
+    const calls = af.card?.params[CALLS];
+    if (calls === undefined || af.referendumSource) return null;
+    const ctx = this.callingContext(af.actingSeat, af.acting);
+    const aside = getSeat(this.state, af.actingSeat).setAside?.card;
+    if (aside && calls === CALLS_ASIDE + aside.id) return this.playsThrough(aside, ctx);
+    return this.callsInPlay(ctx)
+      .filter((c) => calls === CALLS_IN_PLAY + c.entry.card.id)
+      .flatMap((c) => c.plays);
+  }
+
+  /**
+   * The action has succeeded, so the chosen card is played, or the effect in
+   * play is used. The card pays its own cost, which isn't the action's (no
+   * Ravnos Carnival) [LSJ 20091021], with X chosen now [LSJ 20100819], and is
+   * replaced. Nobody can cancel it as it's played [LSJ 20090113-3], so it has
+   * no as-played window.
+   */
+  private playChosen(af: ActionFrame, o: LegalOption): void {
+    const through = af.card!.instance.name;
+    const cost = this.callCost(o, af.acting, af.actingSeat);
+    if (o.kind === "useEntryAction") {
+      const entry = this.findPermanent(o.source);
+      this.registry[entry.card.name]?.noteReferendumCalled?.(entry);
+      af.referendumSource = { cardName: entry.card.name, cardInstanceId: o.source, fromCardInPlay: true, through };
+      this.payCallCost(af, cost);
+      return;
+    }
+    const seat = getSeat(this.state, af.actingSeat);
+    const card = seat.setAside?.card;
+    if (o.kind !== "playCard" || !card || card.id !== o.card) throw new Error(`${through}: no card set aside`);
+    delete seat.setAside;
+    const handler = this.handler(card.name);
+    const variant = o.params["variant"];
+    this.emit({
+      type: "CardPlayed",
+      cardId: card.id,
+      name: card.name,
+      seat: seat.id,
+      minion: af.acting,
+      mode: o.mode,
+      ...(variant !== undefined ? { variant } : {}),
+      ...(playedByHand(o.params) ? { byHand: true as const } : {}),
+      through,
+    });
+    this.noteCardPlayedInCombat(seat.id);
+    this.notifyCardPlayed(card, seat.id, {
+      mode: o.mode,
+      ...(variant !== undefined ? { variant } : {}),
+      minion: af.acting,
+    });
+    af.referendumSource = { cardName: card.name, cardInstanceId: card.id, through, params: { ...o.params } };
+    this.consumeOncePlayCostMods(handler, o.mode, variant, af.acting, seat.id, true);
+    this.payCallCost(af, cost);
+    const types = typesAsPlayed(this.state, handler.costTypes?.(o.mode, variant) ?? [], af.acting);
+    this.scheduleReplacement({
+      seat: seat.id,
+      cardId: card.id,
+      handler,
+      fromHand: true,
+      // It has no action of its own, as for any card that another one plays
+      // [LSJ 20080702-2].
+      noOwnAction: true,
+      delayedByAction: types.some((t) => af.delayReplaceTypes.includes(t)),
+      by: {
+        minion: af.acting,
+        acting: true,
+        types: [...types],
+        requires: [...(handler.requiresDisciplines?.(o.mode, variant) ?? [])],
+      },
+    });
+    // The referendum decides where a held card goes (a title, a Crusade), as
+    // when it's played itself. Every other one is burned now (p. 27).
+    if (!handler.holdsCardForReferendum) {
+      this.emit({ type: "CardBurned", cardId: card.id, name: card.name, seat: seat.id });
+    }
+  }
+
+  private payCallCost(af: ActionFrame, cost: { blood: number; pool: number }): void {
+    if (cost.blood > 0) this.emit({ type: "BloodBurned", minion: af.acting, amount: cost.blood });
+    if (cost.pool > 0) this.emit({ type: "PoolBurned", seat: af.actingSeat, amount: cost.pool });
+  }
+
   /**
    * A successful political action's referendum is coming. First the
    * impulse "if a political action is successful, BEFORE THE REFERENDUM"
@@ -15272,7 +15994,24 @@ export class VtesEngine implements EngineOps {
    * card for it. Measured at about one pass per player per game.
    */
   private beginReferendum(af: ActionFrame): boolean {
-    if (!this.referendumSourceOf(af)) return false;
+    // "That card is considered 'played' when the action reaches successful
+    // resolution" [ANK 20220704]: before the window below, because the
+    // referendum that's coming is that card's. With more than one way to play
+    // it, its Methuselah is asked, and `settle` takes that answer first.
+    const plays = this.chosenPlays(af);
+    if (plays?.length === 0) {
+      this.emit({ type: "ReferendumNotCalled", actionId: af.actionId, seat: af.actingSeat });
+      return false;
+    }
+    if (plays && plays.length > 1) {
+      this.raiseChoice({
+        seat: af.actingSeat,
+        cardName: af.card!.instance.name,
+        cardId: af.card!.instance.id,
+        key: CALL_VERSION,
+      });
+    } else if (plays) this.playChosen(af, plays[0]!);
+    else if (!this.referendumSourceOf(af)) return false;
     af.step = "beforeReferendum";
     cycleRewind(af.cycle);
     return true;
@@ -15298,12 +16037,18 @@ export class VtesEngine implements EngineOps {
    */
   private callReferendum(af: ActionFrame): boolean {
     const refSource = this.referendumSourceOf(af);
+    if (!refSource && af.card?.params[CALLS] !== undefined) {
+      // The card became unplayable while its version was being chosen.
+      this.emit({ type: "ReferendumNotCalled", actionId: af.actionId, seat: af.actingSeat });
+    }
     if (refSource) {
       const cardName = refSource.cardName;
       // A card played by hand calls its by-hand version's referendum. A
-      // card in play that calls one is always the built card.
-      const byHand = refSource.fromCardInPlay !== true && playedByHand(af.card?.params);
-      const version = byHand ? playedVersion(this.handler(cardName), af.card?.params) : this.handler(cardName);
+      // card in play that calls one is always the built card. One played
+      // through another card has its own play's params.
+      const params = refSource.through === undefined ? af.card?.params : refSource.params;
+      const byHand = refSource.fromCardInPlay !== true && playedByHand(params);
+      const version = byHand ? playedVersion(this.handler(cardName), params) : this.handler(cardName);
       this.emit({
         type: "ReferendumCalled",
         actionId: af.actionId,
@@ -15318,6 +16063,7 @@ export class VtesEngine implements EngineOps {
         cardInstanceId: refSource.cardInstanceId,
         variant: "political",
         ...(refSource.fromCardInPlay ? { fromCardInPlay: true } : {}),
+        ...(refSource.through !== undefined ? { calledThrough: refSource.through } : {}),
         ...(byHand ? { byHand: true as const } : {}),
         ...(this.handler(cardName)?.referendumRequiresTitle?.(refSource.fromCardInPlay === true)
           ? { requiresTitledCaller: true as const }
@@ -15352,11 +16098,25 @@ export class VtesEngine implements EngineOps {
         delete callerSeat.autoPassReferendum;
         refFrame.autoPass = true;
       }
+      // "The next referendum called by ANY VAMPIRE" (Charming Lobby), whoever
+      // controls it [PIB 20110719]. Not a blood hunt, which no vampire calls
+      // [TOM 19950921] and which never comes here. This referendum is also
+      // "the next" one for the caller's own grant above, so it uses up both:
+      // each names one referendum, and neither waits for another.
+      if (this.state.nextReferendumAutoPasses) {
+        this.emit({ type: "NextReferendumAutoPassSet", on: false });
+        refFrame.autoPass = true;
+      }
       this.state.frames.push(refFrame);
       af.step = "referendum";
       // A card may seed per-seat bonus votes for this referendum ("each
       // Malkavian gets +1 vote", p. 28) before polling begins.
       this.handler(cardName).referendumSetup?.(refFrame, this.state);
+      // …and what the card that called it adds (Charming Lobby).
+      if (refSource.through !== undefined && af.card) {
+        const calling = playedVersion(this.handler(refSource.through), af.card.params);
+        calling.callsReferendum?.(refFrame, af.card.mode, this);
+      }
       return true;
     }
     return false;
@@ -16920,7 +17680,7 @@ export class VtesEngine implements EngineOps {
       for (const o of plays) {
         if (o.kind !== "playCard") continue;
         const bearer = findMinion(this.state, o.params["target"] ?? o.minion ?? "");
-        if (bearer && handler.idleOn(bearer)) o.idle = true;
+        if (bearer && handler.idleOn(bearer, this.state)) o.idle = true;
       }
     }
     const cf = ctx.combat;
@@ -17034,20 +17794,9 @@ export class VtesEngine implements EngineOps {
         const cf = this.combatFrame();
         return cf ? this.aggravatedStrikeDamage(cf, from) : 0;
       },
+      ...(window === "turn.minion" ? { referendumsFor: (m: MinionId) => this.referendumsFor(seat, m) } : {}),
     };
     const options: LegalOption[] = [];
-    // "No more BOONS can be put in play" (Blood Trade) — a bar on a printed
-    // KEYWORD rather than on a card, so it belongs at the one place every
-    // card type's play options come from rather than in each type's
-    // enumerator (docs/blood-and-gear-design.md §5).
-    const boonsBarred = this.state.seats.some((s) =>
-      s.permanents.some((p) => p.statics.barsBoons),
-    );
-    // "That card cannot be played again this turn" (Dark Influences) — by
-    // NAME and for everyone, here for the same reason as the boon bar.
-    // docs/out-of-turn-cancels-design.md §4
-    const turnFrame = this.state.frames[0];
-    const barred = turnFrame?.kind === "turn" ? (turnFrame.barredNames ?? []) : [];
     // Each hand card's refusals go to that card (§4.6.1). A card asked
     // with no reason recorded is `other`, so "no handler" needs no record.
     const sink = this.refusals;
@@ -17055,17 +17804,9 @@ export class VtesEngine implements EngineOps {
       sink?.asked(card.id);
       const handler = this.registry[card.name];
       if (!handler) continue;
-      if (barred.includes(card.name)) {
-        sink?.record(card.id, { code: "barred", detail: "cannot be played again this turn" });
-        continue;
-      }
-      if (boonsBarred && (handler.cardKeywords?.() ?? []).includes("boon")) {
-        sink?.record(card.id, { code: "barred", detail: "no more boons" });
-        continue;
-      }
-      const spent = this.printedPlayLimit(handler, seat);
-      if (spent) {
-        sink?.record(card.id, { code: "limit", detail: spent });
+      const refusal = this.handCardBar(card, seat);
+      if (refusal) {
+        sink?.record(card.id, refusal);
         continue;
       }
       if (sink) ctx.refuse = (r) => sink.record(card.id, r);
@@ -17110,7 +17851,7 @@ export class VtesEngine implements EngineOps {
       for (const c of entry.stored ?? []) {
         const handler = this.registry[c.name];
         if (!handler) continue;
-        if (barred.includes(c.name) || this.printedPlayLimit(handler, seat)) continue;
+        if (this.barredThisTurn(c.name) || this.printedPlayLimit(handler, seat)) continue;
         for (const opt of this.playsOf(handler, c, ctx)) {
           if (opt.kind !== "playCard") continue;
           // Only a card in hand can be played by hand; a stored card is
@@ -17128,6 +17869,32 @@ export class VtesEngine implements EngineOps {
       }
     }
     return this.notAfterModifiersClosed(ctx, options);
+  }
+
+  /** "That card cannot be played again this turn" (Dark Influences): by NAME
+   *  and for everyone. docs/out-of-turn-cancels-design.md §4 */
+  private barredThisTurn(name: string): boolean {
+    const turn = this.state.frames[0];
+    return turn?.kind === "turn" && (turn.barredNames ?? []).includes(name);
+  }
+
+  /** Why this hand card can't be played by anybody of `seat` now, whatever
+   *  its own conditions, or null. The bars that belong at the one place every
+   *  card type's plays come from, and at the other: a card that Charming
+   *  Lobby plays. */
+  private handCardBar(card: CardInstance, seat: SeatId): Refusal | null {
+    const handler = this.handler(card.name);
+    if (this.barredThisTurn(card.name)) return { code: "barred", detail: "cannot be played again this turn" };
+    // "No more BOONS can be put in play" (Blood Trade) — a bar on a printed
+    // KEYWORD rather than on a card (docs/blood-and-gear-design.md §5).
+    if (
+      (handler.cardKeywords?.() ?? []).includes("boon") &&
+      this.state.seats.some((s) => s.permanents.some((p) => p.statics.barsBoons))
+    ) {
+      return { code: "barred", detail: "no more boons" };
+    }
+    const spent = this.printedPlayLimit(handler, seat);
+    return spent ? { code: "limit", detail: spent } : null;
   }
 
   /**
@@ -17305,7 +18072,7 @@ export class VtesEngine implements EngineOps {
             if (o.kind !== "useAbility" || !o.setsRange) return o;
             const mine = findMinion(this.state, cf.acting)?.attached.some((p) => p.card.id === o.source);
             const side = mine ? "acting" : "opposing";
-            return { ...o, setsRange: { ...o.setsRange, rangedStrikeAvailable: this.hasRangedStrike(cf[side], side, cf) } };
+            return { ...o, setsRange: { ...o.setsRange, ...this.reachOf(cf, side) } };
           }),
         ]);
       }
@@ -17345,11 +18112,7 @@ export class VtesEngine implements EngineOps {
               // Whether opening or closing helps this minion depends on
               // what it is holding, and the card's reach is not on the
               // permanent — so the engine says.
-              rangedStrikeAvailable: this.hasRangedStrike(
-                cf.awaiting === "acting" ? cf.acting : cf.opposing,
-                cf.awaiting,
-                cf,
-              ),
+              ...this.reachOf(cf, cf.awaiting),
             });
           }
         }
@@ -17365,7 +18128,7 @@ export class VtesEngine implements EngineOps {
               id: "maneuver:blood",
               kind: "useManeuver",
               label: `Maneuver: burn ${sold.blood} blood (${sold.name})`,
-              rangedStrikeAvailable: this.hasRangedStrike(cf[cf.awaiting], cf.awaiting, cf),
+              ...this.reachOf(cf, cf.awaiting),
               blood: sold.blood,
             });
           }
@@ -17606,7 +18369,10 @@ export class VtesEngine implements EngineOps {
           options.map((o) => {
             if (o.kind !== "useAbility") return o;
             const h = this.handler(this.findEntry(o.source)?.card.name ?? "");
-            return h?.weaponProfile?.ranged || (h?.ownStrike !== undefined && ownStrikeRanged(h.ownStrike))
+            // Of Kerrie's two strikes, only the second reaches.
+            const ranged =
+              o.params["version"] === "alternate" ? h?.weaponStrike?.alternate?.ranged : h?.weaponProfile?.ranged;
+            return ranged || (h?.ownStrike !== undefined && ownStrikeRanged(h.ownStrike))
               ? { ...o, strikeReaches: true }
               : o;
           }),
@@ -18740,6 +19506,7 @@ export class VtesEngine implements EngineOps {
     // fires. docs/hand-play-design.md §14.17.4
     if (victim && immuneToDamage(this.state, victim, pd.source, pd)) {
       this.emit({ type: "DamageImmune", minion: pd.minion, amount: pd.amount, source: pd.source });
+      this.backfireWeapons(cf, pd);
       return false;
     }
     // "Prevent all damage from the opposing minion's strikes this round"
@@ -18760,6 +19527,7 @@ export class VtesEngine implements EngineOps {
             ? ("opposing" as const)
             : null;
     if (srcSide && cf.preventAllFrom[srcSide]) {
+      this.backfireWeapons(cf, pd);
       this.lowerDamage(cf, pd, pd.amount, cf.preventAllFromBy?.[srcSide] ?? []);
       return true;
     }
@@ -18827,7 +19595,33 @@ export class VtesEngine implements EngineOps {
       aggravated: resolved.aggravated,
     });
     cf.pendingDamage.push(resolved);
+    this.backfireWeapons(cf, resolved);
     return true;
+  }
+
+  /**
+   * "If the opposing minion inflicts any damage on this minion at LONG RANGE
+   * (EVEN IF IT IS PREVENTED), this weapon is burned and the bearer takes 2
+   * aggravated (non-strike) damage" (Improvised Flamethrower), one trigger for
+   * each copy. Asked as damage is inflicted, before any prevention, and also
+   * where damage is ignored: "even if it is prevented or ignored"
+   * [LSJ 20040802].
+   *
+   * Only the opposing minion's OWN damage: a retainer is the source of its
+   * damage [ANK 20180612], and environmental damage has none (owner,
+   * docs/laibon-design.md §5 question 16). The 2 is nobody's strike and nobody's
+   * damage, so it triggers nothing here. docs/laibon-design.md §2, K5
+   */
+  private backfireWeapons(cf: CombatFrame, pd: PendingDamage): void {
+    if (cf.range !== "long" || pd.amount <= 0 || pd.fromRetainer) return;
+    const foe = pd.minion === cf.acting ? cf.opposing : pd.minion === cf.opposing ? cf.acting : null;
+    if (foe === null || pd.source !== foe) return;
+    for (const p of [...(findMinion(this.state, pd.minion)?.attached ?? [])]) {
+      const hurt = p.statics.backfiresAtLongRange;
+      if (!hurt) continue;
+      this.burnPermanent(p.card.id);
+      this.pushPendingDamage(cf, { minion: pd.minion, amount: hurt.amount, source: null, aggravated: true });
+    }
   }
 
   /**
@@ -20189,6 +20983,13 @@ export class VtesEngine implements EngineOps {
       }
     }
     const variant = option.params["variant"];
+    // A play that brings in another card of the hand (`playFromHandChoices`,
+    // whose params name the card and its version) announces it by name now
+    // [LSJ 20100130]. One from an ash heap isn't in the hand, and is public.
+    const playsCard =
+      option.params["fmode"] === undefined
+        ? undefined
+        : seat.hand.find((c) => c.id === option.params["from"])?.name;
     this.emit({
       type: "CardPlayed",
       cardId: card.id,
@@ -20200,7 +21001,13 @@ export class VtesEngine implements EngineOps {
       // [val] each action" reads it (docs/hand-play-design.md §9.5 answer 7).
       ...(variant !== undefined ? { variant } : {}),
       ...(playedByHand(option.params) ? { byHand: true as const } : {}),
+      ...(playsCard !== undefined ? { playsCard } : {}),
     });
+    // "That card must be announced and in hand when Charming Lobby is played,
+    // BEFORE IT IS REPLACED … it can be kept apart face down" [ANK 20220704]:
+    // now, so the card that replaces this one can't be the one chosen.
+    const calls = option.params[CALLS];
+    if (calls?.startsWith(CALLS_ASIDE)) this.setCardAside(seat, calls.slice(CALLS_ASIDE.length));
     this.noteCardPlayedInCombat(seat.id);
     this.notifyCardPlayed(card, seat.id, {
       mode: option.mode,
@@ -20408,6 +21215,7 @@ export class VtesEngine implements EngineOps {
       minion: option.minion,
       mode: option.mode,
       params: option.params,
+      ...(playsCard !== undefined ? { playsCard } : {}),
       asAction,
       isMaster,
       // docs/out-of-turn-cancels-design.md §2
@@ -20581,7 +21389,7 @@ export class VtesEngine implements EngineOps {
     const known = new Set(this.state.knowledge?.[seat] ?? []);
     const cards = this.state.seats
       .filter((s) => s.id !== seat && !s.ousted)
-      .flatMap((s) => s.hand.map((c) => c.id))
+      .flatMap((s) => handCards(s).map((c) => c.id))
       .filter((id) => !known.has(id));
     if (cards.length > 0) this.emit({ type: "CardsRevealed", to: seat, cards });
   }
@@ -20661,7 +21469,7 @@ export class VtesEngine implements EngineOps {
   ): void {
     const seat = getSeat(this.state, seatId);
     if (seat.ousted) return;
-    if (seat.hand.length <= handSizeOf(this.state, seatId)) return;
+    if (handCount(this.state, seatId) <= handSizeOf(this.state, seatId)) return;
     // One question per seat at a time: answering it re-asks while the hand
     // is still over, so a second frame raised before the first is answered
     // would ask for a discard the hand no longer owes.
@@ -20840,6 +21648,15 @@ export class VtesEngine implements EngineOps {
         },
       ];
     }
+    if (frame.key === CALL_VERSION) {
+      const af = this.action();
+      return ((af && this.chosenPlays(af)) ?? []).map((o) => ({
+        id: `choice:${frame.cardName}:${frame.cardId}:${CALL_VERSION}:${o.id}`,
+        kind: "answerChoice" as const,
+        label: `${frame.cardName}: ${o.label}`,
+        params: { play: o.id, ...(o.kind === "playCard" ? o.params : {}) },
+      }));
+    }
     if (frame.key === HAND_SIZE_DOWN || frame.key === REPLACE_EXTRA_DISCARD) {
       const what =
         frame.key === HAND_SIZE_DOWN ? "Discard down to hand size" : `${frame.cardName}: discard`;
@@ -20931,6 +21748,20 @@ export class VtesEngine implements EngineOps {
         params: { answer: "yield" },
       });
       return out;
+    }
+    // Which of the oldest vampires a kholo moves to. Asked of the board as it
+    // is now, so with nobody left the question goes away and the sweep looks
+    // again.
+    if (frame.key === TITLE_MOVE) {
+      const card = this.findEntry(frame.cardId);
+      const goes = card ? this.titleCardGoesTo(card, this.bearerOf(frame.cardId)) : null;
+      return (goes?.to ?? []).map((m) => ({
+        id: `choice:${frame.cardName}:${frame.cardId}:${TITLE_MOVE}:${m.id}`,
+        kind: "answerChoice" as const,
+        label: `${frame.cardName}: move it to ${m.name} (${m.controller})`,
+        // "Helps": a bot prefers its own vampire.
+        params: { minion: m.id, helps: "1" },
+      }));
     }
     // Diablerie's older-victim Discipline gain (p. 34) — engine-owned for
     // the same reason as the discard-down: it is a RULE, not a card, and
@@ -21126,6 +21957,12 @@ export class VtesEngine implements EngineOps {
       if (card) this.discardFromHand(frame.seat, card, false);
       return;
     }
+    if (frame.key === CALL_VERSION) {
+      const af = this.action();
+      const play = af ? this.chosenPlays(af)?.find((o) => o.id === option.params["play"]) : undefined;
+      if (af && play) this.playChosen(af, play);
+      return;
+    }
     if (frame.key === HAND_SIZE_DOWN) {
       const card = option.params["card"];
       if (card) this.discardFromHand(frame.seat, card, false);
@@ -21194,7 +22031,7 @@ export class VtesEngine implements EngineOps {
           cardId: held.card.id,
           name: held.card.name,
         });
-        const stacked = held.minion ? held.minion.attached : [];
+        const stacked = held.minion ? [...held.minion.attached, ...(held.minion.turnedDown ?? [])] : [];
         for (const p of stacked) {
           if (p.card.id === held.card.id || (held.minion && isOwnCard(held.minion, p.card.id))) continue;
           this.toAshHeap(p.owner ?? frame.seat, p.card);
@@ -21221,7 +22058,15 @@ export class VtesEngine implements EngineOps {
         this.emit({ type: "BloodBurned", minion: m.id, amount: titleContestBloodCost(this.state, m) });
         return;
       }
-      this.emit({ type: "TitleYielded", minion: m.id, title: m.titleContest.title });
+      this.yieldTitle(m);
+      return;
+    }
+    if (frame.key === TITLE_MOVE) {
+      const card = this.findEntry(frame.cardId);
+      const bearer = this.bearerOf(frame.cardId);
+      const goes = card ? this.titleCardGoesTo(card, bearer) : null;
+      const to = goes?.to.find((m) => m.id === option.params["minion"]);
+      if (card && goes && to) this.giveTitleCard(card, bearer, to, goes.because);
       return;
     }
     if (frame.key === DIABLERIE_DISCIPLINE) {

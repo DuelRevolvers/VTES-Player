@@ -27,7 +27,7 @@ import type {
   SeatId,
   VampireTitle,
 } from "../engine/index.ts";
-import { isFaceDown, isOwnCard } from "../engine/index.ts";
+import { OUST_POOL, isFaceDown, isOwnCard } from "../engine/index.ts";
 import { PLACEHOLDER, sightOf } from "../engine/wire.ts";
 
 /** How important a line is — the log dims the routine bookkeeping. */
@@ -414,7 +414,9 @@ function sentence(ev: GameEvent, state: GameState): LogLine | null {
                     // the game saying the least of any of them; the card
                     // now travels on the event.
                     ev.cardName
-                    ? `takes the ${ev.cardName} action${at}${ev.playsCard ? ` with ${ev.playsCard}` : ""}`
+                    ? `takes the ${ev.cardName} action${at}${ev.playsCard ? ` with ${ev.playsCard}` : ""}${
+                        ev.callsReferendumOf ? ` to call the referendum of ${ev.callsReferendumOf}` : ""
+                      }`
                     : `takes an action${at}`;
       return { text: `${who} ${kind}.`, weight: "major" };
     }
@@ -434,7 +436,7 @@ function sentence(ev: GameEvent, state: GameState): LogLine | null {
       return {
         text: `${ev.minion ? M(ev.minion) : ev.seat} plays ${ev.name}${
           ev.mode === "superior" ? " (superior)" : ""
-        }${ev.byHand ? " by hand" : ""}.`,
+        }${ev.byHand ? " by hand" : ""}${ev.playsCard ? `, naming ${ev.playsCard}` : ""}${ev.through ? ` with ${ev.through}` : ""}.`,
         weight: "normal",
       };
     case "CardCanceled":
@@ -807,8 +809,14 @@ function sentence(ev: GameEvent, state: GameState): LogLine | null {
       return { text: `${ev.name} is ${ev.removed ? "removed from the game" : "burned"}.`, weight: "normal" };
     case "CardRemovedFromGame":
       return { text: `${ev.name} is removed from the game.`, weight: "normal" };
-    case "PermanentMoved":
-      return { text: `${inPlayName(state, ev.cardId)} moves to ${M(ev.to)}.`, weight: "normal" };
+    case "PermanentMoved": {
+      const card = inPlayName(state, ev.cardId);
+      if (ev.because === undefined) return { text: `${card} moves to ${M(ev.to)}.`, weight: "normal" };
+      // A kholo moves by itself, so its line says why.
+      const from = ev.from === undefined ? "" : ` from ${M(ev.from)}`;
+      const why = ev.because === "older" ? "who is older and has no title" : "because its bearer can't have it now";
+      return { text: `${card} moves${from} to ${M(ev.to)}, ${why}.`, weight: "normal" };
+    }
     case "PermanentSetAside":
       // Held only until its card's question is answered: that answer is the
       // next line about it, "moves to" or "is burned".
@@ -818,6 +826,15 @@ function sentence(ev: GameEvent, state: GameState): LogLine | null {
         text: `${inPlayName(state, ev.cardId)} moves from ${M(ev.from)} to ${M(ev.to)}.`,
         weight: "normal",
       };
+    case "CardTurnedDown":
+      return {
+        text: `${ev.name} on ${m(ev.minion)} is turned face down: it's out of play until ${ev.contest ? "its title is no longer contested" : "the end of the action"}.`,
+        weight: "normal",
+      };
+    case "CardTurnedUp":
+      return ev.minion === null
+        ? null
+        : { text: `${ev.name} on ${m(ev.minion)} is turned face up, back in play.`, weight: "normal" };
     case "TrophyAwarded":
       return { text: `${inPlayName(state, ev.cardId)} is awarded to ${M(ev.to)}.`, weight: "major" };
 
@@ -895,7 +912,10 @@ function sentence(ev: GameEvent, state: GameState): LogLine | null {
       };
     case "CardDiscarded":
       // Face up in the ash heap (p. 16), so the log's own record names it.
-      return { text: `${ev.seat} discards ${publicCard(state, ev.cardId)?.name ?? "a card"}.`, weight: "minor" };
+      return {
+        text: `${ev.seat} ${ev.burned ? "burns" : "discards"} ${publicCard(state, ev.cardId)?.name ?? "a card"}${ev.burned ? " from their hand" : ""}.`,
+        weight: "minor",
+      };
     case "CryptCardDrawn":
       return { text: `${ev.seat} draws a vampire from their crypt.`, weight: "minor" };
     case "CryptCardSearched":
@@ -1017,7 +1037,7 @@ function sentence(ev: GameEvent, state: GameState): LogLine | null {
       return {
         text:
           `${ev.seat} casts ${plural(ev.count, ev.ballot ? "ballot" : "vote")} ` +
-          `${ev.inFavor ? "for" : "against"}.${blockSays(ev.block)}`,
+          `${ev.inFavor ? "for" : "against"}${ev.ignored ? `, but the tally ignores ${ev.count === 1 ? "it" : "them"}` : ""}.${blockSays(ev.block)}`,
         weight: "normal",
       };
     case "VampireAbstained":
@@ -1101,6 +1121,24 @@ function sentence(ev: GameEvent, state: GameState): LogLine | null {
             ? `${ev.seat} owes ${ev.debt} pool to the blood bank.`
             : `${ev.seat} has repaid their debt.`,
         weight: "normal",
+      };
+    case "NextOustPoolSet":
+      // Used up, it needs no line: the payout has its own.
+      return ev.amount === null
+        ? null
+        : { text: `The next predator paid for an oust gains ${ev.amount} pool, instead of ${OUST_POOL}.`, weight: "major" };
+    case "NextReferendumAutoPassSet":
+      return ev.on
+        ? { text: "The next referendum that any vampire calls passes automatically.", weight: "major" }
+        : { text: "This referendum passes automatically.", weight: "major" };
+    case "CardSetAside":
+      return { text: `${ev.seat} sets a political action card aside, face down.`, weight: "normal" };
+    case "SetAsideReturned":
+      return { text: `${ev.seat} takes the card set aside back into their hand.`, weight: "normal" };
+    case "ReferendumNotCalled":
+      return {
+        text: "No referendum is called: the one chosen can't be paid for, or isn't allowed any more.",
+        weight: "major",
       };
 
     default: {

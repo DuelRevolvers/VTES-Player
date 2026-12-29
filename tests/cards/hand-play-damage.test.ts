@@ -168,8 +168,8 @@ describe("the reader stores the damage a card prints outside a strike", () => {
     expect(registryFor(state, testRegistry)[d.name]?.permanentStatics?.combatRoundDamage).toEqual({ amount: 1, ranged: true });
   });
 
-  it("NEGATIVE: Elephant Guardian and Petaniqua stay refused, for damage in a combat", () => {
-    for (const name of ["Elephant Guardian", "Petaniqua (G4)"]) {
+  it("NEGATIVE: Hatch the Viper and Petaniqua stay refused, for damage in a combat", () => {
+    for (const name of ["Hatch the Viper", "Petaniqua (G4)"]) {
       expect(refusal(card(name))).toMatch(/^damage in a combat outside a strike has no tool yet: /);
     }
   });

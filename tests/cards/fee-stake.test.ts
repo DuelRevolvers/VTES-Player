@@ -62,6 +62,9 @@ describe("the title it grants", () => {
     const v1 = find(state, "V1")!;
     expect(v1.title).toBe("baron");
     expect(v1.titleCity).toBe("Boston");
+    // The card stands for the title, so gaining it doesn't burn the card
+    // (p. 43, "Title").
+    expect(v1.attached.map((p) => p.card.id)).toEqual(["fs"]);
   });
 
   it("the clan clause is on the three cards that print it, and reads the CALLER", () => {

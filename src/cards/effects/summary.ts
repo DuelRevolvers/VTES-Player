@@ -30,6 +30,7 @@
  */
 
 import type { PlayEffect, PlayEffectTag } from "../../engine/options.ts";
+import { TITLE_VOTES } from "../../engine/state.ts";
 import type { ConditionalStatic, PermanentStatics } from "../../engine/state.ts";
 import type { CardSpec, EffectPrimitive } from "./spec.ts";
 
@@ -177,6 +178,7 @@ export const EFFECT_TAGS: Record<EffectPrimitive["kind"], PlayEffectTag | null> 
 
   // Hurting a minion.
   aimRider: "damage",
+  burnHandForStrength: "strengthForCards",
   // Ammo is a damage effect on four of the five cards; Caseless Rounds
   // buys an extra strike instead, but the tag names the family's usual
   // shape, the way `strikeDamage` does.
@@ -254,6 +256,7 @@ export const EFFECT_TAGS: Record<EffectPrimitive["kind"], PlayEffectTag | null> 
   // Politics.
   autoPassReferendum: "votes",
   autoPassNextOnPass: "votes",
+  callChosenReferendum: "votes",
   autoPassNextNow: "votes",
   burnCallerOnFail: "poolDrain",
   payVotedForOnly: "poolGain",
@@ -261,6 +264,9 @@ export const EFFECT_TAGS: Record<EffectPrimitive["kind"], PlayEffectTag | null> 
   burnPoolVotedForOnPass: "poolDrain",
   mirrorPoolLossToCaller: "poolDrain",
   attachFromAshHeapOnPass: "votes",
+  putInPlayOnNarrowPass: "votes",
+  // How many is the title's, in `summarisePermanent`.
+  takeSoughtTitle: "votes",
   forceAbstain: "votes",
   changeVotes: "votes",
   modifyAllVotes: "votes",
@@ -361,6 +367,7 @@ export const EFFECT_TAGS: Record<EffectPrimitive["kind"], PlayEffectTag | null> 
   refAttachToChosen: "board",
   refPutInPlay: "board",
   refPutInPlayOnSeats: "board",
+  refNextOustPool: "poolGain",
   refSeatCounters: "damage",
   // Cards back from the ash heap: no "cards" currency, so `board`.
   refAshHeapToLibrary: "board",
@@ -518,7 +525,7 @@ const PERMANENT_TAGS: Record<string, PlayEffectTag | PlayEffectTag[]> = {
  *  units", which the reader must not treat as nothing. */
 function amountOf(p: EffectPrimitive): number | undefined {
   const o = p as unknown as Record<string, unknown>;
-  for (const key of ["amount", "base", "value", "bonus", "count"]) {
+  for (const key of ["amount", "base", "value", "bonus", "count", "strengthEach"]) {
     const v = o[key];
     if (typeof v === "number") return v;
   }
@@ -611,6 +618,9 @@ export function summarisePermanent(spec: CardSpec): PlayEffect[] {
     const tag = STATIC_TAGS[key as keyof PermanentStatics];
     if (tag) add(byTag, tag, typeof v === "number" ? v : undefined);
   }
+  // The votes of the title that the card is (Guruhi Kholo).
+  const sought = statics["titleSeeks"] as PermanentStatics["titleSeeks"];
+  if (sought) add(byTag, "votes", TITLE_VOTES[sought.title]);
   // "This Malkavian gets +1 bleed" (Childling Muse): its condition is the
   // vampire the card was made for, so it's worth what a flat bonus is.
   for (const c of (statics["conditional"] ?? []) as ConditionalStatic[]) {

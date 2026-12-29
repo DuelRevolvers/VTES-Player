@@ -1936,6 +1936,27 @@ export function fourSeatGame(seed: number): GameState {
     "Jungle Hunting Ground",
     "Reliquary: Biague",
     "Reliquary: Akunanse Remains",
+    // Bundle K, wave K5: weapons, a retainer, and combat cards.
+    "Elephant Guardian",
+    "Kerrie",
+    "Disguised Weapon",
+    "Improvised Flamethrower",
+    "Riposte",
+    "The Death of My Conscience",
+    "Rowan Ring",
+    // Bundle K, wave K6: referendums.
+    "Awe",
+    "Overseer",
+    "King's Favor",
+    "Political Flux",
+    "Rumors of Gehenna",
+    // Bundle K, wave K7: the kholo titles.
+    "Akunanse Kholo",
+    "Guruhi Kholo",
+    "Ishtarri Kholo",
+    "Osebo Kholo",
+    // Bundle K, wave K8: a card that calls another card's referendum.
+    "Charming Lobby",
   ];
   const seats = ["A", "B", "C", "D"].map((id, i) => {
     const cards: CardInstance[] = [];

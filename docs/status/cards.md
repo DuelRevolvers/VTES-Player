@@ -4,11 +4,11 @@ What's next for building cards. Update this file in place. The history of each w
 
 ## Next
 
-**Bundle K, the four Laibon decks, is being built** (`docs/laibon-design.md`). Waves K1 to K4 are done (December 26, 2026), and §8 says what each built. K5 is next. The four decks can't be a fuzz table until all of them are whole. The owner asked for the rest of the precons, 18 decks in six bundles, in the order in `docs/precon-bundles-plan.md` §6.
+**Bundle L, three Heirs to the Blood decks, is next, but it's on hold:** Salubri antitribu, Samedi, and Gargoyles. The owner stopped its waves on December 29, 2026, so don't start one until they say so. The owner asked for the rest of the precons, 18 decks in six bundles, in the order in `docs/precon-bundles-plan.md` §6.
 
-Bundles A to J are finished. Bundle J, the two Red List decks, was the last (December 26, 2026; `docs/red-list-design.md` §8). Both decks are whole. Bundle H, Anarchs, built the merge of a base and an advanced vampire (§8.8), so an advanced vampire can now join the pool when its own text and its `[MERGED]` line are built.
+Bundles A to K are finished. Bundle K, the four Laibon decks, was the last (December 29, 2026; `docs/laibon-design.md` §8). All four decks are whole. Bundle H, Anarchs, built the merge of a base and an advanced vampire (§8.8), so an advanced vampire can now join the pool when its own text and its `[MERGED]` line are built.
 
-One known engine gap needs a design: some hand size changes don't make anyone draw or discard, such as a vampire with a "while ready" bonus going to torpor or burning (Christanius Lionel, Carmelita Neillson, Nangila Were). Seed 28 of the Sabbat clans fuzz table fails for this reason, so that table leaves it out (`docs/held-hand-size-design.md` §9).
+One known engine gap needs a design: some hand size changes don't make anyone draw or discard, such as a vampire with a "while ready" bonus going to torpor or burning (Christanius Lionel, Carmelita Neillson, Nangila Were). Seed 28 of the Sabbat clans fuzz table fails for this reason, so that table leaves it out. So does seed 4 of `LAIBON`, from Nangila Were. Building more cards changes the games, so other seeds can meet the gap later (`docs/held-hand-size-design.md` §9).
 
 The prisci vote as one block of 3, decided by their ballots (`docs/ballots-design.md` §2).
 
@@ -40,11 +40,18 @@ Nothing.
 - Monstrous Form and Touch of Valeren played in combat cost nothing, and the card ends in no zone, because `compileActionOrCombat` leaves `isActionCard` true. Neither has a by-hand version until this is fixed (`misfiled` in `src/cards/effects/byhand.ts`).
 - Break the Bonds loses its [ani] +1 bleed when it is also played with [obf] or [pre]. With [pre] and another Discipline, it is not offered while your uncontrolled region is empty.
 - Contesting a built title card, such as Regent or a Praxis Seizure, seems to cost 1 pool instead of 1 blood from the vampire (p. 18). Found by reading the code, and not confirmed by a test (`docs/laibon-design.md` §7).
+- A title card that wins its contest comes back without its city, so a later prince of that city doesn't contest it. `turnContestedDown` in `src/engine/engine.ts` doesn't save the city. Confirmed by a test in the K6 review, and older than K6.
+- When a Methuselah is ousted, the master cards that they control on other Methuselahs' minions stay in play, though they should leave the game (pp. 10 and 37). Shown with Haven Uncovered in the K7 review, and older than K7.
+- A vampire that can't play reaction cards seems to be offered the ones played as a referendum fails (Political Backlash), because that window in `src/cards/effects/compile.ts` doesn't read `reactionsBarred`. K7 fixed the polling step. Found by reading the code, and not confirmed by a test.
+- After Yawp Court's combat, the referendum is called even if the acting vampire is in torpor. None should be [LSJ 20060902]. Confirmed by a test in the K8 review, and older than K8.
+- Bureaucratic Overload doesn't tax a political action that a card in play grants. The card has no rulings. Found in the K8 review, and older than K8.
+- One bot decision can list the same action's options again and again: Harass about 214 times, with 2.17 million options built for 10,130 offered. The slowest position found took about 220 seconds. General fuzz seeds 4 and 88 meet it, so `npm run check` takes about 19 minutes. Older than K8.
 - Szlachta Bodyguard's burn is offered during a block attempt, which [ANK 20260316] forbids.
 - Tranquility Shield doesn't cancel the strength from Rage of Apedemak. From the code, the hand size stays too.
 - The Louvre, Paris can lock a minion that is attempting to block, and the attempt goes on, though it should fail [LSJ 20010702]. Found by reading the code, and not confirmed by a test.
 - Effects on "cards that require" a Discipline miss Hide the Mind and The Platinum Protocol, because their `requiresDisciplines` is empty. Filling it changes their costs and bars.
 - Bots choose between a card's basic and superior at random when both cost the same (Rage of Apedemak, the Devil-Channels).
+- A vampire in torpor that moves to the uncontrolled region and is influenced out again is still in torpor, because `VampireEnteredPlay` doesn't clear `inTorpor` or Rowan Ring's mark. Shown with emitted events, not with a card. Pit of Contemplation looks able to cause it.
 
 Older ones are in `docs/anarchs-design.md` §7.
 

@@ -4,7 +4,7 @@
  * data; compileSpec() turns it into the engine's CardHandler.
  */
 
-import type { ActionKind, AshRevive, DelayedDrawCondition, HandDamage, HandUnblockedIf, ConditionalStatic, DisciplineLevel, MergedLevel, OutcomeCondition, OwnStrike, PermanentAura, PermanentCostSource, PermanentCounterSink, PermanentStatics, PlayCostCardType, PlayCostMod, Sect, VampireTitle } from "../../engine/index.ts";
+import type { ActionKind, AlternateStrike, AshRevive, DelayedDrawCondition, HandDamage, HandUnblockedIf, ConditionalStatic, DisciplineLevel, MergedLevel, OutcomeCondition, OwnStrike, PermanentAura, PermanentCostSource, PermanentCounterSink, PermanentStatics, PlayCostCardType, PlayCostMod, Sect, VampireTitle } from "../../engine/index.ts";
 
 /**
  * Which cards in hand a `playFromHand` effect may bring into play, and on
@@ -149,8 +149,12 @@ export type EffectPrimitive =
   /** "This vampire gets +N votes" during the polling step (p. 28).
    *  `direction` for the card that prints one — "+3 votes AGAINST the
    *  referendum" (Protected District) is a defensive card and cannot be
-   *  cast for. Omitted is the ordinary case: the seat aims the votes. */
-  | { kind: "modifyVotes"; amount: number; direction?: "for" | "against" }
+   *  cast for. Omitted is the ordinary case: the seat aims the votes.
+   *
+   *  `perBlood`: a card whose printed cost is X blood gives `amount` + X ×
+   *  `perBlood` votes ("+X+1" and "+2X+1", Awe). One option for each X, 0
+   *  included [LSJ 20030502]. X is part of the price (`printedXBlood`). */
+  | { kind: "modifyVotes"; amount: number; perBlood?: number; direction?: "for" | "against" }
   /** "Vampires who do not follow the Path of \<x\> get −1 vote" (Absolute
    *  Tyranny superior) — a modifier on EVERY vampire's vote count for this
    *  referendum, not a bonus to the player. `exceptPath` names the Path
@@ -479,6 +483,14 @@ export type EffectPrimitive =
    *  control calls passes automatically" (Malkavian Rider Clause) —
    *  played during POLLING, so it has to wait for the tally. */
   | { kind: "autoPassNextOnPass"; thisTurnOnly?: boolean }
+  /** "This vampire calls a referendum listed on a political action card in
+   *  your hand (play that card) or allowed by an effect in play" (Charming
+   *  Lobby). On an action card: it makes the action a +1 stealth political
+   *  action. `votes`: "this vampire gains N votes in that first referendum".
+   *  `nextPasses`: "if the referendum passes, then the next referendum called
+   *  by any vampire thereafter passes automatically".
+   *  docs/laibon-design.md §2, K8 */
+  | { kind: "callChosenReferendum"; votes?: number; nextPasses?: true }
   /** "The next referendum a vampire you control calls this turn passes
    *  automatically" (Cryptic Rider) — played in the after-resolution
    *  window of a referendum that has ALREADY passed, so the grant is
@@ -508,6 +520,18 @@ export type EffectPrimitive =
    *  put a counter on this card" (Aura of Invincibility) — from the ash
    *  heap the card went to when played [ANK 20220805]. */
   | { kind: "attachFromAshHeapOnPass"; statics: PermanentStatics; counters: number }
+  /** "If this Guruhi casts votes in favor, and the referendum passes by the
+   *  number of votes this Guruhi cast or fewer, put this card in play"
+   *  (King's Favor), naming that vampire and the acting one
+   *  (`PermanentInPlay.favor`). docs/laibon-design.md §5 question 9 */
+  | { kind: "putInPlayOnNarrowPass" }
+  /** "Only usable during a referendum. Put this card on this Laibon Guruhi to
+   *  represent the unique Laibon title of Guruhi Kholo. Not usable if there
+   *  are any older ready untitled Laibon Guruhi" (the kholo cards): in the
+   *  polling step, by an action modifier or a reaction. The title, and whose
+   *  it can be, are the `titleSeeks` static of the card's `permanent`, which
+   *  also moves the card later. docs/laibon-design.md §2, K7 */
+  | { kind: "takeSoughtTitle" }
   /** "Prevent N damage to a minion or retainer in combat", played by a
    *  vampire NOT in that combat (Martyr's Resilience, Touch of Valeren
    *  superior). The victim is chosen at play time and rides in the option
@@ -1204,8 +1228,10 @@ export type EffectPrimitive =
    *  docs/after-combat-ends-design.md §1 */
   | {
       kind: "afterCombatEnds";
-      /** "…if the range is close, N unpreventable damage." */
-      damage?: { amount: number; closeRangeOnly: boolean };
+      /** "…if the range is close, N unpreventable damage." `ofStrike`: the
+       *  damage is the strike's own, so what adds to a strike's damage adds
+       *  to it, and an aim works on it (Riposte) [ANK 20170111]. */
+      damage?: { amount: number; closeRangeOnly: boolean; ofStrike?: true };
       /** "…put this card on this vampire", burnable for +1 stealth. */
       attachSelf?: boolean;
       /** "…if this vampire was blocked, they can burn N blood to continue
@@ -1496,7 +1522,18 @@ export type EffectPrimitive =
   /** "Equip this vampire with a melee weapon FROM YOUR HAND" and its
    *  siblings — bring a permanent card into play outside its own
    *  equip/employ/recruit action (docs/play-from-hand-design.md). */
-  | ({ kind: "playFromHand" } & PlayFromHandFilter)
+  | ({
+      kind: "playFromHand";
+      /** "Only usable before range is chosen OR WHEN CHOOSING A STRIKE"
+       *  (Disguised Weapon superior): no strike itself, so the vampire still
+       *  chooses one. docs/laibon-design.md §2, K5 */
+      alsoChoosingStrike?: true;
+    } & PlayFromHandFilter)
+  /** "Burn up to N cards in your hand to get +M strength for each card
+   *  burned … Do not replace these cards until after combat" (The Death of My
+   *  Conscience): chosen one at a time as the card resolves, before strikes
+   *  are chosen, for the rest of the combat. docs/laibon-design.md §2, K5 */
+  | { kind: "burnHandForStrength"; max: number; strengthEach: number }
   /** "Move a vampire from your ash heap to your ready region with 1 blood"
    *  (Possession) and its siblings (hand play §12.10.4 build 2): the card
    *  is chosen at announcement (an action) or as played (a master) and
@@ -2521,7 +2558,21 @@ export type EffectPrimitive =
    *  named by a card of the SAME NAME in play is not offered — both cards
    *  print that exclusion — and with no seat free the card cannot be
    *  played [LSJ 20100129]. docs/tremere-antitribu-design.md §10.3 */
-  | { kind: "refPutInPlayOnSeats"; choose: "one" | "oneOrMore" }
+  | {
+      kind: "refPutInPlayOnSeats";
+      choose: "one" | "oneOrMore";
+      /** Rumors of Gehenna prints no such exclusion: a Methuselah whom one
+       *  copy names may be named by another. */
+      alsoIfChosen?: true;
+      /** Being chosen is good for a Methuselah and leaves the others behind.
+       *  It marks the terms for the bots; no rule reads it. */
+      favorsChosen?: true;
+    }
+  /** "Choose a number from 1 to 12. Successful referendum means this is the
+   *  amount of pool the next predator will earn for ousting his or her prey
+   *  (instead of the usual 6 pool)" (Political Flux). A later one replaces
+   *  the number. docs/laibon-design.md §5 question 11 */
+  | { kind: "refNextOustPool"; from: number; to: number }
   /** "Choose one or more Methuselahs who do not have a target counter.
    *  Successful referendum means each chosen Methuselah gets a target
    *  counter. During his or her unlock phase, a Methuselah with a target
@@ -6034,6 +6085,14 @@ export interface CardSpec {
      *  that one, on the superior version only (`superiorVersion`).
      *  docs/lasombra-design.md §8.6 */
     superiorStrike?: { damage: number; maneuverPerCombat?: true };
+    /** "ALTERNATIVELY, inflict strength ranged damage as a strike and, after
+     *  strike resolution, turn this weapon face down" (Kerrie): a second
+     *  strike that the weapon always has. docs/laibon-design.md §2, K5 */
+    alternateStrike?: AlternateStrike;
+    /** "Strike: Send the opposing vampire to torpor. This card is
+     *  transferred to that vampire" (Rowan Ring): no damage, at close range
+     *  only, and never against an ally. docs/laibon-design.md §2, K5 */
+    sendsToTorpor?: true;
     /** "After the bearer strikes with this gun, they get 1 optional
      *  additional strike (limited), ONLY USABLE TO STRIKE WITH THIS GUN,
      *  this round" (AK-47). The restriction is the .44 ruling's
@@ -6431,6 +6490,10 @@ export interface CardSpec {
     /** "Each priscus gets -1 BALLOT" (Eat the Rich) — in the prisci
      *  sub-referendum, clamped at zero. docs/ballots-design.md §2 */
     priscusBallotDelta?: number;
+    /** "Any votes or ballots any magaji cast in favor of this referendum are
+     *  ignored" (Overseer): cast, so whatever pays for casting still pays,
+     *  but the tally skips them. docs/laibon-design.md §5 question 8 */
+    ignoresVotesForBy?: VampireTitle;
     /** "…and burning the Edge is worth N additional vote(s)". */
     edgeVoteBonus?: number;
     /** "\<Sect\> vampires cannot cast votes or ballots during this

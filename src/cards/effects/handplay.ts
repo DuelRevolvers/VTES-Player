@@ -47,7 +47,7 @@ import type {
   SeatId,
   VampireTitle,
 } from "../../engine/index.ts";
-import { RED_LIST_TAG, SLAVE_TAG_PREFIX, TITLE_SECT, blockedActionOf, canAct, capacityOf, combatEndsBarred, currentBleed, findMinion, handPlayBuiltOn, isMergedCard, isOwnCard, isReady, newCycle, playedByHand, preyOf, rangeAlreadySet } from "../../engine/index.ts";
+import { RED_LIST_TAG, SLAVE_TAG_PREFIX, TITLE_SECT, blockedActionOf, canAct, capacityOf, combatEndsBarred, currentBleed, findMinion, handCards, handPlayBuiltOn, isMergedCard, isOwnCard, isReady, newCycle, playedByHand, preyOf, rangeAlreadySet } from "../../engine/index.ts";
 import { builtHandDef, withBuiltByHand } from "./byhand.ts";
 import { backfillCentralQueries } from "./cards.ts";
 import {
@@ -1298,7 +1298,7 @@ export function handToolOptions(frame: ChoiceFrame, state: GameState): LegalOpti
   // The polling step: "This vampire gets +N votes", one at a time, for the
   // vampire that played the card while it can still cast them (§9.4 gap 1).
   const voter = frame.params["voter"];
-  if (voter !== undefined && pollingOpen(state)) {
+  if (voter !== undefined && (pollingOpen(state) || justCalled(state, frame.cardName))) {
     const v = findMinion(state, voter);
     if (v && isReady(v)) opt(`votes:${voter}:+1`, `+1 vote to ${v.name}`, tool("votes", voter, 1));
   }
@@ -1897,6 +1897,13 @@ function pollingOpen(state: GameState): boolean {
   return false;
 }
 
+/** A referendum that this card called with another card's text has begun, and
+ *  no terms are chosen yet: "this vampire gains 2 votes in that first
+ *  referendum" (Charming Lobby). */
+function justCalled(state: GameState, card: string): boolean {
+  return state.frames.some((f) => f.kind === "referendum" && f.step === "terms" && f.calledThrough === card);
+}
+
 /** One tool use: its public log line, then its own state event. */
 export function applyHandTool(
   frame: ChoiceFrame,
@@ -2142,8 +2149,9 @@ export function applyHandTool(
       return;
     case "look": {
       const seat = ops.state.seats.find((s) => s.id === target);
-      if (seat && seat.hand.length > 0) {
-        ops.emit({ type: "CardsRevealed", to: frame.seat, cards: seat.hand.map((c) => c.id) });
+      const hand = seat ? handCards(seat) : [];
+      if (hand.length > 0) {
+        ops.emit({ type: "CardsRevealed", to: frame.seat, cards: hand.map((c) => c.id) });
       }
       return;
     }

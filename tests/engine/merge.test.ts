@@ -521,8 +521,8 @@ describe("titles (p. 39)", () => {
     expect(m).toMatchObject({ title: "archbishop", titleCity: "Miami" });
   });
 
-  it("a new title replaces a gained one, and burning the old one's card takes nothing away", () => {
-    const { engine, state, m } = merged(BASE, ADV, {
+  it("a new title replaces a gained one, whose card burns and takes nothing away", () => {
+    const { state, m } = merged(BASE, ADV, {
       a: {
         sect: "anarch",
         printedSect: "camarilla",
@@ -533,8 +533,29 @@ describe("titles (p. 39)", () => {
       },
     });
     expect(m).toMatchObject({ title: "baron", titleCity: "Los Angeles" });
-    engine.burnPermanent("fee");
-    expect(find(state, "a")).toMatchObject({ title: "baron", titleCity: "Los Angeles" });
+    expect(m.attached.map((p) => p.card.id)).not.toContain("fee");
+    expect(state.eventLog.some((e) => e.type === "PermanentBurned" && e.cardId === "fee")).toBe(true);
+    expect(state.eventLog.some((e) => e.type === "TitleLost")).toBe(false);
+  });
+
+  it("an advanced card that prints a title, but has lost it, ends the claim of a title card that's face down", () => {
+    const CRUSADE = "Crusade: Chicago";
+    const crusade = (id: string) => gear(id, CRUSADE, { tags: ["title"] });
+    const archbishop = { sect: "sabbat", title: "archbishop", titleCity: "Chicago" } as const;
+    // Each version is a cardinal by print, and became an archbishop in play.
+    // The advanced one was then sent back to the uncontrolled region.
+    const { state, engine } = phase("Yong-Sun, Harmonist (G2)", "Yong-Sun, Harmonist (G2 ADV)", {
+      a: { ...archbishop, capacity: 10, printedTitle: { title: "cardinal" }, attached: [crusade("mine")] },
+      b: { sect: "sabbat", capacity: 10, title: null, printedTitle: { title: "cardinal" } },
+    });
+    Object.assign(state.seats[1]!.minions[0]!, { ...archbishop, attached: [crusade("bobs")] });
+    engine.decision();
+    expect(state.seats[0]!.contested?.map((c) => c.card.id)).toEqual(["mine"]);
+
+    runTrace(engine, [["Alice", MERGE]]);
+    expect(find(state, "a").title).toBeNull();
+    expect(state.seats[0]!.contested).toEqual([]);
+    expect(heap(state, 0)).toContain("mine");
   });
 
   it("a contested title is yielded when the merge brings one", () => {

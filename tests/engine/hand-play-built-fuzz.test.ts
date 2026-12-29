@@ -93,7 +93,9 @@ function lively(dp: DecisionPoint, pick: (n: number) => number, plays: LegalOpti
 describe("the switch off", () => {
   it.each([
     [1, "the fuzz decks", fourSeatGame],
-    [2, "the fuzz decks", fourSeatGame],
+    // Not seed 2: since the cards of Bundle K, wave K5 joined the decks, it
+    // deals a game with only three plays.
+    [11, "the fuzz decks", fourSeatGame],
     [3, "the cards played by hand", denseGame],
     [4, "the cards played by hand", denseGame],
     [5, "the cards that stay in play", permanentGame],

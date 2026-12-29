@@ -35,6 +35,7 @@ import {
   damageToCome,
   findMinion,
   isOwnCard,
+  castCounts,
   prisciBlock,
   referendumPasses,
   referendumTally,
@@ -380,7 +381,10 @@ function votesFor(
       };
       for (const v of rf.votes) {
         if (v.seat !== s.id) continue;
-        addTo(v.inFavor ? row.for : row.against, sourceLabel(state, rf, v.source), v.count);
+        const label = sourceLabel(state, rf, v.source);
+        // Overseer's: cast, and worth nothing at the tally.
+        if (castCounts(v)) addTo(v.inFavor ? row.for : row.against, label, v.count);
+        else addTo(row.for, `${label}, ${v.count} cast and ignored`, 0);
       }
       for (const u of uncast.sources) {
         // Ballots aren't votes: they have the prisci block's row.
@@ -394,7 +398,7 @@ function votesFor(
     });
   const now = prisciBlock(rf);
   const ballots: BlockVotes["ballots"] = { for: [], against: [], notCast: [] };
-  for (const b of rf.ballots ?? []) {
+  for (const b of (rf.ballots ?? []).filter(castCounts)) {
     addTo(b.inFavor ? ballots.for : ballots.against, `${b.seat}: ${sourceLabel(state, rf, b.source)}`, b.count);
   }
   for (const u of uncast.sources) {

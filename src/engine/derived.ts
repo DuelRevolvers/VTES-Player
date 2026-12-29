@@ -150,6 +150,36 @@ export function bearerFits(
   return (only.clan === undefined || m.clan === only.clan) && (only.sect === undefined || m.sect === only.sect);
 }
 
+type TitleSeeks = NonNullable<PermanentStatics["titleSeeks"]>;
+
+/** Is `m` "a ready Laibon X" (the kholo cards), whatever title they have? */
+export function mayBearSought(m: MinionState, seeks: TitleSeeks): boolean {
+  return m.kind === "vampire" && isReady(m) && bearerFits(m, seeks);
+}
+
+/**
+ * "The oldest ready untitled Laibon X" (the kholo cards), whoever controls
+ * them: every one of the greatest capacity, or none. `without` leaves out the
+ * bearer, and the vampires who are leaving play.
+ *
+ * The one question for the play ("not usable if there are any older"), the
+ * move, and the choice on a tie. A contested title (p. 18) and a dormant one
+ * [ANK 20190211] count as no title. Older is of greater capacity, as
+ * `capacityOf` derives it. docs/laibon-design.md §2, K7
+ */
+export function oldestForTitle(
+  state: GameState,
+  seeks: TitleSeeks,
+  without: ReadonlySet<MinionId> = new Set(),
+): MinionState[] {
+  const fit = state.seats
+    .filter((s) => !s.ousted)
+    .flatMap((s) => s.minions)
+    .filter((m) => !without.has(m.id) && mayBearSought(m, seeks) && effectiveTitle(m) === null);
+  const age = Math.max(...fit.map(capacityOf));
+  return fit.filter((m) => capacityOf(m) === age);
+}
+
 /**
  * Does `m` satisfy every term a rush card prints about its target?
  *
@@ -861,6 +891,40 @@ export function heldReplacements(state: GameState, seatId: SeatId): number {
     }
   }
   return held;
+}
+
+/**
+ * The master phase actions that a Methuselah receives in their master phase,
+ * before what is added or owed: 1 (p. 18), or what a card "INSTEAD OF ONE"
+ * says for a Methuselah that it chose (Rumors of Gehenna). Such a card
+ * replaces the number, so a second one adds nothing.
+ * docs/laibon-design.md §5 question 12
+ */
+export function baseMasterActions(state: GameState, seatId: SeatId): number {
+  let base = 1;
+  for (const s of state.seats) {
+    for (const p of s.permanents) {
+      if (p.chosenSeats?.includes(seatId)) base = Math.max(base, p.statics.chosenSeatMasterActions ?? 1);
+    }
+  }
+  return base;
+}
+
+/** How many cards this seat has in hand, for whatever compares that with
+ *  `handSizeOf`. A card that Charming Lobby set aside "stays in hand"
+ *  [ANK 20220704], so it counts. */
+export function handCount(state: GameState, seatId: SeatId): number {
+  const seat = getSeat(state, seatId);
+  return seat.hand.length + (seat.setAside ? 1 : 0);
+}
+
+/** The whole hand, with a card that was set aside back in its place: for a
+ *  look at the hand, never for a pick from it. */
+export function handCards(seat: SeatState): CardInstance[] {
+  if (!seat.setAside) return [...seat.hand];
+  const out = [...seat.hand];
+  out.splice(seat.setAside.at, 0, seat.setAside.card);
+  return out;
 }
 
 /** Hand size = 7 + statics from cards in play − the cards replaced later
@@ -2751,6 +2815,14 @@ export function dormantTitleKey(m: MinionState): string | null {
   return claimKey(m, { title: m.title, city: m.titleCity });
 }
 
+/** Does `m`'s own Methuselah already have a vampire who claims `title`, if
+ *  `m` gained it? Two of one Methuselah's vampires do contest a title
+ *  (p. 18), so it's legal, and worth nothing. */
+export function claimedAtHome(state: GameState, m: MinionState, title: VampireTitle): boolean {
+  const key = claimKey(m, { title });
+  return key !== null && getSeat(state, m.controller).minions.some((x) => titleContestKey(x) === key);
+}
+
 function claimKey(m: MinionState, claim: { title: VampireTitle; city?: string | undefined } | null): string | null {
   if (!claim) return null;
   switch (claim.title) {
@@ -3663,6 +3735,16 @@ export function mayBlock(state: GameState, af: ActionFrame, m: MinionState): boo
   ) {
     return false;
   }
+  // "While this card is in play, that acting vampire may not block this
+  // Guruhi" (King's Favor): the card names both vampires, so the bar follows
+  // them whoever controls them now, and it runs one way.
+  if (
+    state.seats.some((s) =>
+      s.permanents.some((p) => p.statics.favorBarsBlock && p.favor?.by === m.id && p.favor.to === af.acting),
+    )
+  ) {
+    return false;
+  }
   // "Allies AND vampires with capacity 3 or less cannot block this vampire"
   // (Rexton), "Toreador and Toreador antitribu cannot block this minion"
   // (Cloak of the Abalone) — a bar carried by the ACTING minion. An ally
@@ -4009,6 +4091,18 @@ export function castsIn(rf: ReferendumFrame): readonly CastRecord[] {
   return rf.ballots && rf.ballots.length > 0 ? [...rf.votes, ...rf.ballots] : rf.votes;
 }
 
+/** Does the tally count this cast? Not one in favor by a magaji on Overseer.
+ *  The one spelling, read by whatever adds votes or ballots up. A card that
+ *  asks who cast them doesn't read it. docs/laibon-design.md §5 question 8 */
+export function castCounts(v: CastRecord): boolean {
+  return !(v.inFavor && v.ignoredFor);
+}
+
+/** Would the tally ignore votes in favor that this vampire cast now? */
+export function ignoredWhenFor(rf: ReferendumFrame, m: MinionState): boolean {
+  return rf.ignoresVotesForBy !== undefined && effectiveTitle(m) === rf.ignoresVotesForBy;
+}
+
 /** The prisci block's votes on these ballots, as a signed margin: "Whichever
  *  side has the greater number of ballots … gains 3 votes", and a tie
  *  abstains (p. 40). The one spelling of that rule. */
@@ -4025,7 +4119,7 @@ export function prisciBlock(rf: ReferendumFrame): {
   votes: { for: number; against: number };
 } {
   const ballots = { for: 0, against: 0 };
-  for (const b of rf.ballots ?? []) {
+  for (const b of (rf.ballots ?? []).filter(castCounts)) {
     if (b.inFavor) ballots.for += b.count;
     else ballots.against += b.count;
   }
@@ -4231,7 +4325,7 @@ export function referendumTally(
   const block = prisciBlock(rf).votes;
   let votesFor = unowned.for + block.for;
   let votesAgainst = unowned.against + block.against;
-  for (const v of rf.votes) {
+  for (const v of rf.votes.filter(castCounts)) {
     if (v.inFavor) votesFor += v.count;
     else votesAgainst += v.count;
   }
@@ -4246,6 +4340,9 @@ export function referendumPasses(
 ): boolean {
   return !rf.forcedFail && tally.for > tally.against;
 }
+
+/** What the button of an ignored vote says (Overseer). */
+const IGNORED_LABEL = ", ignored at the tally";
 
 /** Vote sources available to `seat` right now (p. 28): each unused
  *  ready titled vampire (locked is fine), the Edge, the calling card
@@ -4317,17 +4414,20 @@ export function pollingOptionsFor(
       // offered, rather than offered and then failing.
       if (toll > 0 && voter!.blood < toll) continue;
       const later = voter && !inFavor ? atTally(voter, toll) : 0;
+      const ignored = voter !== undefined && inFavor && ignoredWhenFor(rf, voter);
       options.push({
         id: `vote:${source}:${inFavor ? "for" : "against"}`,
         kind: "castVote",
         label:
           `${label}: ${n} ${unit}${n > 1 ? "s" : ""} ${inFavor ? "for" : "against"}` +
-          (toll > 0 ? ` (burn ${toll} blood)` : ""),
+          (toll > 0 ? ` (burn ${toll} blood)` : "") +
+          (ignored ? IGNORED_LABEL : ""),
+        ...(ignored ? { ignored: true as const } : {}),
         ...(later > 0 ? { tallyTax: later } : {}),
         source,
         count: n,
         inFavor,
-        ...(ballot ? { ballot: true as const, swing: ballotSwing(rf, n, inFavor) } : {}),
+        ...(ballot ? { ballot: true as const, swing: ignored ? 0 : ballotSwing(rf, n, inFavor) } : {}),
         ...(voter ? { minion: voter.id } : {}),
         ...(toll > 0 ? { toll } : {}),
         // A ballot's source isn't a minion id, nor is a vote's that a
@@ -4380,13 +4480,15 @@ export function pollingOptionsFor(
         if (direction !== null && direction !== inFavor) continue;
         if (!vampireMayVoteThatWay(rf, m, inFavor)) continue;
         const later = inFavor ? 0 : atTally(m, 1);
+        const ignored = inFavor && ignoredWhenFor(rf, m);
         options.push({
           ...(later > 0 ? { tallyTax: later } : {}),
+          ...(ignored ? { ignored: true as const } : {}),
           id: `vote:blood:${m.id}:${offerIndex}:${inFavor ? "for" : "against"}`,
           kind: "castVote",
           label: `${m.name}: burn 1 blood for ${n} vote${n > 1 ? "s" : ""} ${
             inFavor ? "for" : "against"
-          }`,
+          }${ignored ? IGNORED_LABEL : ""}`,
           source: `blood:${m.id}`,
           count: n,
           inFavor,
@@ -4514,6 +4616,7 @@ export function pollingOptionsFor(
 export interface UncastSource {
   seat: SeatId;
   source: string;
+  /** 0 for votes in favor that the tally would ignore (Overseer). */
   for: number;
   against: number;
   /** The counts are ballots (p. 40), so they aren't votes to add up. */
@@ -4559,7 +4662,7 @@ export function votesNotCast(
     for (const o of pollingOptionsFor(state, rf, s.id, isPoliticalAction)) {
       if (o.kind !== "castVote" || !include(o.source)) continue;
       const seen = bySource.get(o.source) ?? { for: 0, against: 0, ...(o.ballot ? { ballot: o.ballot } : {}) };
-      if (o.inFavor) seen.for = Math.max(seen.for, o.count);
+      if (o.inFavor) seen.for = Math.max(seen.for, o.ignored ? 0 : o.count);
       else seen.against = Math.max(seen.against, o.count);
       bySource.set(o.source, seen);
     }

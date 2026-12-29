@@ -24,6 +24,8 @@ export interface ChainLink {
   /** Cancelled as it was played. Still in the chain, because it WAS
    *  played, but drawn struck through so it does not read as an effect. */
   canceled?: boolean;
+  /** The hand card that it brings in, announced by name as it's played. */
+  playsCard?: string;
 }
 
 /**
@@ -67,6 +69,7 @@ export function chainFor(state: GameState): ChainLink[] {
           seat: ev.seat,
           mode: ev.mode,
           inCombat: combats > 0,
+          ...(ev.playsCard ? { playsCard: ev.playsCard } : {}),
         };
         links.push(link);
         byCard.set(ev.cardId, link);

@@ -4272,10 +4272,11 @@ function readHandCard(card: CatalogCard): HandVerdict {
     return readModifierPlacing(card, types[0]);
   }
   const political = types.length === 1 && types[0] === "Political Action";
-  // The kholo titles (0.12.67, family stopped): "Whenever this vampire is
-  // not a ready Laibon X …, move this card to (one of) the oldest ready
-  // untitled Laibon X (if any)". No built rule moves a card by itself
-  // across the table (docs/hand-play-design.md §9.8, 0.12.67).
+  // The kholo titles' sentence (0.12.67): "Whenever this vampire is not a
+  // ready Laibon X …, move this card to (one of) the oldest ready untitled
+  // Laibon X (if any)". The engine moves a built kholo by itself (Bundle K,
+  // wave K7), but no hand tool does that for a card played by hand
+  // (docs/hand-play-design.md §9.8, 0.12.67).
   if (selfPlacing) {
     const moves = text
       .split("\n")

@@ -181,7 +181,7 @@ describe("plays from the hand", () => {
 /** A permanent of Alice's with `n` abilities. */
 function crowded(n: number): { state: GameState; dp: DecisionPoint } {
   const state = threeSeatGame();
-  state.seats[0]!.permanents.push({ card: { id: "loc1", name: "Rötschreck Ward" }, tags: ["location"] } as never);
+  state.seats[0]!.permanents.push({ card: { id: "loc1", name: "Rötschreck Ward" }, statics: {}, tags: ["location"] } as never);
   const ability = (i: number): LegalOption =>
     ({ id: `ability:loc1:${i}`, kind: "useAbility", label: `Use ${i}`, source: "loc1", params: {} }) as LegalOption;
   return { state, dp: decision([...Array.from({ length: n }, (_, i) => ability(i)), answer(0), pass]) };

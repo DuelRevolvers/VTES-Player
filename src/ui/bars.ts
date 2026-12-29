@@ -14,6 +14,7 @@ import {
   currentStealth,
   damageToCome,
   findMinion,
+  castCounts,
   prisciBlock,
   resolvePerSeat,
   type ActionFrame,
@@ -280,12 +281,13 @@ function referendumNow(
   const what = rf.variant === "bloodHunt" ? "Blood hunt" : (rf.cardName ?? "Referendum");
   const title = rf.variant === "bloodHunt" ? what : `${cap(whose(rf.caller, you))} referendum: ${what}`;
 
+  const counted = rf.votes.filter(castCounts);
   const cast = (seat: SeatId, inFavor: boolean): number =>
-    rf.votes.filter((v) => v.seat === seat && v.inFavor === inFavor).reduce((n, v) => n + v.count, 0);
+    counted.filter((v) => v.seat === seat && v.inFavor === inFavor).reduce((n, v) => n + v.count, 0);
   const block = prisciBlock(rf);
   let totalFor = block.votes.for;
   let totalAgainst = block.votes.against;
-  for (const v of rf.votes) {
+  for (const v of counted) {
     if (v.inFavor) totalFor += v.count;
     else totalAgainst += v.count;
   }
@@ -348,9 +350,11 @@ export function playedFor(state: GameState): PlayedCard[] {
     else loose.unshift(f);
   }
 
-  const entry = (link: ChainLink | null, f: CardPlayFrame | null): PlayedCard => {
+  const entry = (link: ChainLink | null, f: CardPlayFrame | null): PlayedCard & { playsCard: string | undefined } => {
     const seat = f?.seat ?? link!.seat;
     return {
+      // A card's name, so it isn't shortened as a minion's is.
+      playsCard: f?.playsCard ?? link?.playsCard,
       name: f?.card.name ?? link!.card,
       mode: f ? f.mode : link!.mode,
       seat,
@@ -369,7 +373,11 @@ export function playedFor(state: GameState): PlayedCard[] {
     ...loose.map((f) => entry(null, f)),
   ].reverse();
   const s = shortNames(state, cards.flatMap((c) => [c.by, ...c.chose]));
-  return cards.map((c) => ({ ...c, by: s(c.by), chose: c.chose.map(s) }));
+  return cards.map(({ playsCard, ...c }) => ({
+    ...c,
+    by: s(c.by),
+    chose: [...c.chose.map(s), ...(playsCard ? [playsCard] : [])],
+  }));
 }
 
 // ---------------------------------------------------------------------------
@@ -474,7 +482,13 @@ function fullAsk(state: GameState, dp: DecisionPoint): AskView {
       return askAction(state, dp, base);
     case "card.asPlayed": {
       const play = [...state.frames].reverse().find((f): f is CardPlayFrame => f.kind === "cardPlay");
-      return play ? ask(fit(`React to ${play.card.name}?`, base.q, Q_MAX), base.why) : base;
+      if (!play) return base;
+      // The hand card that it brings in is announced by name [LSJ 20100130].
+      const names = play.playsCard ? `It names ${play.playsCard}.` : "";
+      return ask(
+        fit(`React to ${play.card.name}?`, base.q, Q_MAX),
+        names ? fit(`${names} ${base.why}`, names, WHY_MAX) : base.why,
+      );
     }
     case "combat.range": {
       const cf = combatOf(state);

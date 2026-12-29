@@ -322,6 +322,8 @@ const SPECIAL: Record<string, Walk[]> = {
     { holder: "Bob", start: "bleed:A1", fix: set("A1", { sect: "camarilla", title: null, capacity: 3, blood: 2 }) },
   ],
   "Go-getter": [{ holder: "Alice", start: RUSH, also: "Bum's Rush", block: true, fix: (s) => void (minion(s, "B1").locked = false) }],
+  // It calls the referendum of a card from the hand.
+  "Charming Lobby": [{ holder: "Alice", extra: { Alice: [VOTE] } }],
   "Nest of Eagles": [{ holder: "Bob", start: "bleed:A1", fix: set("A1", { clan: null }) }],
 };
 
@@ -503,7 +505,9 @@ export function step(engine: VtesEngine): boolean {
   const dp = engine.decision();
   if (!dp) return false;
   const votes = dp.seat === "Alice" ? dp.options.find((x) => /^vote:(A.*|caller|card:.*):for$/.test(x.id)) : undefined;
-  const pick = votes ?? ["pass", "strike:card", "strike:hand"].map((id) => dp.options.find((x) => x.id === id)).find((x) => x);
+  // The card whose referendum Charming Lobby calls is played as built.
+  const version = dp.options.find((x) => x.kind === "answerChoice" && x.id.includes(":callVersion:") && !playedByHand(x.params));
+  const pick = votes ?? version ?? ["pass", "strike:card", "strike:hand"].map((id) => dp.options.find((x) => x.id === id)).find((x) => x);
   if (!pick) return false;
   engine.choose(pick.id);
   return true;

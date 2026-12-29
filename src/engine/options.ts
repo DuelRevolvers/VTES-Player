@@ -134,6 +134,10 @@ export type PlayEffectTag =
   /** A strike that does no damage, takes the opposing one, and then ends the
    *  combat (Autonomic Mastery superior). docs/lasombra-design.md §8.7 */
   | "endsCombatAfter"
+  /** Strength this combat for cards burned from this hand (The Death of My
+   *  Conscience). Its amount is what one card adds; the price is the hand.
+   *  docs/laibon-design.md §2, K5 */
+  | "strengthForCards"
   /** One rival minion can't block or react while the chosen vampire acts this
    *  turn (Blind Spot): stealth for a vampire that is going to act, and
    *  nothing for one that isn't. docs/lasombra-design.md §8.10 */
@@ -328,6 +332,9 @@ export type LegalOption =
        *  helps another Methuselah's (Bloodlust at a high X). The bots read
        *  it. docs/bearer-rush-grants-design.md §9.3 */
       helpsRival?: true;
+      /** The votes that this play gives its vampire at the X it chose (Awe).
+       *  The bots buy no more than change the result. */
+      votesGained?: number;
       /** The card would do nothing for the minion it's put on, though the
        *  play is legal (`CardHandler.idleOn`). The bots read it.
        *  docs/red-list-design.md §8 */
@@ -345,6 +352,15 @@ export type LegalOption =
        *  (p. 29): whether that strike reaches at long range. Set only in the
        *  determine range step, for the reason `rangedStrikeAvailable` is. */
       strikeManeuver?: { reaches: boolean };
+      /** The referendum that this action will call for another card (Charming
+       *  Lobby): that card's name, who controls it if it's in play, and the
+       *  play or the use of it that calls the same referendum. The bots
+       *  price the call from it, so none needs to know this card. Only the
+       *  chooser gets an option, so a card of the hand stays secret. `votes`
+       *  is what this card adds to the calling vampire's, and `nextPasses`
+       *  says that the next referendum passes automatically if this one does.
+       *  docs/laibon-design.md §4 */
+      calls?: { name: string; inPlayOf?: SeatId; play: LegalOption; votes?: number; nextPasses?: true };
     }
   /** An answer to a ChoiceFrame;  carries the picked value(s). */
   | {
@@ -419,6 +435,9 @@ export type LegalOption =
       kind: "useManeuver";
       label: string;
       rangedStrikeAvailable?: boolean;
+      /** The same question about the OPPOSING minion: who else can strike at
+       *  long range. docs/laibon-design.md §2, K5 */
+      opposingRangedStrikeAvailable?: boolean;
       /** The blood it burns (Improvised Tactics); a credit costs none. */
       blood?: number;
     }
@@ -444,11 +463,16 @@ export type LegalOption =
       /**
        * This ability SETS THE RANGE for the round (Omael Kuman, Cailean,
        * Michael diCarlo), for this much of its minion's blood.
-       * `rangedStrikeAvailable` is `useManeuver`'s, for the same reason: it
-       * decides which range helps. The engine fills it in.
-       * docs/sabbat-clans-design.md §8
+       * `rangedStrikeAvailable` and `opposingRangedStrikeAvailable` are
+       * `useManeuver`'s, for the same reason: they decide which range helps.
+       * The engine fills them in. docs/sabbat-clans-design.md §8
        */
-      setsRange?: { to: "close" | "long"; blood: number; rangedStrikeAvailable?: boolean };
+      setsRange?: {
+        to: "close" | "long";
+        blood: number;
+        rangedStrikeAvailable?: boolean;
+        opposingRangedStrikeAvailable?: boolean;
+      };
     }
   /** An action granted by a card in play ("can enter combat as a Ⓓ
    *  action" — rush design §2.5): announcing it locks the minion and
@@ -613,6 +637,9 @@ export type LegalOption =
       source: string;
       count: number;
       inFavor: boolean;
+      /** The tally ignores this vampire's votes in favor (Overseer). They
+       *  may be cast all the same, for a card that pays for casting. */
+      ignored?: true;
       /** `count` is BALLOTS in the prisci sub-referendum (p. 40), not votes
        *  in the referendum. docs/ballots-design.md §2 */
       ballot?: true;

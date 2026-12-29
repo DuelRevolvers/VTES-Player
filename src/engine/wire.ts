@@ -195,6 +195,13 @@ export const EVENT_SIGHT: { [K in GameEvent["type"]]: Sight<EventOf<K>> } = {
   VictoryPointGained: PUBLIC,
   VictoryPointLost: PUBLIC,
   PoolDebtChanged: PUBLIC,
+  NextOustPoolSet: PUBLIC,
+  NextReferendumAutoPassSet: PUBLIC,
+  // A card is set aside "face down" and taken back unshown [ANK 20220704].
+  // The events say only that, so there's nothing to mask.
+  CardSetAside: PUBLIC,
+  SetAsideReturned: PUBLIC,
+  ReferendumNotCalled: PUBLIC,
   GameEnded: PUBLIC,
   WithdrawalAnnounced: PUBLIC,
   WithdrawalFailed: PUBLIC,
@@ -283,6 +290,9 @@ export const EVENT_SIGHT: { [K in GameEvent["type"]]: Sight<EventOf<K>> } = {
   // no seat, and the card in play already tells its owner which.
   UncontrolledChosen: { saw: nobody, ids: ["minion"], names: [], rekey: false },
   EquipmentMoved: PUBLIC,
+  // Kerrie goes face down out of play, but everybody saw it in play.
+  CardTurnedDown: PUBLIC,
+  CardTurnedUp: PUBLIC,
   DisciplineGained: PUBLIC,
   AllyEnteredPlay: PUBLIC,
   VampireTokenEnteredPlay: PUBLIC,

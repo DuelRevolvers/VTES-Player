@@ -150,7 +150,7 @@ describe("the reader deals an equipment card or retainer by its outside", () => 
     ["Duma Rafiki", "damage in a combat outside a strike"],
     ["Infernal Familiar", "loosens a rule"],
     ["Writ of Acceptance", "sect changes"],
-    ["Rowan Ring", "weapon strike no strike tool shapes"],
+    ["Dagger", "weapon strike no strike tool shapes"],
     ["Camera Phone", "bleed action"],
   ])("NEGATIVE: %s is refused (%s)", (name, why) => {
     const v = handCardDef(card(name));
