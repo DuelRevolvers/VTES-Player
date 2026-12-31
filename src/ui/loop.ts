@@ -79,7 +79,8 @@ import {
   type RememberedBots,
 } from "./botagent.ts";
 import { CARD_SIZES, loadSettings, saveSettings, seatSeed, type CardSize } from "./settings.ts";
-import { fitPlayfields, minimizeLabel } from "./playfields.ts";
+import { cardOf, fitPlayfields, minimizeLabel, revealCard, shownRect } from "./playfields.ts";
+import type { Places } from "./places.ts";
 import {
   actionForKey,
   KEY_BUTTONS,
@@ -501,6 +502,15 @@ export class DebugApp {
     // Once: these listeners live on the root, which survives every repaint.
     this.wireZoom();
     this.wireHeldSelects();
+    // An open card menu follows its card when a playfield scrolls. On the
+    // way down, because a scroll doesn't bubble.
+    this.root.addEventListener(
+      "scroll",
+      (ev) => {
+        if (ev.target instanceof Element && ev.target.matches("#table, #table .pfbody")) this.placeCardMenus();
+      },
+      true,
+    );
     // The newest table owns the keyboard. One listener for the whole page,
     // pointed at whichever table was built last — a listener per table
     // would leave a left table pressing buttons on the next one.
@@ -572,7 +582,7 @@ export class DebugApp {
     if (typeof document === "undefined" || !this.root.isConnected) return;
     const el = this.root.querySelector(pingSelector(p.target, (s) => CSS.escape(s)));
     if (!el) return;
-    const r = el.getBoundingClientRect();
+    const r = shownRect(cardOf(el));
     const ring = document.createElement("div");
     ring.className = "ping-ripple";
     ring.setAttribute("aria-hidden", "true");
@@ -998,6 +1008,7 @@ export class DebugApp {
       menuOpen: this.menuOpen,
       cardSize: this.settings.cardSize,
       minimizedSeats: [...this.minimized],
+      places: this.places,
       nudgedFrom: this.nudge !== null && this.nudge.seq === dp?.seq ? this.nudge.from : null,
       stageWindowMin: this.stageWindowMin,
       handMenuView: this.handMenuView,
@@ -1031,6 +1042,7 @@ export class DebugApp {
     // complete by now, so the table has its height.
     fitPlayfields(this.root, this.settings.cardSize);
     this.restoreScroll();
+    this.revealPointed();
     this.restoreHandMenu();
     if (menuFocus) this.root.querySelector<HTMLElement>(`#${menuFocus}`)?.focus({ preventScroll: true });
     if (selectionFocus) {
@@ -1487,6 +1499,7 @@ export class DebugApp {
       const el = this.root.querySelector<HTMLElement>(`#${id}`);
       if (el) this.scrollTops[id] = { top: el.scrollTop, left: el.scrollLeft };
     }
+    for (const [seat, body] of this.playfieldBodies()) this.playfieldTops.set(seat, body.scrollTop);
     // THE LOG KEEPS ITS PLACE while you are scrolled up to read it (§7.2).
     // It used to be pinned to the newest line on every repaint, so a bot's
     // move threw a reader back to the bottom. Pinned only when it was
@@ -1510,6 +1523,30 @@ export class DebugApp {
       if (!el || !at) continue;
       el.scrollTop = at.top;
       el.scrollLeft = at.left;
+    }
+    for (const [seat, body] of this.playfieldBodies()) body.scrollTop = this.playfieldTops.get(seat) ?? 0;
+  }
+
+  /** How far each seat's playfield is scrolled. */
+  private readonly playfieldTops = new Map<string, number>();
+
+  private playfieldBodies(): Array<[string, HTMLElement]> {
+    return Array.from(this.root.querySelectorAll<HTMLElement>("#table .mat[data-seat] > .pfbody")).map(
+      (body) => [body.parentElement!.dataset["seat"]!, body],
+    );
+  }
+
+  /** The table cards last scrolled to: the one that a hint or the tutorial
+   *  points at, and the open one. */
+  private revealed: { hinted?: string | undefined; selected?: string | undefined } = {};
+
+  /** Scroll such a card into view once, so the player can still scroll away. */
+  private revealPointed(): void {
+    for (const mark of ["hinted", "selected"] as const) {
+      const tile = this.root.querySelector<HTMLElement>(`#table [data-tcard].${mark}`);
+      const id = tile?.dataset["tcard"];
+      if (tile && id !== this.revealed[mark]) revealCard(tile);
+      this.revealed[mark] = id;
     }
   }
 
@@ -1704,6 +1741,10 @@ export class DebugApp {
 
   /** The seats whose mats are minimized. View state, for this table only. */
   private readonly minimized = new Set<string>();
+
+  /** Where each card sits in its section (docs/still-table-design.md §2).
+   *  View state, for this table only. */
+  private readonly places: Places = new Map();
 
   /** Size the mats again without a repaint. */
   refit(): void {
@@ -2379,24 +2420,25 @@ export class DebugApp {
         if (this.isThinking()) return;
         this.listOpen = false;
         this.selectedCard = btn.dataset["cardmenu"] ?? null;
+        // Asked for again, so scrolled to again.
+        this.revealed = {};
         this.paint();
-        this.root.querySelector("#table .playmenu")?.scrollIntoView({ block: "nearest", inline: "nearest" });
       });
     }
   }
 
   /** Keep a clicked card's menu fully on screen: a table card's inside the
-   *  table, a hand card's (which opens upward) inside the window. */
+   *  table, a hand card's (which opens upward) inside the window. A table
+   *  card's is fixed to the window, so its playfield can't cut it off. */
   placeCardMenus(): void {
     for (const menu of Array.from(this.root.querySelectorAll<HTMLElement>(".playmenu"))) {
-      const anchor = menu.offsetParent;
-      if (!(anchor instanceof HTMLElement)) continue;
-      // Measured from the card's corner, so an earlier placement can't
-      // narrow it.
-      menu.style.left = "0px";
-      menu.style.top = menu.closest("#table") ? "0px" : "";
-      const card = anchor.getBoundingClientRect();
       const table = menu.closest<HTMLElement>("#table");
+      const anchor = table ? menu.parentElement : menu.offsetParent;
+      if (!(anchor instanceof HTMLElement)) continue;
+      // Measured from the corner, so an earlier placement can't narrow it.
+      menu.style.left = "0px";
+      menu.style.top = table ? "0px" : "";
+      const card = shownRect(anchor);
       if (!table) {
         const width = menu.offsetWidth;
         const left = Math.max(4, Math.min((card.left + card.right - width) / 2, window.innerWidth - width - 4));
@@ -2410,11 +2452,8 @@ export class DebugApp {
       menu.style.overflowY = "auto";
       const at = placeMenu({ width: menu.offsetWidth, height: menu.offsetHeight }, card, bounds);
       Object.assign(menu.style, {
-        left: `${Math.round(at.left - card.left)}px`,
-        top: `${Math.round(at.top - card.top)}px`,
-        bottom: "auto",
-        margin: "0",
-        transform: "none",
+        left: `${Math.round(at.left)}px`,
+        top: `${Math.round(at.top)}px`,
       });
     }
   }
@@ -2681,6 +2720,9 @@ export class DebugApp {
         // Asked again: the table went on while the list was up.
         if (!choice || this.shared()) return;
         const save = choice.game;
+        // Another game, so no gaps are left over from this one.
+        this.places.clear();
+        this.playfieldTops.clear();
         try {
           void history.load(save);
           // A different game, so its own clock (§9.2).

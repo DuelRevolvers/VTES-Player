@@ -18,12 +18,16 @@
  */
 
 import type { GameState } from "../engine/index.ts";
+import { MINI_WIDTH, shownRect } from "./playfields.ts";
 
 export interface Rect {
   x: number;
   y: number;
   w: number;
   h: number;
+  /** The playfield that it's in, and how far that is scrolled. */
+  pane?: string;
+  scroll?: number;
 }
 
 export interface Moves {
@@ -34,7 +38,9 @@ export interface Moves {
 }
 
 /** Compare two maps of card id to its rectangle. A move under `min`
- *  pixels on both axes is not a move. */
+ *  pixels on both axes is not a move. Centers are compared, because a card
+ *  that turned in its place has another rectangle around the same center.
+ *  A playfield that scrolled hasn't moved its cards. */
 export function movesBetween(
   before: ReadonlyMap<string, Rect>,
   after: ReadonlyMap<string, Rect>,
@@ -49,8 +55,9 @@ export function movesBetween(
       added.push(id);
       continue;
     }
-    const dx = b.x - a.x;
-    const dy = b.y - a.y;
+    const scrolled = b.pane !== undefined && b.pane === a.pane ? (b.scroll ?? 0) - (a.scroll ?? 0) : 0;
+    const dx = b.x + b.w / 2 - (a.x + a.w / 2);
+    const dy = b.y + b.h / 2 - (a.y + a.h / 2) + scrolled;
     if (Math.abs(dx) >= min || Math.abs(dy) >= min) moved.push({ id, dx, dy });
   }
   for (const id of before.keys()) if (!after.has(id)) removed.push(id);
@@ -142,9 +149,11 @@ export function playFlows(root: HTMLElement, flows: Flows): void {
     setTimeout(() => tag.remove(), FLOW_MS * 2);
   }
   for (const { from, to, amount } of flows.drops) {
-    const a = elOf(from)?.getBoundingClientRect();
-    const b = elOf(to)?.getBoundingClientRect();
-    if (!a || !b || a.width === 0 || b.width === 0) continue;
+    const [start, end] = [elOf(from), elOf(to)];
+    if (!start || !end) continue;
+    const a = shownRect(start);
+    const b = shownRect(end);
+    if (a.width === 0 || b.width === 0) continue;
     // One drop per point moved, up to five, a little apart.
     for (let i = 0; i < Math.min(amount, 5); i++) {
       const drop = document.createElement("span");
@@ -177,6 +186,21 @@ export interface CardSnap {
   el: HTMLElement;
   /** The mat it sat on, for the pile a card that left can slide to. */
   seat: string | null;
+  /** Whether it was scrolled out of its playfield's view. */
+  unseen: boolean;
+  /** Its playfield's card width (`--pcw`), or "" off the table, and whether
+   *  that is the compact layout. */
+  width: string;
+  compact: boolean;
+}
+
+/** Where a card's space is. A tile's own box is its space, which stays the
+ *  same when the scan inside it turns. */
+function spaceOf(el: HTMLElement, seat: string | null): Rect {
+  const r = el.getBoundingClientRect();
+  const rect: Rect = { x: r.left, y: r.top, w: r.width, h: r.height };
+  const body = el.closest<HTMLElement>("#table .pfbody");
+  return body && seat !== null ? { ...rect, pane: seat, scroll: body.scrollTop } : rect;
 }
 
 /**
@@ -191,12 +215,18 @@ export function snapshotCards(root: HTMLElement): Map<string, CardSnap> {
     if (el.parentElement?.closest("[data-tcard]")) continue;
     const id = el.dataset["tcard"] ?? el.dataset["card"];
     if (!id || out.has(id)) continue;
-    const r = el.getBoundingClientRect();
-    if (r.width === 0 && r.height === 0) continue;
+    const seat = el.closest<HTMLElement>("[data-seat]")?.dataset["seat"] ?? null;
+    const rect = spaceOf(el, seat);
+    if (rect.w === 0 && rect.h === 0) continue;
+    const column = el.closest<HTMLElement>(".pfcol");
+    const mini = el.closest(".mat.mini") !== null;
     out.set(id, {
-      rect: { x: r.left, y: r.top, w: r.width, h: r.height },
+      rect,
       el,
-      seat: el.closest<HTMLElement>("[data-seat]")?.dataset["seat"] ?? null,
+      seat,
+      unseen: shownRect(el).height <= 0,
+      width: !column ? "" : mini ? `${MINI_WIDTH}px` : column.style.getPropertyValue("--pcw"),
+      compact: mini || column?.classList.contains("sm") === true,
     });
   }
   return out;
@@ -221,7 +251,8 @@ export function playMoves(root: HTMLElement, before: ReadonlyMap<string, CardSna
   const { moved, removed } = movesBetween(rects(before), rects(after));
   for (const { id, dx, dy } of moved) {
     const el = after.get(id)?.el;
-    if (!el) continue;
+    // An open menu is fixed to the window, which a transform would undo.
+    if (!el || el.querySelector(".playmenu")) continue;
     el.style.transition = "none";
     el.style.transform = `translate(${dx}px, ${dy}px)`;
     // Read a layout value so the offset is drawn before it is let go.
@@ -232,11 +263,20 @@ export function playMoves(root: HTMLElement, before: ReadonlyMap<string, CardSna
   }
   for (const id of removed) {
     const snap = before.get(id);
-    if (!snap) continue;
-    const ghost = snap.el.cloneNode(true) as HTMLElement;
-    ghost.classList.add("motion-ghost");
-    ghost.removeAttribute("data-tcard");
-    ghost.removeAttribute("data-card");
+    if (!snap || snap.unseen) continue;
+    const card = snap.el.cloneNode(true) as HTMLElement;
+    card.querySelector(".playmenu")?.remove();
+    card.removeAttribute("data-tcard");
+    card.removeAttribute("data-card");
+    // A table card takes its size from its playfield.
+    const ghost = document.createElement("div");
+    ghost.className = "motion-ghost";
+    if (snap.width !== "") {
+      ghost.classList.add("pfspace");
+      ghost.classList.toggle("sm", snap.compact);
+      ghost.style.setProperty("--pcw", snap.width);
+    }
+    ghost.appendChild(card);
     Object.assign(ghost.style, {
       left: `${snap.rect.x}px`,
       top: `${snap.rect.y}px`,

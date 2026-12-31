@@ -18,6 +18,8 @@ export interface PermStack {
   entry: PermanentInPlay;
   /** Every copy in the stack, first included. */
   ids: string[];
+  /** Everything about the copies but their ids. */
+  look: string;
 }
 
 /** Whether nothing on the entry could tell it from another copy. */
@@ -47,17 +49,18 @@ export function stackPermanents(
   const out: PermStack[] = [];
   const byKey = new Map<string, PermStack>();
   for (const p of perms) {
+    const look = stackKey(p);
     if (!plain(p) || alone(p.card.id)) {
-      out.push({ entry: p, ids: [p.card.id] });
+      out.push({ entry: p, ids: [p.card.id], look });
       continue;
     }
-    const key = stackKey(p);
+    const key = look;
     const stack = byKey.get(key);
     if (stack && !spread.has(stack.entry.card.id)) {
       stack.ids.push(p.card.id);
       continue;
     }
-    const fresh = { entry: p, ids: [p.card.id] };
+    const fresh = { entry: p, ids: [p.card.id], look };
     if (!stack) byKey.set(key, fresh);
     out.push(fresh);
   }

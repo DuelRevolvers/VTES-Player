@@ -85,6 +85,32 @@ describe("movesBetween", () => {
     expect(m.moved).toEqual([]);
   });
 
+  it("a card that turns in its space has not moved", () => {
+    const upright = { x: 20, y: 50, w: 72, h: 100 };
+    const turned = { x: 6, y: 64, w: 100, h: 72 };
+    const m = movesBetween(new Map([["a", upright]]), new Map([["a", turned]]));
+    expect(m.moved).toEqual([]);
+  });
+
+  it("scrolling a playfield is not a move, and a move in it still is", () => {
+    const pane = (y: number, scroll: number): Rect => ({ ...at(0, y), pane: "Bob", scroll });
+    const before = new Map([
+      ["still", pane(200, 0)],
+      ["b", pane(300, 0)],
+    ]);
+    const after = new Map([
+      ["still", pane(150, 50)],
+      ["b", pane(350, 50)],
+    ]);
+    expect(movesBetween(before, after).moved).toEqual([{ id: "b", dx: 0, dy: -100 }]);
+  });
+
+  it("a card that goes to another playfield moves from where it was seen", () => {
+    const before = new Map([["a", { ...at(0, 0), pane: "Alice", scroll: 30 }]]);
+    const after = new Map([["a", { ...at(400, 0), pane: "Bob", scroll: 0 }]]);
+    expect(movesBetween(before, after).moved).toEqual([{ id: "a", dx: -400, dy: 0 }]);
+  });
+
   it("a first paint has nothing to compare, so nothing moves or leaves", () => {
     const m = movesBetween(new Map(), new Map([["a", at(0, 0)]]));
     expect(m).toEqual({ moved: [], added: ["a"], removed: [] });

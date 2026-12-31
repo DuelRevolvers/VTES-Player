@@ -52,7 +52,8 @@ import {
   type VoteTally,
 } from "./stagewindow.ts";
 import { AI_SPEEDS, CARD_SIZES, CARD_TEXT_SIZES, PASS_TIMEOUTS, type CardSize } from "./settings.ts";
-import { minimizeLabel } from "./playfields.ts";
+import { minimizeLabel, type Section } from "./playfields.ts";
+import { placesFor, sectionKey, type Places, type Tile } from "./places.ts";
 import { autoSelection, selectionModel, selectionsOf, type Selection, type SelectionModel } from "./selection.ts";
 import { openerWords, selectionPanel, selectionView, splitSelections, type SelectionView } from "./selectionpanel.ts";
 import { lookPane, type LookSettings } from "./looks.ts";
@@ -231,15 +232,14 @@ export interface TableCtx {
   selections?: readonly Selection[];
 }
 
-/** The +1 and −1 buttons under an uncontrolled vampire (§4.2). They carry
- *  `data-tplan`, never `data-opt`: pressing one plans, it sends nothing. */
+/** The +1 and −1 buttons on an uncontrolled vampire (§4.2). They carry
+ *  `data-tplan`, never `data-opt`: pressing one plans, it sends nothing.
+ *  The planned change is beside the counters (`uncontrolledTile`). */
 function planButtonsMarkup(id: string, b: PlanButtons | undefined): string {
   if (!b) return "";
-  const delta = b.delta === 0 ? "" : b.delta > 0 ? `+${b.delta}` : `−${-b.delta}`;
   return `<div class="tplan">
     <button class="tplanbtn" data-tplan="-1:${esc(id)}" ${b.down ? "" : "disabled"}
       title="plan one fewer counter on this vampire">−1</button>
-    <span class="tplandelta">${delta}</span>
     <button class="tplanbtn" data-tplan="1:${esc(id)}" ${b.up ? "" : "disabled"}
       title="plan one more counter on this vampire">+1</button>
   </div>`;
@@ -552,6 +552,22 @@ function counterOverlay(n: number | undefined): string {
   return `<div class="counter-overlay" title="${n} counter(s)">${pips(n, "counters")}</div>`;
 }
 
+/** What lies on a card: its named counters and badges. They're cut off when
+ *  there are too many for the card, so the tooltip has them all. */
+function marksOn(marks: string): string {
+  const words = [...marks.matchAll(/>([^<>]+)</g)].map((m) => m[1]!.trim()).filter(Boolean);
+  return words.length > 0 ? `<div class="mline" title="${words.join(", ")}">${marks}</div>` : "";
+}
+
+/** The line of Disciplines under a card, cut short if it's too long. */
+function disciplineLine(m: MinionState): string {
+  const names = (levels: Record<string, string>): string =>
+    Object.entries(levels).map(([d, level]) => `${disciplineName(d)}${level === "superior" ? " (superior)" : ""}`).join(", ");
+  const asVampire = names(m.playsAsVampire ?? {});
+  const all = [names(m.disciplines), asVampire && `Plays as a vampire: ${asVampire}`].filter(Boolean).join(". ");
+  return `<div class="mdisc"${all ? ` title="${esc(all)}"` : ""}>${disciplineList(m)}</div>`;
+}
+
 function disciplineList(m: MinionState): string {
   const entries = Object.entries(m.disciplines);
   // An ally's "as a vampire" levels are not Disciplines it has
@@ -624,21 +640,21 @@ function secondCopyBadge(seat: SeatState, card: MinionState): string {
 function attachedList(m: MinionState, ctx: TableCtx | null): string {
   const attached = m.attached.filter((p) => !isSelfEntry(m, p));
   const under = baseCardUnder(m);
-  if (attached.length === 0 && under === "" && !m.turnedDown?.length) return "";
+  const count = attached.length + (under === "" ? 0 : 1) + (m.turnedDown ?? []).length;
+  if (count === 0) return "";
   // Equipment, retainers and attached masters render as their own (small)
   // scans, tucked under the minion they sit on. So does a card that is out of
   // play until the end of the action (Kerrie), which everybody saw there, or
-  // while its title is contested (Guruhi Kholo).
-  return `<div class="attached-cards">${under}${attached
+  // while its title is contested (Guruhi Kholo). `--n` is how many share the
+  // height of the minion's space.
+  return `<div class="attached-cards" style="--n:${count}">${under}${attached
     .map((p) => {
       const mark = tableActionMarks(p.card.id, ctx);
       return `<div class="attached-card ${mark.cls}" data-tcard="${esc(p.card.id)}">
         ${cardImage(p.card.name, "tiny", p.locked)}
         ${counterOverlay(p.counters)}
         ${storeOverlay((p.stored ?? []).length)}
-        ${silencedBadge(p)}
-        ${namedCounterBadges(p)}
-        ${chosenDisciplineBadge(p)}
+        ${marksOn(namedCounterBadges(p) + silencedBadge(p) + chosenDisciplineBadge(p))}
         ${mark.body}
       </div>`;
     })
@@ -646,7 +662,7 @@ function attachedList(m: MinionState, ctx: TableCtx | null): string {
     .map(
       (p) => `<div class="attached-card" data-tcard="${esc(p.card.id)}">
         ${cardImage(p.card.name, "tiny", p.locked)}
-        <span class="badge silenced" title="${esc(p.card.name)} is face down, out of play">${p.tags.includes("title") ? "Out of play while its title is contested" : "Out of play until the end of the action"}</span>
+        ${marksOn(`<span class="badge silenced" title="${esc(p.card.name)} is face down, out of play">${p.tags.includes("title") ? "Out of play while its title is contested" : "Out of play until the end of the action"}</span>`)}
       </div>`,
     )
     .join("")}</div>`;
@@ -746,22 +762,46 @@ function minionTile(m: MinionState, highlight: boolean, ctx: TableCtx | null): s
       ctx?.glow?.has(m.id) ? " glow" : ""
     }"
          data-minion="${esc(m.id)}" data-tcard="${esc(m.id)}">
-      <div class="cardslot">
+      <div class="cardslot${m.locked ? " turned" : ""}">
         ${cardImage(m.name, "minion-scan", m.locked, m.kind === "vampire" ? "crypt" : "library")}
         <div class="blood-overlay" data-flow="blood:${esc(m.id)}">${pips(m.blood)}</div>
         ${m.kind === "vampire" ? `<div class="cap-overlay">${capacityOf(m)}</div>` : ""}
+        ${marksOn(counters + corruption + badges)}
         ${mark.body}
         ${
           // The turned card shows it; this says it to a screen reader.
           m.locked ? `<span class="sr">locked</span>` : ""
         }
       </div>
-      <div class="mline">
-        ${badges}
-      </div>
-      <div class="mdisc">${disciplineList(m)}</div>
-      ${counters || corruption ? `<div class="attached">${counters}${corruption}</div>` : ""}
+      ${disciplineLine(m)}
       ${attachedList(m, ctx)}
+    </div>`;
+}
+
+/** A card in the uncontrolled region. A face-down one shows only the
+ *  counters stacked on it: its capacity and Disciplines are unreadable
+ *  (p. 14). */
+function uncontrolledTile(seat: SeatState, u: SeatState["uncontrolled"][number], ctx: TableCtx | null): string {
+  const mark = tableActionMarks(u.card.id, ctx);
+  const down = isFaceDown(u.card);
+  const plan = ctx?.plan?.get(u.card.id);
+  const change = !plan || plan.delta === 0 ? "" : plan.delta > 0 ? `+${plan.delta}` : `−${-plan.delta}`;
+  return `<div class="minion uncontrolled ${mark.cls}" data-tcard="${esc(u.card.id)}">
+      <div class="cardslot">
+        ${cardImage(u.card.name, "minion-scan", false, "crypt")}
+        ${mark.body}
+        <div class="blood-overlay" data-flow="unc:${esc(u.card.id)}" title="${
+          down ? `${u.counters} counters` : `${u.counters}/${capacityOf(u.card)} to control`
+        }">${
+          // As a number while there's a planned change to fit beside it.
+          change ? `<span class="pips">●×${u.counters}</span> <span class="tplandelta">${change}</span>` : pips(u.counters)
+        }</div>
+        ${down ? "" : `<div class="cap-overlay">${capacityOf(u.card)}</div>`}
+        ${down ? "" : marksOn(mergedBadge(u.card) + secondCopyBadge(seat, u.card))}
+        ${planButtonsMarkup(u.card.id, plan)}
+      </div>
+      ${down ? "" : disciplineLine(u.card)}
+      ${!down && u.card.merged ? `<div class="attached-cards" style="--n:1">${baseCardUnder(u.card)}</div>` : ""}
     </div>`;
 }
 
@@ -772,15 +812,15 @@ function permanentTile(p: PermanentInPlay, ctx: TableCtx | null, copies = 1): st
   return `<div class="perm-card ${mark.cls}${copies > 1 ? " stacked" : ""}" data-tcard="${esc(p.card.id)}"${
     copies > 1 ? ` data-stack="${esc(p.card.id)}" title="${copies} copies: click to spread them out"` : ""
   }>
-    ${cardImage(p.card.name, "small", p.locked)}
-    ${copies > 1 ? `<span class="stackcount">×${copies}</span>` : ""}
-    ${counterOverlay(p.counters)}
-    ${storeOverlay((p.stored ?? []).length)}
-    ${boonOverlay(p.boonTarget, p.boonCreditor)}
-    ${namedCounterBadges(p)}
-    ${chosenSeatsBadge(p)}
-    ${favorBadge(p, ctx?.state)}
-    ${mark.body}
+    <div class="cardslot${p.locked ? " turned" : ""}">
+      ${cardImage(p.card.name, "small", p.locked)}
+      ${copies > 1 ? `<span class="stackcount">×${copies}</span>` : ""}
+      ${counterOverlay(p.counters)}
+      ${storeOverlay((p.stored ?? []).length)}
+      ${boonOverlay(p.boonTarget, p.boonCreditor)}
+      ${marksOn(namedCounterBadges(p) + chosenSeatsBadge(p) + favorBadge(p, ctx?.state))}
+      ${mark.body}
+    </div>
   </div>`;
 }
 
@@ -866,65 +906,53 @@ function seatMat(
   nudge: NudgeButton | null = null,
   /** Whether the mat is minimized; null draws no button to do it. */
   minimized: boolean | null = null,
+  /** This table's places (docs/still-table-design.md §2), brought up to date
+   *  here. None in the full-width view, which has no gaps. */
+  places: Places | null = null,
 ): string {
-  const ready = seat.minions.filter((m) => !m.inTorpor);
-  const torpor = seat.minions.filter((m) => m.inTorpor);
   const acting = state.frames.find((f) => f.kind === "action");
   const actingId = acting && acting.kind === "action" ? acting.acting : null;
 
-  // Empty sections share one line instead of taking a group each.
-  const groups: string[] = [];
-  const none: string[] = [];
-  const zone = (label: string, body: string): void => {
-    if (body === "") {
-      none.push(label.toLowerCase());
-      return;
-    }
-    groups.push(
-      `<div class="pfgroup${label === "Ready" ? "" : " ctl"}" title="${label}"><div class="pflabel">${label}</div><div class="zbody">${body}</div></div>`,
-    );
+  // An empty section takes no room. `fitPlayfields` gives each place its
+  // position; a gap is an empty place.
+  const zone = <T extends Tile>(
+    section: Section,
+    label: string,
+    tiles: readonly T[],
+    draw: (tile: T) => string,
+    copies = 0,
+  ): string => {
+    const now = placesFor(places, sectionKey(seat.id, section), tiles);
+    if (now.length === 0) return "";
+    return `<div class="pfgroup" data-section="${section}"${copies > 0 ? ` data-copies="${copies}"` : ""}><div class="pflabel" title="${label}">${
+      section === "play" ? "In play" : label
+    }</div>${now.map((t) => `<div class="pfplace">${t ? draw(t) : ""}</div>`).join("")}</div>`;
   };
+  const minions = (inTorpor: boolean): Array<Tile & { m: MinionState }> =>
+    seat.minions.filter((m) => m.inTorpor === inTorpor).map((m) => ({ ids: [m.id], m }));
 
-  zone("Ready", ready.map((m) => minionTile(m, m.id === actingId, ctx)).join(""));
-  zone("Torpor", torpor.map((m) => minionTile(m, false, ctx)).join(""));
-  zone(
-    "Uncontrolled",
-    seat.uncontrolled
-      .map((u) => {
-        const mark = tableActionMarks(u.card.id, ctx);
-        return `<div class="minion uncontrolled ${mark.cls}" data-tcard="${esc(u.card.id)}">
-                  <div class="cardslot">
-                    ${cardImage(u.card.name, "minion-scan", false, "crypt")}
-                    ${mark.body}
-                    <div class="blood-overlay" data-flow="unc:${esc(u.card.id)}">${pips(u.counters)}</div>
-                    ${isFaceDown(u.card) ? "" : `<div class="cap-overlay">${capacityOf(u.card)}</div>`}
-                  </div>
-                  ${
-                    // A face-down card shows only the counters stacked on it
-                    // — its capacity and Disciplines are unreadable (p. 14).
-                    isFaceDown(u.card)
-                      ? `<div class="mline"><span class="mid">${u.counters} counters</span></div>`
-                      : `<div class="mline"><span class="mid">${u.counters}/${capacityOf(u.card)} to control</span></div>
-                         <div class="mdisc">${disciplineList(u.card)}</div>
-                         ${mergedBadge(u.card)}${secondCopyBadge(seat, u.card)}
-                         ${u.card.merged ? `<div class="attached-cards">${baseCardUnder(u.card)}</div>` : ""}`
-                  }
-                  ${planButtonsMarkup(u.card.id, ctx?.plan?.get(u.card.id))}
-                </div>`;
-      })
-      .join(""),
-  );
-  zone(
-    "Cards in play",
-    // STACKED COPIES (§3.4): identical plain copies are one tile.
-    stackPermanents(
-      seat.permanents,
-      (id) => (ctx?.actions.has(id) ?? false) || (ctx?.stores.has(id) ?? false) || ctx?.selected === id,
-      ctx?.spread,
-    )
-      .map((s) => permanentTile(s.entry, ctx, s.ids.length))
-      .join(""),
-  );
+  const groups = [
+    zone("ready", "Ready", minions(false), ({ m }) => minionTile(m, m.id === actingId, ctx)),
+    zone("torpor", "Torpor", minions(true), ({ m }) => minionTile(m, false, ctx)),
+    zone(
+      "uncontrolled",
+      "Uncontrolled",
+      seat.uncontrolled.map((u) => ({ ids: [u.card.id], u })),
+      ({ u }) => uncontrolledTile(seat, u, ctx),
+    ),
+    zone(
+      "play",
+      "Cards in play",
+      // STACKED COPIES (§3.4): identical plain copies are one tile.
+      stackPermanents(
+        seat.permanents,
+        (id) => (ctx?.actions.has(id) ?? false) || (ctx?.stores.has(id) ?? false) || ctx?.selected === id,
+        ctx?.spread,
+      ),
+      (s) => permanentTile(s.entry, ctx, s.ids.length),
+      seat.permanents.length,
+    ),
+  ];
 
   // Who they bleed and who bleeds them. Read through `preyOf`/`predatorOf`
   // rather than the seat array, so an OUST moves it (p. 15). A one-seat
@@ -979,12 +1007,7 @@ function seatMat(
         }
       </header>
 
-      <div class="pfbody">${groups.join("")}</div>
-      ${
-        none.length
-          ? `<div class="pfempty" title="Empty: ${none.join(", ")}">Empty: ${none.join(", ")}</div>`
-          : ""
-      }
+      <div class="pfbody"><div class="pfspace">${groups.join("")}</div></div>
 
       <footer class="piles">
         ${
@@ -3715,6 +3738,9 @@ export interface RenderInput {
   /** The mats' card size, and which seats' mats are minimized. */
   cardSize?: CardSize;
   minimizedSeats?: readonly string[];
+  /** Where each card sits on this table, kept by the loop. Drawing the table
+   *  brings it up to date. Absent draws no gaps. */
+  places?: Places;
   /** Who nudged this player about the decision on screen (§5.2), or null.
    *  View state, kept by the loop. */
   nudgedFrom?: string | null;
@@ -4240,6 +4266,7 @@ export function render(input: RenderInput): string {
                         input.localSeat,
                         input.nudge ?? null,
                         input.minimizedSeats?.includes(s.id) ?? false,
+                        input.places ?? null,
                       ),
                     )
                     .join("")}</div>`,

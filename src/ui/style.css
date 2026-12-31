@@ -325,18 +325,14 @@ button.opt.declareBlock.wouldfail { border-color: var(--line); color: var(--dim)
 .main { flex: 1; display: flex; gap: 8px; padding: 8px; overflow: hidden; }
 /* The seats sit in columns — three at most — so the table reads like people
    sitting round one (render.ts). Each column has its own card width,
-   --pcw, which playfields.ts sets to fit the column to the table. */
-/* Never sideways: a card sliding to a new place would flash a scrollbar. */
+   --pcw, which playfields.ts sets. */
+/* Scrolls only when the window is too short for the smallest playfields.
+   Never sideways: a card sliding to a new place would flash a scrollbar. */
 .table { flex: 1; min-width: 0; display: flex; gap: 6px; overflow: hidden auto; align-items: flex-start; }
 .pfcol {
-  flex: 1 1 0; min-width: 0; min-height: 100%;
+  flex: 1 1 0; min-width: 0; height: 100%;
   display: flex; flex-direction: column; gap: 6px; --pcw: 108px;
 }
-/* While measuring, a column is only as tall as its content. */
-.table.measure { overflow: hidden; }
-.table.measure.scrolling { overflow-y: scroll; }
-.table.measure .pfcol { min-height: 0; }
-.table.measure .mat { flex: none; }
 .side { width: 340px; display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
 
 .panel {
@@ -390,8 +386,10 @@ button.opt.declareBlock.wouldfail { border-color: var(--line); color: var(--dim)
 }
 .mat.deciding { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold) inset; }
 .mat.ousted { opacity: .45; }
+/* The playfields in a column share its height, whatever is in them. */
+.pfcol .mat { flex: 1 1 0; min-height: 150px; }
 /* Minimized: small cards that still hover and click, and no words. */
-.mat.mini { --pcw: 40px; flex: none; }
+.pfcol .mat.mini { --pcw: 40px; flex: none; min-height: 0; }
 /* The header is the container, not the mat: some browsers would then trap
    the cards' raised z-index inside the mat. */
 .mat header { container-type: inline-size; }
@@ -419,14 +417,14 @@ button.opt.declareBlock.wouldfail { border-color: var(--line); color: var(--dim)
 .seatface.bot { color: var(--dim); border-style: dashed; }
 .pool { color: var(--blood); font-weight: 700; }
 .vp { color: var(--gold); }
-.pfcol .mat header { gap: 4px; padding: 3px 6px; white-space: nowrap; }
+/* One line, whatever it holds. The name, the relation, and the badges give
+   way; the totals and the buttons don't. */
+.pfcol .mat header { flex: none; height: 26px; gap: 4px; padding: 0 6px; white-space: nowrap; overflow: hidden; }
 .pfcol .mat header > * { flex: none; }
 .pfcol .mat header > .spacer { flex: 1; }
-/* Long names give way first, so the header keeps to one line. Only the
-   rare extras, on a narrow mat, take a second. */
-.pfcol .mat header > .seatname, .pfcol .mat header > .rel {
-  flex: 0 1 auto; min-width: 2.5em; overflow: hidden; text-overflow: ellipsis; }
-.pfcol .mat header:has(.nudge:not([hidden]), .debt, .out) { flex-wrap: wrap; }
+.pfcol .mat header > :is(.seatname, .rel, .relbadge, .badge) {
+  flex: 0 1 auto; min-width: 1.5em; overflow: hidden; text-overflow: ellipsis; }
+.pfcol .mat header > .seatname { min-width: 2.5em; }
 .pfcol .mat header .seatface { width: 20px; height: 20px; font-size: 11px; }
 .pfmin {
   width: 24px; height: 22px; padding: 0; flex: none; cursor: pointer;
@@ -435,14 +433,24 @@ button.opt.declareBlock.wouldfail { border-color: var(--line); color: var(--dim)
 }
 .pfmin:hover { border-color: var(--gold); color: var(--gold); }
 
-.pfbody { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 4px 6px; align-items: flex-start; }
-.pfgroup { min-width: 0; }
-.pflabel { font-size: 11px; line-height: 14px; color: var(--dim); margin-bottom: 2px; }
-.zbody { display: flex; flex-wrap: wrap; gap: 5px; align-items: flex-start; }
-.pfempty {
-  margin: 0 6px; padding: 1px 0 2px; border-top: 1px dotted var(--line);
-  font-size: 11px; line-height: 14px; color: var(--dim);
+.pfbody { padding: 2px 6px; }
+/* A playfield that's too full scrolls by itself. The scrollbar's room is
+   always set aside, so that it can't push the cards. */
+.pfcol .mat:not(.mini) > .pfbody {
+  flex: 1 1 0; min-height: 0; overflow: hidden auto;
+  scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: var(--dim) transparent;
 }
+.pfcol .mat > .piles { flex: none; }
+/* playfields.ts gives every place and label its position in here. */
+.pfspace { position: relative; }
+.pfplace { position: absolute; }
+/* Sideways, reading up. One longer than its cards runs on past them. */
+.pflabel {
+  position: absolute; writing-mode: vertical-rl; transform: rotate(180deg); text-align: right;
+  font-size: 10px; line-height: 11px; white-space: nowrap; color: var(--dim);
+  border-right: 1px solid var(--line);
+}
+:is([data-section="torpor"], [data-section="play"]) > .pflabel { border-right: 0; border-left: 1px solid var(--line); }
 /* For screen readers only. */
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
@@ -535,74 +543,91 @@ button.opt.declareBlock.wouldfail { border-color: var(--line); color: var(--dim)
 }
 .attached-card .store-overlay { right: 1px; bottom: 1px; padding: 0 3px; font-size: 10px; }
 
-.perm-card, .attached-card { position: relative; display: inline-block; }
+/* --- On the table (docs/still-table-design.md) --- */
 
-/* A minion: the card, then what is attached to it beside it, two high.
-   Everything else runs underneath. */
-.minion { padding: 1px; display: grid; grid-template-columns: auto auto; column-gap: 3px;
-  justify-content: start; align-content: start; }
-.minion > * { grid-column: 1 / -1; }
-.minion > .mline, .minion > .mdisc, .minion > .attached, .minion > .badge {
-  max-width: calc(var(--pcw, 108px) * 1.4); }
-.minion > .mline:not(:has(*)) { display: none; }
-.minion > .badge { justify-self: start; }
-.minion > .cardslot { grid-column: 1; grid-row: 1; justify-self: start; align-self: start; }
-.minion > .attached-cards { grid-column: 2; grid-row: 1; display: grid; grid-auto-flow: column;
-  grid-template-rows: repeat(2, auto); align-content: start; gap: 2px; }
-.mat .cardslot { display: grid; width: max-content; }
+/* A tile is its card's whole space: a square for a card that can lock, so
+   that it turns in place. `--tw` and `--th` are the scan. The proportions
+   are in playfields.ts too (`spaces`). */
+.pfspace :is(.minion, .perm-card, .attached-card) { position: relative; display: flow-root; width: var(--th); height: var(--th); }
+.pfspace .minion {
+  --tw: var(--pcw); --th: calc(var(--pcw) * 1.389);
+  --aw: max(26px, calc(var(--pcw) * .37)); --ah: calc(var(--aw) * 1.4);
+  /* How far the attached cards reach over the card. */
+  --over: 0px;
+}
+.pfspace .minion:has(> .attached-cards) { --over: max(0px, calc(var(--aw) - var(--th) + var(--tw))); }
+.pfspace .minion:has(> .attached-cards):has(> .turned) { --over: var(--aw); }
+.pfspace .minion.uncontrolled {
+  --tw: calc(var(--pcw) * .8); --th: calc(var(--pcw) * .8 * 1.389); --aw: calc(var(--tw) * .4); --over: 0px;
+  width: var(--tw);
+}
+.pfspace .perm-card { --tw: max(40px, calc(var(--pcw) * .61)); --th: calc(var(--tw) * 1.394); }
+.pfspace .attached-card { --tw: var(--aw); --th: var(--ah); width: var(--tw); flex: none; }
+.pfspace .scanwrap { --cw: var(--tw); --ch: var(--th); }
 
-/* On the table, every scan follows its column's card width. */
-.pfcol .minion > .cardslot > .scanwrap { --cw: var(--pcw); --ch: calc(var(--pcw) * 1.389); }
-.pfcol .minion.uncontrolled > .cardslot > .scanwrap {
-  --cw: calc(var(--pcw) * .8); --ch: calc(var(--pcw) * .8 * 1.389); }
-.pfcol .perm-card > .scanwrap { --cw: max(40px, calc(var(--pcw) * .61)); --ch: calc(var(--cw) * 1.394); }
-.pfcol .attached-card > .scanwrap { --cw: max(26px, calc(var(--pcw) * .37)); --ch: calc(var(--cw) * 1.4); }
+/* The slot is just the card, turned or not: the outlines, the counters, and
+   the clicks follow it. The rest of the square is the playfield's. */
+.pfspace .cardslot { display: grid; width: max-content; }
+.pfspace .cardslot.turned { margin-top: calc((var(--th) - var(--tw)) / 2); }
+.pfspace :is(.minion, .perm-card) { pointer-events: none; }
+.pfspace :is(.minion, .perm-card) > * { pointer-events: auto; }
+
+/* Attached cards share the square's right edge, and overlap when there are
+   too many (`--n`) for its height. A locked one turns in its own space. */
+.pfspace .attached-cards { position: absolute; right: 0; top: 0; z-index: 3; display: flex; flex-direction: column; pointer-events: none; }
+.pfspace .attached-card { pointer-events: auto; }
+.pfspace .attached-card + .attached-card {
+  margin-top: min(2px, calc((var(--th) * -1 * var(--n) + var(--space)) / (var(--n) - 1))); }
+.pfspace .minion > .attached-cards { --space: calc(var(--pcw) * 1.389); }
+.pfspace .minion.uncontrolled > .attached-cards { top: 20px; }
+.pfspace .attached-card > .scanwrap.locked { margin: 0; transform: rotate(90deg) scale(.72); }
+
+/* What lies on a card. `--foot` is kept for the blood and the counters, and
+   `--head` for the capacity. */
+.pfspace .cardslot { --foot: 23px; --head: 21px; }
+.pfspace .perm-card > .cardslot { --head: 3px; }
+.pfspace .cap-overlay { right: calc(var(--over, 0px) + 3px); }
+.pfspace :is(.blood-overlay, .cap-overlay) { z-index: 4; white-space: nowrap; }
+.pfspace .store-overlay { max-width: calc(100% - 6px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pfspace .mline {
+  position: absolute; left: 2px; right: calc(var(--over, 0px) + 2px); bottom: var(--foot); z-index: 2;
+  max-height: calc(100% - var(--foot) - var(--head)); overflow: hidden; margin: 0; gap: 1px;
+  align-content: flex-start; pointer-events: none;
+}
+.pfspace .mline > * {
+  flex: 0 1 auto; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 9px; line-height: 12px; letter-spacing: 0; padding: 0 2px; pointer-events: auto;
+}
+.pfspace .attached-card > .mline { left: 0; right: 0; bottom: 0; max-height: 13px; }
+.pfspace .attached-card > .counter-overlay { left: auto; right: 1px; top: 1px; bottom: auto; }
+.pfspace .stackcount { z-index: 2; }
+/* Away from the capacity, and inside the playfield's edge. */
+.pfspace .playdot { left: -4px; right: auto; top: -2px; z-index: 5; }
+.pfspace .mdisc {
+  position: absolute; left: 0; right: 0; top: var(--th); height: 14px; line-height: 14px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
 
 /* Compact: a column of cards under 80 px, and a minimized mat. Hover zoom
    shows what is left out. */
-.pfcol.sm .mdisc, .mat.mini .mdisc, .mat.mini .mline, .mat.mini .pflabel,
-.mat.mini .pfempty, .mat.mini .piles { display: none; }
-.pfcol.sm .blood-overlay, .pfcol.sm .cap-overlay,
-.mat.mini .blood-overlay, .mat.mini .cap-overlay { font-size: 10px; padding: 0 3px; }
-/* The planned change lies over the card, so the buttons are no wider than
-   one, and the cards keep their size in the influence phase. */
-.pfcol.sm .tplan, .mat.mini .tplan { gap: 2px; position: relative; }
-.pfcol.sm .tplanbtn, .mat.mini .tplanbtn { flex: 1; padding: 0 2px; font-size: 11px; }
-.pfcol.sm .tplandelta, .mat.mini .tplandelta {
-  position: absolute; left: 50%; bottom: calc(100% + 20px); transform: translateX(-50%); z-index: 3;
-  min-width: 0; padding: 0 4px; border-radius: 3px; background: rgba(0, 0, 0, .8); pointer-events: none;
-}
-.tplandelta:empty { visibility: hidden; }
-.pfcol.sm .pfbody { gap: 4px 6px; }
-/* Ready minions flow straight into the body; the other groups keep a
-   sideways label. */
-.pfcol.sm .pfgroup:not(.ctl), .pfcol.sm .pfgroup:not(.ctl) > .zbody,
-.mat.mini .pfgroup:not(.ctl), .mat.mini .pfgroup:not(.ctl) > .zbody { display: contents; }
-.pfcol.sm .pfgroup:not(.ctl) > .pflabel { display: none; }
-.pfcol.sm .pfgroup.ctl { display: flex; gap: 3px; }
-.pfcol.sm .pfgroup.ctl > .zbody { flex: 1; min-width: 0; }
-.pfcol.sm .pfgroup.ctl > .pflabel {
-  writing-mode: vertical-rl; transform: rotate(180deg); text-align: right; margin: 0;
-  font-size: 10px; line-height: 11px; border-right: 1px solid var(--line);
-}
-/* The badges lie over the foot of the card, above its blood. */
-.pfcol.sm .minion > .mline {
-  grid-column: 1; grid-row: 1; justify-self: start; align-self: end;
-  max-width: var(--pcw); margin: 0 0 16px; z-index: 3; pointer-events: none;
-}
-.pfcol.sm .minion > .mline .badge[title] { pointer-events: auto; }
-.pfcol.sm .minion > .mline .badge.torpor,
-.pfcol.sm .minion.uncontrolled > .mline:not(:has(.badge)) { display: none; }
-.pfcol.sm .pfempty { height: 4px; padding: 0; overflow: hidden; color: transparent; }
-.mat.mini .pfbody { padding: 3px 6px; gap: 3px 8px; }
-.mat.mini .pfgroup.ctl { display: block; border-left: 1px solid var(--line); padding-left: 8px; }
+:is(.sm, .mat.mini) .mdisc, .mat.mini .piles,
+:is(.sm, .mat.mini) .badge.torpor:not([title]), .mat.mini .mline > .badge { display: none; }
+.mat.mini .pflabel { width: 0; overflow: hidden; }
+:is(.sm, .mat.mini) :is(.blood-overlay, .cap-overlay, .counter-overlay, .store-overlay) {
+  font-size: 10px; line-height: 13px; padding: 0 3px; }
+:is(.sm, .mat.mini) .cardslot > :is(.blood-overlay, .counter-overlay) { left: 2px; bottom: 2px; }
+:is(.sm, .mat.mini) .cap-overlay { right: calc(var(--over, 0px) + 2px); top: 2px; }
+:is(.sm, .mat.mini) .cardslot { --foot: 16px; --head: 16px; }
+:is(.sm, .mat.mini) .perm-card > .cardslot { --head: 2px; }
 .minion.acting .scanwrap { border-color: var(--accent); box-shadow: 0 0 6px var(--accent); }
-.minion.in-torpor { opacity: .6; }
+.minion.in-torpor .scanwrap { opacity: .6; }
 .minion.uncontrolled .scanwrap { border-style: dashed; filter: grayscale(.45); }
-/* Transfer planning (meialua-ideas §4.2). */
-.tplan { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 3px; }
-.tplanbtn { padding: 1px 8px; font-size: 12px; }
-.tplandelta { min-width: 2.2em; text-align: center; font-weight: 600; color: var(--plan); }
+/* Transfer planning (meialua-ideas §4.2): the buttons lie across the card,
+   under its capacity, and the planned change is beside its counters. */
+.tplan { position: absolute; left: 1px; right: 1px; top: var(--head); z-index: 4; display: flex; gap: 2px; }
+.tplanbtn { flex: 1; min-width: 0; padding: 0; font-size: 12px; line-height: 18px; }
+:is(.sm, .mat.mini) .tplanbtn { font-size: 11px; line-height: 13px; }
+.tplandelta { font-weight: 700; color: var(--plan); }
 .tplanbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 6px 10px;
   margin: 4px 0; border: 1px solid var(--plan); border-radius: 6px; background: rgba(232, 193, 112, .08); }
 .tplanrow { font-weight: 600; }
@@ -624,7 +649,7 @@ button.opt.declareBlock.wouldfail { border-color: var(--line); color: var(--dim)
 .seatname[data-matview] { cursor: pointer; text-decoration: underline dotted; }
 .settings.matview { width: min(1100px, 95vw); max-height: 90vh; overflow: auto; }
 .settings.matview .mat { width: 100%; }
-.minion.pointed > .cardslot, .perm-card.pointed { outline: 3px solid var(--pointed); outline-offset: 2px; }
+.pointed > .cardslot, .attached-card.pointed { outline: 3px solid var(--pointed); outline-offset: -1px; }
 .playmenu .pgroup { padding: 4px 8px 2px; font-size: 11px; font-weight: 700; opacity: .7;
   text-transform: uppercase; letter-spacing: .04em; }
 /* The report viewer's bar (meialua-ideas §8.5). */
@@ -652,6 +677,8 @@ button.opt.declareBlock.wouldfail { border-color: var(--line); color: var(--dim)
 .hintbar { height: 8px; background: var(--track); border-radius: 4px; overflow: hidden; }
 .hintbar i { display: block; height: 100%; background: var(--hint); }
 .hinted { outline: 3px solid var(--hint) !important; outline-offset: 2px; }
+.pfspace :is(.minion, .perm-card).hinted { outline: none !important; }
+.pfspace .hinted > .cardslot { outline: 3px solid var(--hint); outline-offset: -1px; }
 /* Learn to play (meialua-ideas §8.3). The veil takes every click meant for
    the table; the panel sits above it. The option the step sends keeps its
    outline, raised over the veil so it reads as the thing to look at. */
@@ -666,7 +693,8 @@ button.opt.declareBlock.wouldfail { border-color: var(--line); color: var(--dim)
   letter-spacing: .04em; opacity: .7; margin-right: 4px; }
 .tutpanel .tutbuttons { display: flex; gap: 8px; align-items: center; }
 .tutpanel .tutskip { margin-left: auto; font-size: 12px; }
-body:has(#tut-veil) .hinted { position: relative; z-index: 902; pointer-events: none; }
+body:has(#tut-veil) .hinted { position: relative; z-index: 902; }
+body:has(#tut-veil) :is(.hinted, .hinted *) { pointer-events: none; }
 /* Ready-minion glow (meialua-ideas §3.8). */
 .minion.glow .cardslot { box-shadow: 0 0 0 2px var(--hint), 0 0 14px 3px rgba(240, 213, 138, .65);
   border-radius: 6px; animation: readyglow 1.6s ease-in-out infinite alternate; }
@@ -681,13 +709,13 @@ body:has(#tut-veil) .hinted { position: relative; z-index: 902; pointer-events: 
 .relbadge.grandpredator { background: #8fb3e0; }
 .relbadge.predator { background: #5c8ee0; }
 /* Stacked copies (meialua-ideas §3.4). */
-.perm-card.stacked { cursor: pointer; box-shadow: 3px 3px 0 -1px #555, 6px 6px 0 -2px #444; }
+.perm-card.stacked { cursor: pointer; }
+.perm-card.stacked > .cardslot { box-shadow: 3px 3px 0 -1px #555, 6px 6px 0 -2px #444; }
 .perm-card .stackcount { position: absolute; right: 2px; bottom: 2px; padding: 0 4px; border-radius: 4px;
   background: rgba(0, 0, 0, .8); color: #f0d58a; font-size: 12px; font-weight: 700; }
 .minion.ally .scanwrap { border-left: 3px solid var(--good); }
 
 .mline { display: flex; gap: 3px; flex-wrap: wrap; align-items: center; margin-top: 2px; }
-.mid { color: var(--dim); font-weight: 400; font-size: 10px; }
 .mdisc { font-size: 10px; color: var(--dim); }
 .pips { color: var(--blood); letter-spacing: -1px; }
 .pips.empty { color: var(--dim); }
@@ -751,7 +779,6 @@ body:has(#tut-veil) .hinted { position: relative; z-index: 902; pointer-events: 
 .badge.edge { background: var(--gold); color: var(--on-gold); }
 .badge.out { background: var(--accent); }
 
-.attached { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 3px; }
 .chip {
   font-size: 10px; background: var(--line); border-radius: 2px;
   padding: 0 5px; white-space: nowrap;
@@ -780,8 +807,11 @@ body:has(#tut-veil) .hinted { position: relative; z-index: 902; pointer-events: 
 /* Contested: face down and out of play, and costing its holder pool every
    unlock phase (p. 17) — worth standing out from the quiet piles. */
 .pile.contested { background: #4a2330; color: #ffc4d2; }
-.pfcol .piles { padding: 3px 6px; gap: 4px; flex-wrap: wrap; }
+.pfcol .piles { padding: 3px 6px; gap: 4px; overflow: hidden; }
 .pfcol .pile { height: 20px; line-height: 18px; padding: 0 6px; font-size: 11px; }
+/* A fifth pile still fits on the one line. */
+.pfcol .piles:has(.contested) { gap: 2px; }
+.pfcol .piles:has(.contested) .pile { padding: 0 3px; }
 
 /* --- hand -------------------------------------------------------------- */
 
@@ -922,6 +952,8 @@ body:has(#tut-veil) .hinted { position: relative; z-index: 902; pointer-events: 
   outline-offset: 2px;
   background: rgba(201, 163, 74, .09);
 }
+.pfspace .minion.droptarget { outline: none; background: none; }
+.pfspace .minion.droptarget > .cardslot { outline: 2px dashed var(--gold); outline-offset: 2px; }
 
 /* --- sorting your hand -------------------------------------------------- */
 
@@ -1168,10 +1200,10 @@ button.pile.opens:hover { border-color: var(--gold); color: var(--gold); }
  * renderer, and this is a desktop-browser project.
  */
 .actionable.selected { z-index: 30; }
-.pfgroup:has(.actionable.selected),
-.mat:has(.actionable.selected),
-.zbody:has(.actionable.selected),
-.cardslot:has(.actionable.selected) { position: relative; z-index: 30; }
+.mat:has(.actionable.selected) { position: relative; z-index: 30; }
+/* A card on a minion is lifted with everything that it's in. */
+.minion:has(.attached-card.selected) { z-index: 30; }
+.attached-cards:has(.selected) { z-index: 30; }
 
 /* A card name in the log or a deck list: hovering it opens the magnifier,
    exactly as hovering the scan does. */
@@ -1202,6 +1234,10 @@ button.pile.opens:hover { border-color: var(--gold); color: var(--gold); }
 .playmenu.down {
   bottom: auto; top: 100%; margin-bottom: 0; margin-top: 10px;
 }
+
+/* On the table, fixed to the window, so that a playfield that scrolls can't
+   cut it off. `placeCardMenus` puts it beside its card. */
+.pfspace .playmenu.down { position: fixed; top: 0; left: 0; margin: 0; transform: none; overscroll-behavior: contain; }
 
 /* The acting minion's own highlight must not be lost under the action
    ring — it is a different fact (who is acting, not what you may do). */

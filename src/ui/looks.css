@@ -106,7 +106,7 @@
 .look-candlelit .mat.deciding { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold), 0 0 22px rgba(255, 186, 92, .30); }
 /* The acting and selected outlines are the accent, which a red mat hides. */
 .look-candlelit .mat .cardslot { --accent: #ff8a5c; }
-.look-candlelit .mat :is(.pfbody, .pfempty) { --dim: #cbb698; }
+.look-candlelit .mat .pfbody { --dim: #cbb698; }
 .look-candlelit .mat header { background: rgba(20, 9, 5, .72); border-bottom: 1px solid rgba(224, 180, 95, .32); border-radius: 7px 7px 0 0; }
 .look-candlelit .piles { background: rgba(20, 9, 5, .62); border-top: 1px solid rgba(224, 180, 95, .22); border-radius: 0 0 7px 7px; }
 .look-candlelit :is(.pile, .pile.crypt, .pile.library, .pile.ash) { background: rgba(0, 0, 0, .34); color: #e3cfae; }

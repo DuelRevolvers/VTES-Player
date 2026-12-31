@@ -49,6 +49,13 @@ describe("stackPermanents", () => {
     expect(shape([copy("a"), copy("b", { stored: [{ id: "s", name: "x" }] })])).toEqual([["a"], ["b"]]);
   });
 
+  it("gives the copies of a stack one look, and a locked copy another", () => {
+    const looks = (perms: PermanentInPlay[]): string[] => stackPermanents(perms, none).map((s) => s.look);
+    const [free] = looks([copy("a"), copy("b"), copy("c")]);
+    expect(looks([copy("a", { locked: true }), copy("b"), copy("c")])[1]).toBe(free);
+    expect(looks([copy("a", { locked: true }), copy("b"), copy("c")])[0]).not.toBe(free);
+  });
+
   it("a spread stack draws every copy alone", () => {
     expect(shape([copy("a"), copy("b"), copy("c")], none, new Set(["a"]))).toEqual([["a"], ["b"], ["c"]]);
   });

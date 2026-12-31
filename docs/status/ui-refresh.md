@@ -51,6 +51,8 @@ The owner approves a mockup before each part is coded, and sees each part before
 - **Selection panel** (mockup approved 2026-12-31). Built, in `src/ui/selection.ts` and `src/ui/selectionpanel.ts` (`docs/selection-panel-design.md`):
   - It replaces the **Allocate N points** dialog. §4 of the design doc lists the combination choices that still use separate buttons.
   - Checked in a browser on staged tables: Empires Fall through the vote, Expulsion, Camarilla's Iron Fist, Kine Resources Contested, and equipment, at 1366 × 768 and 1024 × 700. **Not tested in a browser:** library searches, hints, the tutorial, and multiplayer.
+- **Cards that don't move** (mockup approved 2026-12-31). Built, in `src/ui/places.ts` and `src/ui/playfields.ts` (`docs/still-table-design.md`):
+  - Measured in a browser on a normal and a crowded five-player table, at every card size, at 1366 × 768 and 1920 × 1080: locking, bleeding, counters, badges, equipping, unlocking, and planning transfers moved no other card.
+  - Also checked there: card menus in a scrolled playfield, dragging, the tutorial, **Undo action**, and all four looks. **Not tested in a browser:** merged vampires, replays, and multiplayer.
 - **Next** (plan approved 2026-12-31, in this order; each needs a mockup first unless it says otherwise):
-  1. Cards that don't move. **Auto** measures the table's contents after every action (`fitPlayfields`), a locked card takes a wider space (`.scanwrap.locked`), and `playMoves` slides every card that shifted. Done when locking, bleeding, or adding a counter moves no other card, at every card size.
-  2. Play stats for the profile: games, wins, losses, draws, and each deck's record. The profile has no id, so results follow the name today.
+  1. Play stats for the profile: games, wins, losses, draws, and each deck's record. The profile has no id, so results follow the name today.

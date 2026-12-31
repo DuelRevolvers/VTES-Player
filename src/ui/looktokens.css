@@ -135,8 +135,7 @@
 /* Plates laid over a card scan stay dark on every look, so what is written
    on them takes the dark-surface colors back. */
 :root.look-elysium :is(.blood-overlay, .counter-overlay, .store-overlay,
-  .dkcopies, .swlock, .stackcount, .chip.counter,
-  .pfcol.sm .tplandelta, .mat.mini .tplandelta) {
+  .dkcopies, .swlock, .stackcount, .chip.counter, .tplandelta) {
   --ink: #f3e8d6;
   --dim: #b39c7e;
   --gold: #e0b45f;
