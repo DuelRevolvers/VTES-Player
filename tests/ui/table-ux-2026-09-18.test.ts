@@ -3,9 +3,10 @@
  *
  * The ones of that pass that live at the TABLE, rather than in the
  * lobby: a stage band that never changes size, the running vote tally in
- * it, the allocation dialog that replaces a column of enumerated splits,
- * and turn 1 being announced in the log like every other turn. (§§1–2, the deck picker's folds and the bot's die,
- * are markup inside `Shell` and are covered by the build.)
+ * it, and turn 1 being announced in the log like every other turn. (§§1–2,
+ * the deck picker's folds and the bot's die, are markup inside `Shell` and
+ * are covered by the build. §3's allocation dialog is now the selection
+ * panel: `selection-panel.test.ts`.)
  *
  * `render()` is a pure function of (state, decision), so all of it is
  * asserted on the markup without a DOM.
@@ -14,11 +15,11 @@
 import { describe, expect, it } from "vitest";
 import registry from "../../src/cards/registry.json";
 import type { CardRegistry } from "../../src/cards/types.ts";
-import type { DecisionPoint, LegalOption } from "../../src/engine/index.ts";
+import type { DecisionPoint } from "../../src/engine/index.ts";
 import type { DeckList } from "../../src/ui/decks.ts";
 import { buildGame, MIN_CRYPT, MIN_LIBRARY } from "../../src/ui/decks.ts";
 import type { RenderInput } from "../../src/ui/render.ts";
-import { allocationChoices, allocKey, render } from "../../src/ui/render.ts";
+import { render } from "../../src/ui/render.ts";
 import { narrate } from "../../src/ui/narrate.ts";
 import { stageWindowKey } from "../../src/ui/stagewindow.ts";
 import { threeSeatGame } from "../engine/fixtures.ts";
@@ -58,35 +59,6 @@ function screen(state: unknown, over: Partial<RenderInput> = {}): string {
     emojiCategory: "vtes",
     ...over,
   });
-}
-
-/** A decision whose options are the enumerated splits of `points` among
- *  `seats`, spelled exactly as `compileReferendum` spells them. */
-function allocDecision(
-  seats: string[],
-  splits: Array<Record<string, number>>,
-  extra: Record<string, string> = {},
-): DecisionPoint {
-  const options: LegalOption[] = splits.map((alloc) => {
-    const spelled = Object.entries(alloc)
-      .map(([s, n]) => `${s}=${n}`)
-      .join(",");
-    const rest = Object.entries(extra)
-      .map(([, v]) => v)
-      .join(",");
-    return {
-      id: rest ? `terms:${rest}:${spelled}` : `terms:${spelled}`,
-      kind: "chooseTerms",
-      label: rest ? `${rest} gains; allocate ${spelled}` : `Allocate: ${spelled}`,
-      params: { ...extra, alloc: spelled },
-    };
-  });
-  return {
-    seat: seats[0]!,
-    window: "referendum.terms",
-    seq: 7,
-    options: [...options, { id: "pass", kind: "pass", label: "Pass" } as LegalOption],
-  } as DecisionPoint;
 }
 
 /** The top bar's visible facts. */
@@ -193,84 +165,6 @@ describe("the running vote tally", () => {
     const state = threeSeatGame();
     state.frames = state.frames.filter((f) => f.kind === "turn");
     expect(screen(state)).not.toContain(" against");
-  });
-});
-
-describe("the allocation dialog", () => {
-  const splits = [
-    { Bob: 4, Carol: 1 },
-    { Bob: 3, Carol: 2 },
-    { Bob: 1, Carol: 4 },
-  ];
-
-  it("gathers the enumerated splits into one question", () => {
-    const [choice, ...rest] = allocationChoices(allocDecision(["Alice"], splits));
-    expect(rest).toEqual([]);
-    expect(choice!.points).toBe(5);
-    expect(choice!.recipients).toEqual(["Bob", "Carol"]);
-    // Nothing here BUILDS an option id — a split maps back to the id the
-    // engine offered, which is what makes an illegal split unsendable.
-    expect(choice!.byAlloc.get(allocKey({ Bob: 3, Carol: 2 }))).toBe("terms:Bob=3,Carol=2");
-    expect(choice!.byAlloc.get(allocKey({ Bob: 2, Carol: 3 }))).toBeUndefined();
-  });
-
-  it("keeps the OTHER half of the choice separate from the split", () => {
-    // "Choose a Methuselah AND allocate N among two or more OTHER
-    // Methuselahs" (Reckless Agitation): the beneficiary is a different
-    // question and gets its own control, never a spinner.
-    const choices = allocationChoices(
-      allocDecision(["Alice"], [{ Bob: 3, Carol: 2 }], { chosen: "Alice" }),
-    );
-    expect(choices).toHaveLength(1);
-    expect(choices[0]!.label).toBe("Alice gains");
-    expect(choices[0]!.recipients).toEqual(["Bob", "Carol"]);
-  });
-
-  it("replaces the column of splits in the bar with one button", () => {
-    const dp = allocDecision(["Alice"], splits);
-    const html = screen(threeSeatGame(), { dp });
-    expect(html).toContain(`id="alloc-open"`);
-    expect(html).toContain("Allocate 5 points…");
-    // The splits themselves are GONE from the bar — that is the whole
-    // request. Anything else is still offered.
-    expect(html).not.toContain(`data-opt="terms:Bob=3,Carol=2"`);
-    expect(html).toContain(`data-opt="pass"`);
-  });
-
-  it("draws a box per recipient, and refuses a split that is not offered", () => {
-    const dp = allocDecision(["Alice"], splits);
-    const open = (draft: Record<string, number>): string =>
-      screen(threeSeatGame(), { dp, allocOpen: true, allocDraft: draft });
-
-    const short = open({ Bob: 1, Carol: 1 });
-    expect(short).toContain("Allocate 5 points");
-    expect(short).toContain(`data-who="Bob"`);
-    expect(short).toContain(`data-who="Carol"`);
-    expect(short).toContain("2 of 5 allocated");
-    expect(short).toContain(`id="alloc-ok" class="primary" disabled`);
-
-    // The exact number of points, but a split the card does not allow —
-    // still refused, and said so, because the ONLY thing that can be
-    // confirmed is an option the engine enumerated.
-    const wrong = open({ Bob: 5 });
-    expect(wrong).toContain("not a legal split");
-    expect(wrong).toContain(`id="alloc-ok" class="primary" disabled`);
-
-    const right = open({ Bob: 3, Carol: 2 });
-    expect(right).toContain("5 of 5 allocated");
-    expect(right).toContain(`id="alloc-ok" class="primary" >`);
-  });
-
-  it("offers nothing when the decision has no allocation in it", () => {
-    const dp = {
-      seat: "Alice",
-      window: "turn.master",
-      seq: 3,
-      options: [{ id: "pass", kind: "pass", label: "Pass" }],
-    } as DecisionPoint;
-    const html = screen(threeSeatGame(), { dp, allocOpen: true });
-    expect(html).not.toContain("alloc-open");
-    expect(html).not.toContain("allocmodal");
   });
 });
 

@@ -60,8 +60,6 @@ import { DEFAULT_EMOJI_CATEGORY } from "./render.ts";
 import { wireHelpTabs, zoomRulingsLine, type JudgeState } from "./judge.ts";
 import { rulingsNow } from "../cards/rulings.ts";
 import {
-  allocationChoices,
-  allocKey,
   orderHand,
   playsByCard,
   rememberHandOrder,
@@ -69,6 +67,8 @@ import {
   sceneBannerMarkup,
   stillOffered,
 } from "./render.ts";
+import { changeDraft, optionFor, selectionsOf } from "./selection.ts";
+import { openSelection, selectionView, type SelectionKeep, type SelectionView } from "./selectionpanel.ts";
 import type { UiSettings } from "./settings.ts";
 import { wireLookPane } from "./looks.ts";
 import {
@@ -410,21 +410,9 @@ export class DebugApp {
   private contestedOpen: string | null = null;
   /** Whose hand is open to look at, as far as it is known. View state. */
   private handViewOpen: string | null = null;
-  /**
-   * THE ALLOCATION DIALOG, and the split being assembled in it.
-   *
-   * View state like every other panel: a draft is a split nobody has
-   * chosen yet, so it never reaches the command log. It is thrown away
-   * whenever the decision changes — a draft for one referendum means
-   * nothing at the next, and leaving it would offer a stale split against
-   * a fresh decision.
-   */
-  private allocOpen = false;
-  private allocDraft: Record<string, number> = {};
-  private allocContext: string | null = null;
-  /** The decision the draft was assembled against, so a new one clears
-   *  it. `seq` is the engine's own decision counter. */
-  private allocSeq = -1;
+  /** The selection panel and the draft in it, once the player has touched
+   *  it (docs/selection-panel-design.md §3). */
+  private selection: SelectionKeep | null = null;
   /** The moderation panel is open. View state, like the settings panel. */
   private modOpen = false;
   private chatSettingsOpen = false;
@@ -833,7 +821,7 @@ export class DebugApp {
    * Answers given so far in the open card's stepped play menu, and the
    * card they were given about.
    *
-   * PURE VIEW STATE, like `selectedCard` and the allocation draft: a card
+   * PURE VIEW STATE, like `selectedCard` and the selection draft: a card
    * with more plays than fit on screen asks one question at a time
    * (docs/play-menu-steps-design.md), and narrowing submits nothing. The
    * final click sends an option id the engine has been offering all
@@ -841,29 +829,6 @@ export class DebugApp {
    */
   private playNarrow: Record<string, string> = {};
   private narrowFor: string | null = null;
-
-  /**
-   * A DRAFT BELONGS TO ONE DECISION. The same reasoning as
-   * `pruneSelection`: a split assembled against one referendum is not an
-   * answer to the next one, and a dialog left open over a decision that
-   * no longer asks for an allocation would offer a Confirm with nothing
-   * behind it.
-   */
-  private pruneAlloc(dp: LegalDecision): void {
-    const choices = allocationChoices(dp);
-    if (choices.length === 0) {
-      this.allocOpen = false;
-      this.allocDraft = {};
-      this.allocContext = null;
-      this.allocSeq = -1;
-      return;
-    }
-    if (dp && dp.seq !== this.allocSeq) {
-      this.allocSeq = dp.seq;
-      this.allocDraft = {};
-      this.allocContext = null;
-    }
-  }
 
   private repaint(): void {
     // FIRST, because ending the tutorial's script plays the game on and
@@ -874,8 +839,10 @@ export class DebugApp {
     this.saveScroll();
     this.saveHandMenu();
     const menuFocus = this.menuFocus();
+    const selectionFocus = this.selectionFocus();
     this.pruneSelection(dp, state);
-    this.pruneAlloc(dp);
+    // A draft belongs to one decision.
+    if (this.selection?.seq !== dp?.seq) this.selection = null;
     // A Minimize belongs to one window (§3.10): forget it once the stack
     // would open another, or none.
     const winKey = stageWindowKey(state);
@@ -1014,9 +981,7 @@ export class DebugApp {
       storeOpen: this.storeOpen,
       contestedOpen: this.contestedOpen,
       handViewOpen: this.handViewOpen,
-      allocOpen: this.allocOpen,
-      allocDraft: this.allocDraft,
-      allocContext: this.allocContext,
+      selection: selectionView(this.selection, dp),
       canLeave: this.table.onLeave !== undefined,
       canChat: this.table.say !== undefined,
       canModerate: this.table.moderate !== undefined,
@@ -1068,6 +1033,11 @@ export class DebugApp {
     this.restoreScroll();
     this.restoreHandMenu();
     if (menuFocus) this.root.querySelector<HTMLElement>(`#${menuFocus}`)?.focus({ preventScroll: true });
+    if (selectionFocus) {
+      this.root
+        .querySelector<HTMLElement>(`[data-selfocus="${CSS.escape(selectionFocus)}"]`)
+        ?.focus({ preventScroll: true });
+    }
     this.placeCardMenus();
     // Keep the event log pinned to the newest entry, unless the reader had
     // scrolled up (see `saveScroll`).
@@ -1280,7 +1250,7 @@ export class DebugApp {
     this.guardTimer = setTimeout(() => {
       this.guardTimer = null;
       for (const btn of Array.from(
-        this.root.querySelectorAll<HTMLButtonElement>("#decision button[data-guard]"),
+        this.root.querySelectorAll<HTMLButtonElement>("#decision button[data-guard], #sel-confirm[data-guard]"),
       )) {
         delete btn.dataset["guard"];
         btn.disabled = this.busy;
@@ -1501,6 +1471,7 @@ export class DebugApp {
     "picks",
     "picker-grid",
     "choice-list",
+    "sel-rows",
     "hint-panel",
     "stagewin-body",
     "chatlines",
@@ -1877,9 +1848,10 @@ export class DebugApp {
       return;
     }
     // Space and Enter on a focused Menu button press that button, and so
-    // on the button that opens or closes a hand.
-    const onHandView = (ev.target as Element | null)?.closest?.("[data-handview], #handview") != null;
-    if ((inMenu || onHandView) && (ev.key === " " || ev.key === "Enter")) return;
+    // on the button that opens or closes a hand, and in the selection panel.
+    const pressesItself =
+      (ev.target as Element | null)?.closest?.("[data-handview], #handview, [data-selfocus]") != null;
+    if ((inMenu || pressesItself) && (ev.key === " " || ev.key === "Enter")) return;
     if (!this.root.querySelector("#decision")) return;
     if (ev.repeat || typingIn(ev.target)) return;
     // While the tutorial's script runs, only its panel answers (§8.3).
@@ -2252,7 +2224,7 @@ export class DebugApp {
 
   /**
    * ANSWER THE DECISION. One path, whether the id came from a button in
-   * the bar, a card on the table or the allocation dialog — a second copy
+   * the bar, a card on the table or the selection panel — a second copy
    * of this would be a second place the busy latch and the rejection
    * alert have to be got right.
    */
@@ -2273,86 +2245,66 @@ export class DebugApp {
   }
 
   /**
-   * The allocation dialog (docs/table-ux-2026-09-18.md §3).
-   *
-   * The boxes DO NOT REPAINT as they are typed in: a repaint is
-   * `innerHTML =`, which would take the caret out of the box mid-number.
-   * So the total line and the Confirm button are updated in place, and
-   * the draft is only read back out of the DOM.
+   * The selection panel (docs/selection-panel-design.md §3). Every button in
+   * it changes the draft and repaints; only Confirm answers, with the id of
+   * the option that is the draft.
    */
-  private wireAlloc(): void {
-    const q = <T extends HTMLElement>(sel: string): T | null =>
-      this.root.querySelector<T>(sel);
-
-    q<HTMLButtonElement>("#alloc-open")?.addEventListener("click", () => {
-      if (this.isThinking()) return;
-      this.allocOpen = true;
-      this.paint();
-    });
-    const close = (): void => {
-      this.allocOpen = false;
+  private wireSelection(): void {
+    const dp = this.transport.decision();
+    const view = selectionView(this.selection, dp);
+    const each = (sel: string, fn: (el: HTMLElement) => void): void => {
+      for (const el of Array.from(this.root.querySelectorAll<HTMLElement>(sel))) {
+        el.addEventListener("click", (ev) => {
+          if (!dp || this.busy || this.isThinking()) return;
+          // A mouse click leaves no focus, so the next Space still passes.
+          if (ev.detail > 0) el.blur();
+          fn(el);
+        });
+      }
+    };
+    const show = (next: SelectionView): void => {
+      this.selection = { seq: dp!.seq, view: next };
       this.paint();
     };
-    q<HTMLButtonElement>("#alloc-cancel")?.addEventListener("click", close);
-    q<HTMLElement>("#alloc-scrim")?.addEventListener("click", close);
-    // Changing WHO the split is for changes which splits are legal, so
-    // the draft it was assembled against is thrown away with it.
-    q<HTMLSelectElement>("#alloc-ctx")?.addEventListener("change", (ev) => {
-      this.allocContext = (ev.target as HTMLSelectElement).value;
-      this.allocDraft = {};
-      this.paint();
+    each("[data-selopen]", (el) => {
+      const byKey = document.activeElement === el;
+      this.selectedCard = null;
+      this.listOpen = false;
+      show(openSelection(view, el.dataset["selopen"] ?? ""));
+      // The button is gone or has turned into Hide panel, so a keyboard
+      // player goes on to the first row.
+      if (byKey) this.root.querySelector<HTMLElement>("#sel-panel [data-selfocus]")?.focus({ preventScroll: true });
     });
+    if (!view) return;
+    const selection = selectionsOf(dp).find((s) => s.key === view.key);
+    const context = selection?.contexts.find((c) => c.key === view.context) ?? selection?.contexts[0];
+    if (!context) return;
 
-    const boxes = Array.from(this.root.querySelectorAll<HTMLInputElement>(".allocnum"));
-    if (boxes.length === 0) return;
-    const choices = allocationChoices(this.transport.decision());
-    const choice = choices.find((c) => c.key === this.allocContext) ?? choices[0];
-    if (!choice) return;
-    const total = q<HTMLElement>("#alloc-total");
-    const ok = q<HTMLButtonElement>("#alloc-ok");
-
-    const refresh = (): void => {
-      this.allocDraft = {};
-      for (const box of boxes) {
-        const who = box.dataset["who"];
-        if (who === undefined) continue;
-        // A box can hold anything a keyboard can type, including nothing
-        // and a minus sign. Clamp on the way IN rather than trusting the
-        // `min`/`max` attributes, which the browser enforces on its own
-        // spinner and not on typing.
-        const cap = choice.caps[who] ?? choice.points;
-        const n = Math.max(0, Math.min(cap, Math.floor(Number(box.value) || 0)));
-        if (n > 0) this.allocDraft[who] = n;
-      }
-      const spent = Object.values(this.allocDraft).reduce((a, b) => a + b, 0);
-      const id = choice.byAlloc.get(allocKey(this.allocDraft));
-      if (total) {
-        total.textContent =
-          `${spent} of ${choice.points} allocated` +
-          (id !== undefined
-            ? ""
-            : spent === choice.points
-              ? " — not a legal split"
-              : spent > choice.points
-                ? " — too many"
-                : "");
-      }
-      if (ok) ok.disabled = id === undefined;
-    };
-    for (const box of boxes) {
-      box.addEventListener("input", refresh);
-      box.addEventListener("change", refresh);
-    }
-    ok?.addEventListener("click", () => {
-      refresh();
-      // The id came from an option the engine offered — this never builds
-      // one. A split with no id is not legal and Confirm is disabled, so
-      // reaching here without one means something moved under us.
-      const id = choice.byAlloc.get(allocKey(this.allocDraft));
-      if (id === undefined || this.isThinking()) return;
-      this.allocOpen = false;
-      this.submitOption(id);
+    each("[data-selhide]", () => show({ ...view, shown: false }));
+    each("#sel-clear", () => show({ ...view, draft: {} }));
+    const change = (id: string, by: 1 | -1): void =>
+      show({ ...view, draft: changeDraft(context, view.draft, id, by) });
+    each("[data-selrow]", (el) => {
+      const id = el.dataset["selrow"] ?? "";
+      change(id, view.draft[id] ? -1 : 1);
     });
+    each("[data-selless]", (el) => change(el.dataset["selless"] ?? "", -1));
+    each("[data-selmore]", (el) => change(el.dataset["selmore"] ?? "", 1));
+    // Who gains changes which splits are legal, so the draft goes with it.
+    this.root.querySelector<HTMLSelectElement>("#sel-ctx")?.addEventListener("change", (ev) =>
+      show({ ...view, context: (ev.target as HTMLSelectElement).value, draft: {} }),
+    );
+    each("#sel-confirm", () => {
+      const id = optionFor(context, view.draft);
+      if (id !== null) this.submitOption(id);
+    });
+  }
+
+  /** What in the panel has the focus, or null: a repaint gives its new self
+   *  the focus back. */
+  private selectionFocus(): string | null {
+    const el = typeof document === "undefined" ? null : document.activeElement;
+    return el && this.root.contains(el) ? ((el as HTMLElement).dataset["selfocus"] ?? null) : null;
   }
 
   /** The hand play menu's open category and search (`handmenu.ts`). This
@@ -2593,7 +2545,7 @@ export class DebugApp {
       this.transferPlan = null;
       this.paint();
     });
-    this.wireAlloc();
+    this.wireSelection();
 
     const history = this.transport.history;
     const on = (sel: string, fn: () => void): void => {
@@ -3433,11 +3385,12 @@ export class DebugApp {
       if (busy) this.root.querySelector<HTMLButtonElement>("#tut-go")?.setAttribute("disabled", "");
       else this.paint();
     }
-    for (const btn of Array.from(this.root.querySelectorAll<HTMLButtonElement>("button.opt"))) {
+    for (const btn of Array.from(this.root.querySelectorAll<HTMLButtonElement>("button.opt, #sel-confirm"))) {
       // A button the misclick guard is holding stays held: the end of a
       // submit is often the paint of a block question, and enabling
-      // everything here would hand its No block straight back (§4.3).
-      btn.disabled = busy || btn.dataset["guard"] !== undefined;
+      // everything here would hand its No block straight back (§4.3). So
+      // does a Confirm whose draft is no option.
+      btn.disabled = busy || btn.dataset["guard"] !== undefined || btn.dataset["off"] !== undefined;
     }
   }
 }

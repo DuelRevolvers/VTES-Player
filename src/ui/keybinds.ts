@@ -172,7 +172,8 @@ export const keyButton = (
 
 export const MISCLICK_NOTE = `When you can block, <b>No block</b> waits 1.5 seconds before it can
         be pressed, so a click or key meant for something else can't throw
-        the block away. Keys wait too.`;
+        the block away. Keys wait too. <b>Confirm</b> waits as well, when a
+        panel opens and you can choose nobody.`;
 
 /**
  * The table's Controls dialog. The main menu's screen (menuview.ts) lays

@@ -38,6 +38,7 @@ Owner-approved 2026-12-23, from a second mockup. A list of choices is never one 
 - **What is listed:** in the minion phase, a minion's actions stay on the minion, and the bar says to click a lit card. In every other decision, choices that belong to a card on the table are listed too, as well as being on the card. A card with more than eight choices gets one tile, which opens that card's menu. Plays from the hand are one tile that closes the list and points out the lit cards.
 - **The menu on a clicked card** uses the same tiles and group labels, with the card's name and the number of choices at the top. The one-question-at-a-time steps for big menus are unchanged.
 - **In a window's footer,** the same groups and tiles are used, without **Show all**.
+- **A choice of several players, minions, or cards** isn't a tile for each combination. It uses the selection panel: `docs/selection-panel-design.md`.
 
 The pile boxes on each mat (Crypt, Library, Hand, Ash, Contested) are one row of equal height, 20 px. Only the ones that open have a border.
 

@@ -188,6 +188,7 @@ import type {
   PlayFromHandFilter,
   UsabilityRule,
 } from "./spec.ts";
+import { chosenSeatBurn } from "./chosenseats.ts";
 import { applyPairPlan, pairMoves, pairPlanned, pairPlanText } from "./pairmoves.ts";
 import { summariseMode } from "./summary.ts";
 import { disciplineName } from "../catalog.ts";
@@ -16706,30 +16707,7 @@ function compilePoliticalAction(spec: CardSpec): CardHandler {
             }
           }
           for (const seatId of seats.split(",")) {
-            let amount = primitive.base;
-            const bonus = primitive.capBonus;
-            if (bonus) {
-              const seat = ops.state.seats.find((s) => s.id === seatId);
-              const hit = seat?.minions.some(
-                (m) =>
-                  m.kind === "vampire" &&
-                  isReady(m) &&
-                  (bonus.atMost === undefined || capacityOf(m) <= bonus.atMost) &&
-                  (bonus.atLeast === undefined || capacityOf(m) >= bonus.atLeast),
-              );
-              if (hit) amount += bonus.extra;
-            }
-            // "…plus 3 additional pool if they control a ready TITLED vampire"
-            // (Eat the Rich) — `capBonus`'s sibling, a different question about
-            // the same ready vampires. docs/in-this-referendum-design.md §3
-            const tb = primitive.titledBonus;
-            if (tb) {
-              const seat = ops.state.seats.find((s) => s.id === seatId);
-              const titled = seat?.minions.some(
-                (m) => m.kind === "vampire" && isReady(m) && effectiveTitle(m) !== null,
-              );
-              if (titled) amount += tb.extra;
-            }
+            const { amount } = chosenSeatBurn(primitive, ops.state, seatId);
             ops.emit({ type: "PoolBurned", seat: seatId, amount });
           }
           // "…and each of the other Methuselahs gains 1 pool" (Finding the

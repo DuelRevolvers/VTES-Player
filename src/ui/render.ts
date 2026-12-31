@@ -24,11 +24,7 @@ import type {
 import type { DecisionPoint, LegalOption } from "../engine/index.ts";
 import { UNDIRECTED, isAdvancedName, isFaceDown, isOwnCard, isSecondCopyFor, mergePartner, prisciBlock, resolvePerSeat } from "../engine/index.ts";
 import { OUST_POOL, baseMasterActions, capacityOf, effectiveTitle, findMinion, currentIntercept, currentStealth, damageToCome, predatorOf, preyOf } from "../engine/index.ts";
-// The one reader of the `seat=N,seat=N` allocation format is the one that
-// writes it (`allocToParams` beside it), so the picker below cannot drift
-// from the option ids the engine enumerates.
 import { disciplineName } from "../cards/catalog.ts";
-import { parseAlloc } from "../cards/effects/compile.ts";
 import { canMerge, cardNamePattern, cardText, imageFor, mergeRefusal, rememberHandCards } from "./cardinfo.ts";
 import { scanUrl } from "./localcards.ts";
 import { disciplineMarkup } from "./disciplinechoice.ts";
@@ -57,6 +53,8 @@ import {
 } from "./stagewindow.ts";
 import { AI_SPEEDS, CARD_SIZES, CARD_TEXT_SIZES, PASS_TIMEOUTS, type CardSize } from "./settings.ts";
 import { minimizeLabel } from "./playfields.ts";
+import { autoSelection, selectionModel, selectionsOf, type Selection, type SelectionModel } from "./selection.ts";
+import { openerWords, selectionPanel, selectionView, splitSelections, type SelectionView } from "./selectionpanel.ts";
 import { lookPane, type LookSettings } from "./looks.ts";
 import { controlsPanel, DEFAULT_KEYBINDS, type KeyAction } from "./keybinds.ts";
 import { isGuarded } from "./misclick.ts";
@@ -228,6 +226,9 @@ export interface TableCtx {
   hinted?: string | null;
   /** Whose "you" a card menu's groups speak to. */
   you?: string | null;
+  /** The choices that the selection panel answers. A card's menu has one
+   *  button for each, in place of its combinations. */
+  selections?: readonly Selection[];
 }
 
 /** The +1 and −1 buttons under an uncontrolled vampire (§4.2). They carry
@@ -420,7 +421,8 @@ export function actionsByTableCard(
 function tableActionMarks(id: string, ctx: TableCtx | null): { cls: string; body: string } {
   const opts = ctx?.actions.get(id) ?? [];
   const stored = ctx?.stores.get(id) ?? [];
-  const count = opts.length + (stored.length > 0 ? 1 : 0);
+  const { plain, selections } = splitSelections(opts, ctx?.selections ?? []);
+  const count = plain.length + selections.length + (stored.length > 0 ? 1 : 0);
   if (count === 0) return { cls: "", body: "" };
   const open = ctx!.selected === id;
   const hinted = ctx!.hinted != null && opts.some((o) => o.id === ctx!.hinted);
@@ -430,15 +432,30 @@ function tableActionMarks(id: string, ctx: TableCtx | null): { cls: string; body
       `<span class="playdot" title="${count} action(s)">${count}</span>` +
       (open
         ? playMenu(
-            opts,
+            plain,
             ctx!.state,
             "down",
             stored.length > 0 ? { id, count: stored.length } : null,
             ctx!.narrow,
-            { name: tableCardName(ctx!.state, id), you: ctx!.you ?? null },
+            {
+              name: tableCardName(ctx!.state, id),
+              you: ctx!.you ?? null,
+              openers: selections.map((s) => menuOpener(s, ctx!.hinted ?? null)),
+            },
           )
         : ""),
   };
+}
+
+/** The button in a card's menu that opens the selection panel. Like `peek`,
+ *  it has no `data-opt`, so it can't be mistaken for a move. */
+function menuOpener(s: Selection, hinted: string | null): string {
+  const { name, detail } = openerWords(s);
+  return `<button class="opt selopen${hinted !== null && s.options.has(hinted) ? " hinted" : ""}" data-selopen="${esc(
+    s.key,
+  )}" data-selfocus="open:${esc(s.key)}">
+        <span class="pmain">${esc(name)}</span><span class="pdetail">${esc(detail)}</span>
+      </button>`;
 }
 
 /**
@@ -1436,173 +1453,6 @@ function linkifyCards(text: string): string {
 }
 
 /**
- * ONE ALLOCATION QUESTION, gathered from the options that answer it.
- *
- * "Allocate 5 points among two or more Methuselahs" (Kine Resources
- * Contested) is enumerated by the legal-move generator as every legal
- * split — which is correct, and is what makes the AI and the host
- * validator work, but as a column of buttons it is dozens of rows of
- * `Allocate: Methuselah 2=3,Methuselah 4=2` that a player has to read
- * like a spreadsheet (owner request). The numbers are what the player is
- * choosing; the options are how the engine spells them.
- *
- * So the picker is built FROM the options and answers WITH one of them.
- * It never constructs an option id: `byAlloc` maps a normalised
- * allocation back to the id the engine offered, so a split the player
- * assembles that is not legal simply has no id and cannot be sent. That
- * is what enforces "the exact number of points" and the card's
- * "two or more" at once, without this file knowing either rule.
- *
- * `key` is everything the option chose BESIDES the split — the
- * beneficiary (Reckless Agitation). That is a separate question and gets a
- * separate control; the spinners are only ever the split. Revolutionary
- * Council asks its choices one at a time and never opens this dialog.
- */
-export interface AllocChoice {
-  /** The non-allocation half of these options' params, normalised. */
-  key: string;
-  /** What that half says, for the selector. Empty when the split is the
-   *  whole question. */
-  label: string;
-  points: number;
-  /** Recipients in the order the engine listed them, which is target
-   *  order — seats first, then locations and equipment. */
-  recipients: string[];
-  /** Per-recipient ceiling. A location is BURNED by one point, so the
-   *  engine never offers it two; the spinner must not either. */
-  caps: Record<string, number>;
-  /** Normalised split → the option id that is that split. */
-  byAlloc: Map<string, string>;
-}
-
-/** Order-independent identity of a split, so a draft assembled by hand
- *  and an option enumerated by the engine compare equal. */
-export function allocKey(alloc: Record<string, number>): string {
-  return Object.entries(alloc)
-    .filter(([, n]) => n > 0)
-    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-    .map(([who, n]) => `${who}=${n}`)
-    .join(",");
-}
-
-export function allocationChoices(dp: DecisionPoint | null): AllocChoice[] {
-  const out: AllocChoice[] = [];
-  const byKey = new Map<string, AllocChoice>();
-  for (const o of dp?.options ?? []) {
-    if (o.kind !== "chooseTerms") continue;
-    const spelled = o.params["alloc"];
-    if (spelled === undefined || spelled === "") continue;
-    const rest = Object.entries(o.params)
-      .filter(([k]) => k !== "alloc")
-      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-    const key = rest.map(([k, v]) => `${k}=${v}`).join(";");
-    let choice = byKey.get(key);
-    if (!choice) {
-      choice = {
-        key,
-        // The option's own words for the other half of the choice —
-        // "Alice gains", "Lock Lucita, Anson" — which is everything its
-        // label says before it starts spelling out the split.
-        label: rest.length === 0 ? "" : o.label.replace(/;?\s*[Aa]llocate.*$/, "").trim(),
-        points: 0,
-        recipients: [],
-        caps: {},
-        byAlloc: new Map(),
-      };
-      byKey.set(key, choice);
-      out.push(choice);
-    }
-    const entries = parseAlloc(spelled);
-    let total = 0;
-    const draft: Record<string, number> = {};
-    for (const [who, n] of entries) {
-      total += n;
-      draft[who] = n;
-      if (!choice.recipients.includes(who)) choice.recipients.push(who);
-      choice.caps[who] = Math.max(choice.caps[who] ?? 0, n);
-    }
-    // Every option for one context spends the same points — the card says
-    // how many — so this is a read, not a max.
-    choice.points = total;
-    choice.byAlloc.set(allocKey(draft), o.id);
-  }
-  return out;
-}
-
-/**
- * The allocation dialog: how many points are going, who may have them,
- * and a box per recipient.
- *
- * The boxes are plain number inputs and NOTHING HERE REPAINTS while they
- * are being typed in — a repaint is `innerHTML =`, which would take the
- * caret out of the box mid-number. The running total and the Confirm
- * button are updated in place by the wiring in loop.ts instead.
- */
-function allocPanel(
-  choices: AllocChoice[],
-  contextKey: string | null,
-  draft: Record<string, number>,
-): string {
-  const choice = choices.find((c) => c.key === contextKey) ?? choices[0];
-  if (!choice) return "";
-  const spent = choice.recipients.reduce((a, who) => a + (draft[who] ?? 0), 0);
-  const legal = choice.byAlloc.has(allocKey(draft));
-  return `
-    <div class="scrim" id="alloc-scrim"></div>
-    <div class="modal allocmodal" role="dialog" aria-label="Allocate points">
-      <div class="modalcard">
-        <h2>Allocate ${choice.points} point${choice.points === 1 ? "" : "s"}</h2>
-        ${
-          // The other half of the choice, when the card asks one. A
-          // selector rather than a second dialog: the two halves are one
-          // option in the engine, and answering them in one place is what
-          // keeps the picker honest about which splits are legal for
-          // which beneficiary.
-          choices.length > 1
-            ? `<label class="field">
-                 <span>…for</span>
-                 <select id="alloc-ctx">
-                   ${choices
-                     .map(
-                       (c) =>
-                         `<option value="${esc(c.key)}" ${c.key === choice.key ? "selected" : ""}>${esc(
-                           c.label || "this split",
-                         )}</option>`,
-                     )
-                     .join("")}
-                 </select>
-               </label>`
-            : choice.label
-              ? `<p class="note">${esc(choice.label)}</p>`
-              : ""
-        }
-        <div class="alloclist">
-          ${choice.recipients
-            .map(
-              (who) => `
-            <div class="allocrow">
-              <span class="allocwho">${esc(who)}</span>
-              <input class="allocnum" type="number" inputmode="numeric"
-                     data-who="${esc(who)}" min="0" max="${choice.caps[who] ?? choice.points}"
-                     value="${draft[who] ?? 0}" />
-            </div>`,
-            )
-            .join("")}
-        </div>
-        <p class="note alloctotal" id="alloc-total">
-          ${spent} of ${choice.points} allocated${
-            legal ? "" : spent === choice.points ? " — not a legal split" : ""
-          }
-        </p>
-        <div class="row">
-          <button id="alloc-ok" class="primary" ${legal ? "" : "disabled"}>Confirm</button>
-          <button id="alloc-cancel">Cancel</button>
-        </div>
-      </div>
-    </div>`;
-}
-
-/**
  * The pass clock, as a chip in the decision bar.
  *
  * SECONDS, ROUNDED UP, so the last second shown is "1s" and not "0s" —
@@ -1842,6 +1692,28 @@ const BAR_SPOTS = 6;
 /** A card with more choices than this gets one tile in a list. */
 const CARD_TILE_OVER = 8;
 
+/** The selection panel for this paint (docs/selection-panel-design.md). */
+interface OpenPanel {
+  model: SelectionModel;
+  /** It opened by itself: nothing else is on offer but moving on. */
+  auto: boolean;
+  shown: boolean;
+  /** The panel itself, or "" while it is hidden. */
+  markup: string;
+  /** The option pointed at is in it, so a hidden panel's button is marked. */
+  hinted: boolean;
+}
+
+/** The middle of the bottom bar while the panel is up, or while one that
+ *  opened by itself is hidden. */
+function panelBar(p: OpenPanel): string {
+  return `<div class="openlist"><span class="say">${
+    p.shown ? "Choose in the panel over the table." : "The panel is hidden. Your selection is kept."
+  }</span><button class="listbtn seltoggle${!p.shown && p.hinted ? " hinted" : ""}" data-selfocus="toggle" ${
+    p.shown ? `data-selhide="1">Hide panel` : `data-selopen="${esc(p.model.selection.key)}">Show panel`
+  }</button></div>`;
+}
+
 /** The bar for a decision this client may answer: the footer of the open
  *  window (§3.10), or the three parts under the hand. */
 function decisionBar(a: {
@@ -1874,8 +1746,12 @@ function decisionBar(a: {
   /** The transfer plan and the Hint panel, already drawn, or "". */
   plan: string;
   hintPanel: string;
+  /** The choices that the selection panel answers. */
+  selections: readonly Selection[];
+  /** The panel, when it has been opened or opens by itself. */
+  panel: OpenPanel | null;
 }): string {
-  const { dp, state, status, onTable, guard, hint, win } = a;
+  const { dp, state, status, onTable, guard, hint, win, panel } = a;
   const hinted = (id: string): string => (hint?.picked === id ? " hinted" : "");
   // `button: false` outlines the option without the Hint button: the
   // tutorial points at what its step sends (§8.3).
@@ -1911,7 +1787,8 @@ function decisionBar(a: {
   // library or an ash heap is exactly the moment a player needs to read
   // what they are choosing between, and a column of names is the one
   // thing a physical table never makes you do.
-  const picks = byHand ? [] : dp.options.filter((o) => o.kind === "answerChoice" && o.card);
+  const { plain: single } = splitSelections(dp.options, a.selections);
+  const picks = byHand ? [] : single.filter((o) => o.kind === "answerChoice" && o.card);
   const picker =
     picks.length === 0
       ? ""
@@ -1930,20 +1807,20 @@ function decisionBar(a: {
   const exit = byHand ? byHand.done : picks.length > 0 ? null : exitOption(dp);
   const exitButton = exit ? button(exit, " go", byHand ? "Done" : esc(exitLabel(exit, dp, state))) : "";
 
-  // Every legal split of an allocation is an option, and there are dozens
-  // of them. They are answered in a dialog with a box per recipient
-  // instead (owner request) — so they are taken out of the bar here and
-  // replaced by the one button that opens it.
-  const allocs = allocationChoices(dp);
+  // A choice of several players, minions or cards is an option for each
+  // combination. The selection panel answers it, so one tile that opens the
+  // panel stands here for all of them (docs/selection-panel-design.md §3).
   const skip = new Set<string>();
-  for (const c of allocs) for (const id of c.byAlloc.values()) skip.add(id);
   if (exit) skip.add(exit.id);
   for (const o of picks) skip.add(o.id);
-  const alloc = allocs[0]
-    ? `<button id="alloc-open" class="opt chooseTerms primary">
-         Allocate ${allocs[0].points} point${allocs[0].points === 1 ? "" : "s"}…
-       </button>`
-    : "";
+  let onCards = 0;
+  const openers = a.selections.filter((s) => {
+    // In the minion phase it's in the acting minion's menu, with that
+    // minion's other actions.
+    const onMinion = !win && dp.window === "turn.minion" && [...onTable].some((o) => s.options.has(o.id));
+    if (onMinion) onCards += 1;
+    return !onMinion || (panel !== null && panel.model.selection.key === s.key);
+  });
   // WHAT IS LISTED (docs/table-bars-design.md §2a). Card plays live on the
   // lit cards in hand, and in the minion phase an action stays on its
   // minion. Everything else is a tile. The hand play menu draws every one
@@ -1951,8 +1828,7 @@ function decisionBar(a: {
   const listed: LegalOption[] = [];
   const handCards = new Set<string>();
   const handIds: string[] = [];
-  let onCards = 0;
-  for (const o of byHand ? [] : dp.options) {
+  for (const o of byHand ? [] : single) {
     if (skip.has(o.id) || isByHand(o)) continue;
     if (o.kind === "playCard" || o.kind === "discard" || o.kind === "burnOptionDiscard") {
       handCards.add(o.card);
@@ -2014,10 +1890,17 @@ function decisionBar(a: {
         tile: optionTile(t, "tile"),
       })),
     );
-    const special = (attr: string, ids: string[], name: string, detail: string, scan: string | null): void => {
+    const special = (
+      attr: string,
+      ids: string[],
+      name: string,
+      detail: string,
+      scan: string | null,
+      group = "cards",
+    ): void => {
       const cls = hint?.picked != null && ids.includes(hint.picked) ? " hinted" : "";
       items.push({
-        group: "cards",
+        group,
         ids,
         cell: `<button class="cell${cls}" ${attr}><span class="ct">${esc(name)}</span><small>${esc(detail)}</small></button>`,
         tile: `<button class="tile${cls}" ${attr}>${scan ? cardImage(scan, "tile-scan") : ""}<span class="tt"><b>${esc(
@@ -2030,10 +1913,21 @@ function decisionBar(a: {
       special(`data-cardmenu="${esc(c.card)}"`, c.ids, name ?? "A card on the table", `${c.ids.length} choices`, name);
     }
     // With nothing else to list, a line says where the lit cards are.
-    if (inHand > 0 && (items.length > 0 || alloc !== "")) {
+    if (inHand > 0 && (items.length > 0 || openers.length > 0)) {
       special(`data-list="hand"`, handIds, "Play from your hand", `${inHand} card${inHand === 1 ? "" : "s"} lit`, null);
     }
-    if (alloc) items.push({ group: "terms", ids: [], cell: alloc.replace('class="', 'class="cell '), tile: alloc });
+    for (const s of openers) {
+      const { name, detail } = openerWords(s);
+      const kept = panel !== null && panel.model.selection.key === s.key;
+      special(
+        `data-selopen="${esc(s.key)}" data-selfocus="open:${esc(s.key)}"`,
+        [...s.options],
+        kept ? "Show panel" : name,
+        kept ? "Your selection is kept" : detail,
+        null,
+        s.list === "alloc" || s.list === "seats" || s.list === "minions" ? "terms" : "cards",
+      );
+    }
 
     const lit = dp.window === "turn.minion" && onCards > 0;
     const say = byHand
@@ -2069,6 +1963,16 @@ function decisionBar(a: {
           items.length === 1 ? "" : "s"
         }</button>`
       : "";
+
+    // THE PANEL IS UP, or it opened by itself and there is nothing else to
+    // show while it's hidden.
+    if (panel && (panel.shown || panel.auto)) {
+      return barMarkup(status, {
+        middle: panelBar(panel),
+        right: `${exitButton}${aux ? `<div class="row">${aux}</div>` : ""}`,
+        over: a.hintPanel + panel.markup,
+      });
+    }
 
     const sayHtml = say ? `<span class="say">${say}</span>` : "";
     const grid = !open && !a.plan && !picker && !byHand && items.length > 0;
@@ -2144,7 +2048,16 @@ function decisionBar(a: {
             " playrow",
           )
         : ogroup("From hand", `<span class="hint">click or drag a lit card in your hand ↓</span>`);
-  const alone = groups.length === 1 && !fromHand && !alloc && !picker;
+  const alone = groups.length === 1 && !fromHand && openers.length === 0 && !picker;
+  const openTiles = openers
+    .map((s) => {
+      const { name, detail } = openerWords(s);
+      const cls = hint?.picked != null && s.options.has(hint.picked) ? " hinted" : "";
+      return `<button class="tile${cls}" data-selopen="${esc(s.key)}" data-selfocus="open:${esc(s.key)}"><span class="tt"><b>${esc(
+        name,
+      )}</b><small>${esc(detail)}</small></span></button>`;
+    })
+    .join("");
   const body =
     groups
       .map((g) =>
@@ -2164,7 +2077,7 @@ function decisionBar(a: {
         ${aux}${byHand ? "" : exitButton}
       </div>
       ${byHand ? handMenuMarkup(byHand, a.handView, state, { esc, cardImage }, hint?.picked ?? null) : ""}
-      ${alloc ? `<div class="ogroup"><div class="olabel">Terms</div><div class="obuttons">${alloc}</div></div>` : ""}
+      ${openTiles ? ogroup("Choose several", openTiles) : ""}
       ${picker}
       ${body}
     </div>`;
@@ -2759,6 +2672,12 @@ function axisLabel(axis: string, value: string, state: GameState): string {
   return resolveId(state, value);
 }
 
+interface MenuOn {
+  name: string | null;
+  you: string | null;
+  openers?: readonly string[];
+}
+
 function playMenu(
   plays: LegalOption[],
   state: GameState,
@@ -2773,8 +2692,9 @@ function playMenu(
   /** The answers given so far, when this menu is being asked one question
    *  at a time. View state — it never reaches the engine. */
   narrow: Record<string, string> = {},
-  /** The card the menu is on, for its header, and who is reading it. */
-  on: { name: string | null; you: string | null } = { name: null, you: null },
+  /** The card the menu is on, for its header, who is reading it, and the
+   *  buttons that open the selection panel. */
+  on: MenuOn = { name: null, you: null },
   /** Why the card's other versions aren't here (`DecisionPoint.modeRefusals`). */
   refusedModes?: Record<string, Refusal>,
   /** Why the built card can't be played, when its only options are by hand. */
@@ -2811,11 +2731,12 @@ function menuOf(
   grow: "up" | "down",
   peek: { id: string; count: number } | null,
   narrow: Record<string, string>,
-  on: { name: string | null; you: string | null },
+  on: MenuOn,
   refusedModes?: Record<string, Refusal>,
   handGroup = false,
 ): string {
   const cant = refusedVersions(refusedModes);
+  const openers = (on.openers ?? []).join("");
   const peekItem = peek
     ? `<button class="opt peek" data-peek="${esc(peek.id)}"
                title="Cards set aside on this card, out of play">
@@ -2883,15 +2804,16 @@ function menuOf(
               .join("")}`,
         )
         .join("")}
-      ${cant}
+      ${openers}${cant}
     </div>`;
   }
 
   // The flat list: the same tiles and group labels as the bar (§2a).
+  const choices = remaining.length + (on.openers?.length ?? 0);
   const head =
-    remaining.length > 0
-      ? `<div class="phead"><b>${esc(on.name ?? "This card")}</b><span class="dim">${remaining.length} choice${
-          remaining.length === 1 ? "" : "s"
+    choices > 0
+      ? `<div class="phead"><b>${esc(on.name ?? "This card")}</b><span class="dim">${choices} choice${
+          choices === 1 ? "" : "s"
         }</span></div>`
       : "";
   return `<div class="playmenu ${grow} tiled">${peekItem}${trail}${head}${groupCardMenu(state, remaining, on.you)
@@ -2912,7 +2834,7 @@ function menuOf(
         })
         .join("")}</div>`,
     )
-    .join("")}${cant}</div>`;
+    .join("")}${openers ? `<div class="ptiles">${openers}</div>` : ""}${cant}</div>`;
 }
 
 /** ` data-targets="…"`: the table cards an option names, outlined while
@@ -3773,20 +3695,10 @@ export interface RenderInput {
   /** The moderation panel, when it is open: who is here and who is
    *  chat-banned. Null when closed. */
   moderation: ModerationView | null;
-  /**
-   * The allocation dialog (Kine Resources Contested and its family).
-   *
-   * Pure view state, like every other panel: the draft is a split the
-   * player is assembling and has not chosen, so it never reaches the
-   * command log. Optional so the existing render fixtures keep their
-   * shape.
-   */
-  allocOpen?: boolean;
-  /** Recipient → points, as the boxes currently read. */
-  allocDraft?: Record<string, number>;
-  /** Which half-of-the-choice context is selected, when the card asks
-   *  one. Null means the first. */
-  allocContext?: string | null;
+  /** The selection panel and its draft. View state: it never reaches the
+   *  command log. Absent or null draws the panel only where it opens by
+   *  itself (docs/selection-panel-design.md §3). */
+  selection?: SelectionView | null;
   /** The alert switch, as stored (§5.1). Optional so the existing render
    *  fixtures keep their shape; absent reads as on. */
   alerts?: boolean;
@@ -3890,15 +3802,18 @@ export function hintPanelMarkup(
   entries: readonly HintEntry[],
   picked: string | null,
   onTable: ReadonlySet<LegalOption>,
+  /** The selection whose panel is up. */
+  open: Selection | null = null,
 ): string {
-  const allocIds = new Set<string>();
-  for (const c of allocationChoices(dp)) for (const id of c.byAlloc.values()) allocIds.add(id);
+  const inPanel = selectionsOf(dp);
   const where = (id: string): string => {
     const o = dp.options.find((x) => x.id === id);
     if (!o) return "";
     if (o.kind === "playCard" || o.kind === "discard" || o.kind === "burnOptionDiscard") return "a card in your hand";
+    if (open?.options.has(id)) return "the panel over the table";
     if (onTable.has(o)) return "a card on the table";
-    if (allocIds.has(id)) return "Allocate…";
+    const s = inPanel.find((x) => x.options.has(id));
+    if (s) return s === autoSelection(dp, inPanel) ? "the panel over the table" : openerWords(s).name;
     return "the decision bar";
   };
   const rows = entries
@@ -4035,6 +3950,7 @@ export function render(input: RenderInput): string {
     glow: deciding && input.glow === true ? glowingMinions(dp, state) : new Set(),
     hinted: picked,
     you: input.localSeat ?? dp?.seat ?? null,
+    selections: deciding && dp && !input.holdDecision && !handMenu(dp, state) ? selectionsOf(dp) : [],
   };
   const onTable = new Set<LegalOption>();
   for (const list of ctx?.actions.values() ?? []) for (const o of list) onTable.add(o);
@@ -4104,9 +4020,33 @@ export function render(input: RenderInput): string {
       return { yours: true, label: "Your decision", q: ask.q, why };
     })();
   const plan = deciding ? planBarMarkup(input.transferPlan ?? null, dp, state) : "";
+  // THE SELECTION PANEL (docs/selection-panel-design.md): over the table and
+  // over any window, so it hangs from the bottom bar. One that opens by
+  // itself takes the whole decision there, its window's footer included.
+  const selections = held ? [] : (ctx.selections ?? []);
+  const auto = held ? null : autoSelection(dp, selections);
+  const view = held ? null : (input.selection ?? selectionView(null, dp));
+  const opened = view ? selections.find((s) => s.key === view.key) : undefined;
+  const panel = ((): OpenPanel | null => {
+    if (!view || !opened) return null;
+    const model = selectionModel(opened, dp!, state, ctx.you ?? null, view.context);
+    return {
+      model,
+      auto: opened === auto,
+      shown: view.shown,
+      markup: view.shown
+        ? selectionPanel(model, view.draft, { esc, cardImage, imageFor }, { picked, guard: input.guard ?? null })
+        : "",
+      hinted: picked !== null && opened.options.has(picked),
+    };
+  })();
+  if (panel?.auto) status.q = panel.model.question;
+  const footWin = panel?.auto ? null : openWin;
   // In a window, a table card's option is a button in this bar.
   const hintPanel =
-    hint?.entries && dp ? hintPanelMarkup(dp, hint.entries, hint.picked, openWin ? new Set() : onTable) : "";
+    hint?.entries && dp
+      ? hintPanelMarkup(dp, hint.entries, hint.picked, openWin ? new Set() : onTable, panel?.shown ? opened! : null)
+      : "";
   const decisionSlot = held
     ? openWin
       ? `<div class="decision ${held.cls}" id="decision">
@@ -4134,23 +4074,33 @@ export function render(input: RenderInput): string {
             ? { picked, cards: hintCards, button: false }
             : null,
         passWait: input.passWait ?? false,
-        win: openWin,
+        win: footWin,
         handView: input.handMenuView ?? null,
         plan,
         hintPanel,
+        selections,
+        panel,
       });
   // While a window is open, the bar under the hand keeps its place and says
   // where the choices are.
-  const underWindow = openWin
-    ? barMarkup(status, {
-        id: false,
-        middle: `<span class="say">${
-          held
-            ? held.note
-            : `The choices are in the ${openWin.kind === "combat" ? "combat" : "vote"} window over the table.`
-        }</span>`,
-      })
-    : "";
+  const underWindow = !openWin
+    ? ""
+    : panel?.auto
+      ? decisionSlot
+      : barMarkup(status, {
+          id: false,
+          middle: panel
+            ? panelBar(panel)
+            : `<span class="say">${
+                held
+                  ? held.note
+                  : `The choices are in the ${openWin.kind === "combat" ? "combat" : "vote"} window over the table.`
+              }</span>`,
+          over: panel?.markup ?? "",
+        });
+  const windowFoot = panel?.auto
+    ? `<div class="decision thinking"><b>${esc(status.q)}</b> The choices are in the panel over the table.</div>`
+    : decisionSlot;
 
   // THE LOG IS EVENTS AND NOTICES, IN ORDER. A notice is not an engine
   // event — a seat changing hands changes nothing in the game — but it
@@ -4296,7 +4246,7 @@ export function render(input: RenderInput): string {
               )
               .join("")}
           </div>
-          ${openWin ? stageWindowMarkup(openWin, state, decisionSlot) : ""}
+          ${openWin ? stageWindowMarkup(openWin, state, windowFoot) : ""}
         </div>
         <div class="bottom">
           ${handStrip(
@@ -4343,13 +4293,6 @@ export function render(input: RenderInput): string {
     ${storePanel(state, input.storeOpen ?? null)}
     ${contestedPanel(state, input.contestedOpen ?? null)}
     ${handViewPanel(state, input.handViewOpen ?? null)}
-    ${
-      // Only ever over a decision this client may actually answer: the
-      // same gate the buttons are behind, since the dialog IS a button.
-      input.allocOpen && !input.thinking && input.waitingFor === null
-        ? allocPanel(allocationChoices(dp), input.allocContext ?? null, input.allocDraft ?? {})
-        : ""
-    }
     <div id="zoom" class="zoom" hidden style="--cardtext:${input.cardTextPx}px">
       <!-- The card's name, which FADES (owner request): it is what you
            need in the first second of a hover and clutter after that. The

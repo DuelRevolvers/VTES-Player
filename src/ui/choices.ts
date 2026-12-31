@@ -170,7 +170,7 @@ function shorten(state: GameState, groups: ChoiceGroup[]): void {
   }
 }
 
-interface TableCard {
+export interface TableCard {
   seat: SeatId;
   /** Null when face down to this viewer. */
   name: string | null;
@@ -180,7 +180,7 @@ interface TableCard {
   location?: boolean;
 }
 
-function findCard(ctx: Ctx, id: string): TableCard | null {
+export function findCard(ctx: Pick<Ctx, "state" | "viewer">, id: string): TableCard | null {
   const shown = (name: string): string | null => (isFaceDown({ name }) ? null : name);
   for (const s of ctx.state.seats) {
     for (const m of s.minions) {
@@ -353,22 +353,30 @@ function kindGroups(ctx: Ctx, options: LegalOption[]): ChoiceGroup[] {
   return groups.sort((a, b) => Number(a.key === "moveOn") - Number(b.key === "moveOn"));
 }
 
+/** Every seat in table order, you first. */
+export function seatsFromYou(state: GameState, you: SeatId | null): SeatId[] {
+  const ids = state.seats.map((s) => s.id);
+  const from = you === null ? 0 : Math.max(0, ids.indexOf(you));
+  return [...ids.slice(from), ...ids.slice(0, from)];
+}
+
+/** "your prey", "your predator", both, or null. */
+export function seatNote(state: GameState, you: SeatId | null, seat: SeatId): string | null {
+  if (you === null || seat === you || !state.seats.some((s) => s.id === you)) return null;
+  const prey = preyOf(state, you) === seat;
+  const predator = predatorOf(state, you) === seat;
+  if (prey && predator) return "your prey and predator";
+  return prey ? "your prey" : predator ? "your predator" : null;
+}
+
 function playerGroups(
   ctx: Ctx,
   options: LegalOption[],
   targets: Map<LegalOption, Target>,
 ): ChoiceGroup[] {
   const { state, you } = ctx;
-  const ids = state.seats.map((s) => s.id);
-  const from = you === null ? 0 : Math.max(0, ids.indexOf(you));
-  const order = [...ids.slice(from), ...ids.slice(0, from)];
-  const noteFor = (seat: SeatId): string | null => {
-    if (you === null || seat === you || !ids.includes(you)) return null;
-    const prey = preyOf(state, you) === seat;
-    const predator = predatorOf(state, you) === seat;
-    if (prey && predator) return "your prey and predator";
-    return prey ? "your prey" : predator ? "your predator" : null;
-  };
+  const order = seatsFromYou(state, you);
+  const noteFor = (seat: SeatId): string | null => seatNote(state, you, seat);
   const tile = (o: LegalOption): ChoiceTile => {
     const base = tileFor(ctx, o);
     const t = targets.get(o);

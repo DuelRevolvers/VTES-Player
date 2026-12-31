@@ -16,18 +16,23 @@
  */
 
 import type { DecisionPoint, LegalOption } from "../engine/index.ts";
+import { autoSelection, optionFor } from "./selection.ts";
 
 /** How long a block question holds its Pass. */
 export const BLOCK_GUARD_MS = 1500;
 
 /**
  * How long this decision's Pass is held: 1.5 seconds for a decision that
- * offers a block, nothing otherwise. A function, not a constant, so other
- * windows can join later by adding a case here.
+ * offers a block, and for a selection panel that opens with its Confirm
+ * already on, because choosing nobody is legal (Expulsion). Nothing
+ * otherwise: in any other panel, Confirm waits for a selection.
  */
 export function guardMs(dp: DecisionPoint | null): number {
   if (!dp) return 0;
-  return dp.options.some((o) => o.kind === "declareBlock") ? BLOCK_GUARD_MS : 0;
+  const guarded =
+    dp.options.some((o) => o.kind === "declareBlock") ||
+    autoSelection(dp)?.contexts.some((c) => optionFor(c, {}) !== null) === true;
+  return guarded ? BLOCK_GUARD_MS : 0;
 }
 
 /** Which of the decision's options the guard holds back: its Pass. */
