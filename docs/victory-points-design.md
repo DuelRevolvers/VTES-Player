@@ -110,7 +110,8 @@ as a "→ seat" badge on the card.
 - **"Until you are being ousted."** A holder in the oust that earned the
   point takes nothing, so a boon on your own predator does not take the
   point for ousting you [RTR 20000501]. A withdrawn holder takes nothing
-  either, because a withdrawn seat's cards stay on the table.
+  either, because their cards leave the game with them (the owner's house
+  rule, `docs/engine-bugs-stage-1-design.md` §4).
 - **Only the point.** A debtor whose prey is ousted still gets the 6 pool
   [LSJ 20021029].
 - **Withdrawal.** A debtor who withdraws gains a point by doing so, and the

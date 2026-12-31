@@ -7,7 +7,7 @@
  * end in the window it opens.
  */
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { HeuristicAgent } from "../../src/ai/heuristic.ts";
 import { viewFor } from "../../src/engine/agent.ts";
 import type { ActionFrame, GameState, MinionState, TurnFrame } from "../../src/engine/index.ts";
@@ -405,6 +405,23 @@ describe("Rabbat, The Sewer Goddess (201147)", () => {
     expect(offered(alone.engine, "play:Bum's Rush")).toBe(false);
     const told = alone.engine.decision()!;
     expect(Object.values(told.unplayable ?? {}).map((r) => r.detail)).toEqual(["a minion that can't take directed actions"]);
+  });
+
+  // Each of her options is tried on a copy of the game. A copy that looks its
+  // option up by id asks every card for its options again, once for each
+  // target (docs/option-listing-cost-design.md).
+  it("trying her options doesn't ask the hand for its options again", () => {
+    const { engine } = start(all(rabbat("V1"), as("V1", { disciplines: { pot: "superior" } }), vamp("V2", "Alice"), (s) =>
+      give(s, "Alice", "Bum's Rush")));
+    const asked = vi.spyOn(testRegistry["Bum's Rush"]!, "options");
+    try {
+      const hers = ids(engine).filter((x) => x.startsWith("play:Bum's Rush:") && x.split(":")[3] === "V1");
+      // M, N, and W were tried and dropped, and V2 was tried and kept.
+      expect(hers.map((x) => x.split(":")[4])).toEqual(["V2"]);
+      expect(asked).toHaveBeenCalledTimes(1);
+    } finally {
+      asked.mockRestore();
+    }
   });
 
   it("blocks an action at her or at a card on her, and nothing else", () => {

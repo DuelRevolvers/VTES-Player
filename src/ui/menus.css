@@ -59,6 +59,9 @@
 .br4 :is(select, input) { width: 100%; font-weight: 400; }
 .notes4 p { margin: 0 0 8px; font-size: 13px; line-height: 19px; color: var(--ink-soft); }
 .notes4 p b { color: var(--ink); }
+.notes4 dl { margin: 0 0 8px; font-size: 13px; line-height: 19px; }
+.notes4 dt { margin-top: 6px; font-weight: 700; color: var(--ink); }
+.notes4 dd { margin: 0; color: var(--ink-soft); }
 .notes4 .rule { align-items: flex-start; margin-top: 22px; background: var(--panel2); }
 .g4 .rule small b { display: inline; font-size: inherit; line-height: inherit; }
 .g4 .lscroll > .rule { align-items: center; }

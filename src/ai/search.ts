@@ -613,7 +613,10 @@ export class SearchAgent implements Agent {
    */
   private unseenCallCost(masked: GameState, end: GameState): number {
     if (!hasUnseenCall(masked)) return 0;
-    const uncalled = end.eventLog.slice(masked.eventLog.length).some((e) => e.type === "ReferendumNotCalled");
+    // Not one that Yawp Court's combat stopped: the real game calls none either.
+    const uncalled = end.eventLog
+      .slice(masked.eventLog.length)
+      .some((e) => e.type === "ReferendumNotCalled" && e.notReady === undefined);
     return uncalled ? this.policy.unpricedRivalReferendum : 0;
   }
 

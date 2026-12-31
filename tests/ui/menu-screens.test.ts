@@ -2,7 +2,9 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { PLAYSTYLES_LIST, PLAYSTYLE_DEFAULT_NOTE, PLAYSTYLE_LABELS, PLAYSTYLE_NOTES } from "../../src/ai/playstyles.ts";
 import { DEFAULT_KEYBINDS, KEY_ACTIONS } from "../../src/ui/keybinds.ts";
+import { esc } from "../../src/ui/saverows.ts";
 import {
   DELETE_PROFILE_ASK,
   KEY_COLUMNS,
@@ -87,6 +89,18 @@ describe("Delete profile", () => {
   it("is the only reset on these screens that asks", () => {
     expect(section(`this.on("#botnames-reset"`, "Pick a saved game back up")).not.toContain("askConfirm");
     expect(readFileSync(join(import.meta.dirname, "..", "..", "src", "ui", "keybinds.ts"), "utf8")).not.toContain("askConfirm");
+  });
+});
+
+describe("Settings → Bots, the Playstyle notes", () => {
+  it("lists every choice in the dropdown, in its order, with its note", () => {
+    const notes: Array<[string, string]> = [
+      ["Default", PLAYSTYLE_DEFAULT_NOTE],
+      ...PLAYSTYLES_LIST.map((p): [string, string] => [PLAYSTYLE_LABELS[p], PLAYSTYLE_NOTES[p]]),
+    ];
+    for (const [, note] of notes) expect(note).toBeTruthy();
+    const listed = [...bots.matchAll(/<dt>(.*?)<\/dt><dd>(.*?)<\/dd>/g)].map((m) => [m[1], m[2]]);
+    expect(listed).toEqual(notes.map(([name, note]) => [name, esc(note)]));
   });
 });
 

@@ -145,13 +145,15 @@ that raise a hand size are dealt into play beside hands of 7.
 
 Page 7 says to draw up or discard down whenever a hand size changes. The engine
 does that when a card enters play, leaves play, moves, or changes controller, and
-when a temporary bonus ends. These changes are still missed:
+when a temporary bonus ends. Since December 31, 2026, it also does that when who
+is ready changes (`docs/engine-bugs-stage-1-design.md` §1). These changes are
+still missed, and the owner left them to do later as one piece:
 
-- **A vampire goes to torpor or becomes ready again:** "While ready" bonuses, such
-  as Carmelita Neillson's and Aristotle de Laurent's. A direct test showed 8 cards
-  with a hand size of 7, and no discard.
 - **A combat starts or ends:** Raptor's penalty.
 - **A card from your hand is put on a card in play:** Fleshforge Chamber. The hand
   isn't drawn back up.
+- **A card from your hand is taken by a card in play:** Storage Annex. You don't
+  draw to replace it.
+- **A victory point is gained:** The Bitter and Sweet Story. No cards are drawn.
 
 They're older than this change, and they need their own design.

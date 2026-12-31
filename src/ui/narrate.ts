@@ -1137,7 +1137,10 @@ function sentence(ev: GameEvent, state: GameState): LogLine | null {
       return { text: `${ev.seat} takes the card set aside back into their hand.`, weight: "normal" };
     case "ReferendumNotCalled":
       return {
-        text: "No referendum is called: the one chosen can't be paid for, or isn't allowed any more.",
+        text:
+          ev.notReady !== undefined
+            ? `No referendum is called: ${m(ev.notReady)} isn't ready after the combat.`
+            : "No referendum is called: the one chosen can't be paid for, or isn't allowed any more.",
         weight: "major",
       };
 

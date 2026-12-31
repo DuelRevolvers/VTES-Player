@@ -180,6 +180,22 @@ describe("a search bot", () => {
     expect(call.gain(call.block)).toBe(call.bare(call.block));
   });
 
+  it("…but not when Yawp Court's combat stops the referendum: the real game calls none either", () => {
+    const { state, engine } = table([KRC]);
+    pick(engine, lobby(engine, KRC, "superior").id);
+    drive(engine, () => state.frames.some((f) => f.kind === "action"));
+    const agent = new SearchAgent({ registry: testRegistry, seed: 3 });
+    const world = agent.determinize(redactFor(state, "Bob"), "Bob");
+    const inner = agent as unknown as { unseenCallCost(w: GameState, end: GameState): number };
+    const cost = (notReady: object): number =>
+      inner.unseenCallCost(world, {
+        ...world,
+        eventLog: [...world.eventLog, { type: "ReferendumNotCalled", actionId: "x", seat: "Alice", ...notReady }],
+      });
+    expect(cost({})).toBe(DEFAULT_WEIGHTS.voteAgainstOthers);
+    expect(cost({ notReady: "V1" })).toBe(0);
+  });
+
   it("two hidden cards give exactly the same scores and choice, at 10 pool and at 2", () => {
     for (const pool of [10, 2]) {
       const [a, b] = [KRC, FLUX].map((card) => {

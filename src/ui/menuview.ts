@@ -7,7 +7,7 @@
  * own way (looks.ts, keybinds.ts, render.ts), and share their words.
  */
 
-import { PLAYSTYLES_LIST, PLAYSTYLE_LABELS } from "../ai/playstyles.ts";
+import { PLAYSTYLES_LIST, PLAYSTYLE_DEFAULT_NOTE, PLAYSTYLE_LABELS, PLAYSTYLE_NOTES } from "../ai/playstyles.ts";
 import {
   JUDGE_INTRO,
   JUDGE_LOADING,
@@ -222,6 +222,12 @@ export const explainBotsSwitch = (on: boolean): string =>
     on,
   );
 
+/** What each choice in the Playstyle dropdown does, in the dropdown's order. */
+function playstyleNotes(): string {
+  const item = (name: string, note: string): string => `<dt>${name}</dt><dd>${esc(note)}</dd>`;
+  return `<dl>${item("Default", PLAYSTYLE_DEFAULT_NOTE)}${PLAYSTYLES_LIST.map((p) => item(PLAYSTYLE_LABELS[p], PLAYSTYLE_NOTES[p])).join("")}</dl>`;
+}
+
 export function botsScreenMarkup(v: BotsView): string {
   const rows = Array.from({ length: MAX_BOT_NAMES }, (_, i) => botRow(i + 1, v)).join("");
   return `${settingsHead("bots")}
@@ -233,7 +239,8 @@ export function botsScreenMarkup(v: BotsView): string {
       <aside class="lside notes4"><h2>Names</h2>
         <p>Leave one blank and that seat is called "Bot 1", "Bot 2" and so on.</p>
         <p>A bot's name fixes its luck: the AI is seeded from it, so "Bea" makes the same choices in the same spots every game, and renaming a bot shuffles which way its close calls fall. Leaderboard standings are kept per name too.</p>
-        <h2>Playstyle</h2><p>Decides how a bot <em>plays</em>. Leave it on <b>Default</b> and the bot plays to suit whichever deck it is dealt.</p>
+        <h2>Playstyle</h2><p>Decides how a bot <em>plays</em>.</p>
+        ${playstyleNotes()}
         <h2>Difficulty</h2><p>Separate from the playstyle. <b>Hard</b> looks one move ahead before it decides. It never sees hidden cards.</p>
         <p>In a hosted game, the host's settings here decide. A bot that takes over for a player who leaves always plays Normal.</p></aside></main>
     ${barMarkup(

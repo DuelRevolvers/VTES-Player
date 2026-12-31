@@ -156,12 +156,13 @@ describe("Gengis (200502): another Methuselah's Brujah unlocks and borrows him",
     expect(must(state, "M").controlRevertsTo).toBeUndefined();
   });
 
-  it("stays with her when his Methuselah has been ousted, as any loan does", () => {
+  it("leaves the game at the end of the turn when his Methuselah has been ousted, as any loan does [ANK 20181110]", () => {
     const { state, engine } = borrowed((s) => { seat(s, "Bob").pool = 1; });
     pick(engine, "bleed:M");
     drive(engine, () => seat(state, "Bob").ousted);
-    drive(engine, at(engine, "Carol", "turn.minion"), ["end"]);
     expect(must(state, "M").controller).toBe("Alice");
+    drive(engine, at(engine, "Carol", "turn.minion"), ["end"]);
+    expect(state.seats.flatMap((s) => s.minions).some((m) => m.id === "M")).toBe(false);
   });
 
   it("works on him in torpor, and leaves him there [LSJ 20011022]", () => {

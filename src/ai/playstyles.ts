@@ -42,6 +42,20 @@ export const PLAYSTYLE_LABELS: Record<Playstyle, string> = {
   builder: "Builder",
 };
 
+/** The note under Settings → Bots → Playstyle: Default, then each style
+ *  (owner-approved text, 2026-12-31). */
+export const PLAYSTYLE_DEFAULT_NOTE = "Plays to suit whichever deck the bot is dealt.";
+
+export const PLAYSTYLE_NOTES: Record<Playstyle, string> = {
+  balanced: "Does a bit of everything, with no strong preference.",
+  bruiser: "Bleeds hard, starts fights, and tries to finish them. It keeps little pool in reserve.",
+  stalker: "Bleeds often, uses stealth to get past blockers, and avoids combat.",
+  turtle: "Protects its pool and blocks bleeds first. It avoids fights it expects to lose.",
+  politician: "Cares most about votes, and tries to block other players' political actions.",
+  builder:
+    "Values cards that stay in play more than other styles do, and avoids fights it expects to lose.",
+};
+
 export function isPlaystyle(value: unknown): value is Playstyle {
   return typeof value === "string" && (PLAYSTYLES_LIST as readonly string[]).includes(value);
 }

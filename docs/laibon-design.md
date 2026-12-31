@@ -109,7 +109,7 @@ The cards of each wave:
 | Batsheva | `condCrypt` with `strength` and `inCombatWith: { clan }` | None |
 | Cesewayo | `interceptForBlood`, as Ilyana Ravidovich has it. The sect and title come from the crypt line | None |
 | Aren | `tallyTaxAgainst` (Hartmut Stover), and `stealth` with `actionCardTypes: ["politicalAction"]` (Jessica ADV), which also covers a political action that a card in play grants | None |
-| Nangila | `rushCrypt`, and `condCrypt` with `handSize: 1, whileReady: true` (Carmelita Neillson) | None. She inherits the known gap: when she goes to torpor or burns, her controller doesn't discard down |
+| Nangila | `rushCrypt`, and `condCrypt` with `handSize: 1, whileReady: true` (Carmelita Neillson) | None. Her controller discards down when she goes to torpor or burns (fixed December 31, 2026: `docs/engine-bugs-stage-1-design.md` §1) |
 | Khalu | `card.asPlayed` through `abilityOptionsFor`, and `cancelPendingCard(true)`, as Direct Intervention does | A crypt clause: burn 5 blood to cancel a minion card that your predator or prey plays |
 | The Parthenon | `permanent.lockForMasterAction` (Isanwayen). It's a unique location for 2 pool | None |
 | Enforcer | `attachSelf` with `strength`, `exclusiveKey`, and `actionStealth` | None |
@@ -340,7 +340,7 @@ export const LAIBON: FuzzTable = {
 
 **The capacity check (K1).** `fuzz-game.ts` adds up `capacityBonus` from the event log and doesn't know `capacityBonusIfClan`. Seeds 26, 30, and 33 of `RED_LIST` fail for that reason alone. The bonus depends on the bearer's clan and, for a Praxis Seizure, on the title, so the fold must follow both. Two events matter: the card moving, and the bearer's title or clan changing. If that fold grows too large, compare the fold's plain part with `capacityOf` less the conditional part, and test the conditional part on its own. Then try the three seeds again.
 
-**Known failures that this table can meet:** Storage Annex is in the Guruhi deck and draws no replacement (`docs/status/cards.md`). Nangila's hand size has the gap in §2, K1. Expect some seeds to fail for these, and say so in the test file.
+**A known gap that this table meets:** Storage Annex is in the Guruhi deck and draws no replacement (`docs/status/cards.md`). The hand check allows one missing card for each Storage Annex. Nangila Were's hand size gap is fixed (December 31, 2026).
 
 **Playstyles.** Add each to `config/deck-playstyles.json` and to `PRECON_STYLE` in `src/ui/deckimport.ts`, in the wave that finishes the deck. Neither file has an entry with these names.
 
@@ -538,7 +538,7 @@ Built Awe, Overseer, King's Favor, Political Flux, and Rumors of Gehenna, and fi
 
 **Differences from the plan:** the exclusion in `refPutInPlayOnSeats` is the flag `alsoIfChosen`, which lifts it.
 
-**Not fixed:** a title card that wins its contest returns its title without the city, so that title can't be contested again.
+**Fixed later (December 31, 2026):** a title card that wins its contest now keeps its city (`docs/engine-bugs-stage-1-design.md` §3).
 
 **Fuzz:** of `LAIBON` seeds 1 to 40, seeds 4, 14, 17, 24, and 36 fail, and seed 40 passes now, because the new cards change the games. All five are the hand size gap in `docs/status/cards.md`: Nangila Were goes to torpor and is then diablerized in 14, 17, and 24, and burns in a blood hunt in 4 and 36. With one card of slack in the hand check, all five finish. All five new cards were played.
 
@@ -565,7 +565,7 @@ Built Akunanse Kholo, Guruhi Kholo, Ishtarri Kholo, and Osebo Kholo from one fac
 
 **Not fixed:**
 
-- Master cards that an ousted Methuselah controls on other Methuselahs' minions stay in play, and they should leave the game (pp. 9 and 37). Minion cards rightly stay, because the minion's controller controls them (p. 10).
+- Master cards that an ousted Methuselah controls on other Methuselahs' minions stayed in play, though they should leave the game (pp. 9 and 37). Fixed December 31, 2026 (`docs/engine-bugs-stage-1-design.md` §4). Minion cards rightly stay, because the minion's controller controls them (p. 10).
 - If a kholo's clan changed while nobody else qualified, the title would have to become dormant (pp. 39 and 42). `effectiveTitle` asks only about the sect. No built card reaches this.
 
 **Fuzz:** of `LAIBON` seeds 1 to 40, seeds 13, 21, 23, and 25 fail, and seeds 4, 14, 17, 24, and 36 pass now, because the new cards change the games. All four are the hand size gap in `docs/status/cards.md`: the hand is first one card over at the moment that Nangila Were goes to torpor. With one card of slack in the hand check, all four finish. All four kholos were played.
@@ -594,10 +594,10 @@ Built Charming Lobby at both levels. The tests are in `tests/cards/laibon-lobby-
 
 **Fixed on the way:** when a referendum that a card in play called was canceled, that card also went to the caller's hand. Epikasta Rigatos couldn't take back any card during a political action. Now only a political action card is barred [LSJ 20090430] [ANK 20180628].
 
-**Not fixed:** after Yawp Court's combat, the referendum is called even if the acting vampire isn't ready. The action should end with no referendum [LSJ 20060902]. This is older than the wave, and a plain political action card does it too.
+**Fixed later (December 31, 2026):** after Yawp Court's combat, the action now ends with no referendum if the acting vampire isn't ready [LSJ 20060902] (`docs/engine-bugs-stage-1-design.md` §2).
 
 **Not tested:** X chosen at resolution [LSJ 20100819]. The only political action cards that cost X are My Kin Against the World (101260) and The Eldest Command Undeath (100623), and neither is in the pool. Test it when one of them is built.
 
-**Fuzz:** of `LAIBON` seeds 1 to 40, only seed 4 fails. It's Nangila's hand size gap: the hand is first one card over at the moment that she goes to torpor. No set of seeds up to 40 plays every listed card, because New in Town never comes up, so the scan went on to 310. Seeds 2, 16, 155, 247, and 310 play the whole list between them. Legendary Vampire isn't on the list: no seed from 1 to 400 plays it, because almost every vampire is dealt ready, and very few enter play in an influence phase. `tests/cards/laibon-conditions-wave.test.ts` covers it.
+**Fuzz:** `LAIBON` seeds 1 to 40 all finish. Seed 4 used to fail from Nangila Were's hand size gap, and it runs since the December 31, 2026 fix. No set of seeds up to 40 plays every listed card, because New in Town never comes up, so the scan went on to 310. Seeds 2, 16, 32, 36, 247, and 310 play the whole list between them. Seed 32 plays King's Favor, and seed 36 plays Marijava Ghoul, Rumors of Gehenna, and Osebo Kholo. They replace seed 155, which no longer plays Rumors of Gehenna. Legendary Vampire isn't on the list: no seed from 1 to 400 plays it, because almost every vampire is dealt ready, and very few enter play in an influence phase. `tests/cards/laibon-conditions-wave.test.ts` covers it.
 
 **Counts:** 1,207 library cards, 647 crypt cards, and 1,854 in all. All four decks are whole, with their playstyles from §6.

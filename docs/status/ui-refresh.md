@@ -48,3 +48,7 @@ The owner approves a mockup before each part is coded, and sees each part before
   - **Hand** on another player's mat is a button once you know a card in that hand.
   - Dropping a card where several plays fit, such as Basic and Superior, opens its menu (`src/ui/dropchoice.ts`). It used to play the first one, which looked as if Bonding had no superior.
   - When only one version of a card can be played, its menu says why the other can't (`docs/meialua-ideas-design.md` §4.6.2).
+- **Next** (plan approved 2026-12-31, in this order; each needs a mockup first unless it says otherwise):
+  1. A selection panel for Empires Fall and other choices that combine players, minions, or cards. `allocPanel` in `src/ui/render.ts` already drafts a choice and matches it to an option.
+  2. Cards that don't move. **Auto** measures the table's contents after every action (`fitPlayfields`), a locked card takes a wider space (`.scanwrap.locked`), and `playMoves` slides every card that shifted. Done when locking, bleeding, or adding a counter moves no other card, at every card size.
+  3. Play stats for the profile: games, wins, losses, draws, and each deck's record. The profile has no id, so results follow the name today.

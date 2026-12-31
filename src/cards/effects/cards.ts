@@ -30017,8 +30017,9 @@ const lifeBoon: CardHandler = {
   claimsVictoryPoint(entry, owner, gainer, beingOusted, state) {
     if (entry.boonTarget !== gainer) return false;
     // "…until you are being ousted": a holder leaving in the oust that
-    // earned the point takes nothing, and neither does one already gone —
-    // a withdrawn seat's cards stay on the table (p. 38).
+    // earned the point takes nothing. Nor does one already gone, though
+    // their cards left the game with them (p. 37; for one who withdrew, the
+    // owner's house rule, docs/engine-bugs-stage-1-design.md §4).
     if (beingOusted.includes(owner.seat)) return false;
     return !getSeat(state, owner.seat).ousted;
   },

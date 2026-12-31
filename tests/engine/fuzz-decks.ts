@@ -213,16 +213,12 @@ export function seatsOf(table: FuzzTable, seed: number): SnapshotDeck[] {
   return seats;
 }
 
-/** A KNOWN GAP, allowed for here and nowhere else: a hand isn't drawn up or
- *  discarded down when a vampire with "while ready, +1 hand size"
- *  (Christanius Lionel) goes to torpor or comes back. The hand can be that
- *  many cards off while he's in play. Delete this when the gap in
- *  docs/held-hand-size-design.md §9 is fixed. */
-function whileReadyBonus(s: GameState["seats"][number]): number {
-  return s.minions
-    .flatMap((m) => m.attached)
-    .flatMap((p) => p.statics.conditional ?? [])
-    .reduce((n, c) => n + (c.whileReady ? Math.abs(c.handSize ?? 0) : 0), 0);
+/** A KNOWN GAP, allowed for here and nowhere else: Storage Annex takes a card
+ *  from its player's hand, and they don't draw. The hand can be one card short
+ *  for each one in play, and never over. Delete this when that's fixed
+ *  (docs/engine-bugs-stage-1-design.md §1 and §7, question 3). */
+function annexShortfall(s: GameState["seats"][number]): number {
+  return s.permanents.filter((p) => p.card.name === "Storage Annex").length;
 }
 
 /** "The number of cards in your hand should always match your hand size"
@@ -239,8 +235,7 @@ function handMismatch(state: GameState): string | null {
     const size = handSizeOf(state, s.id);
     // A card that's set aside is still in the hand (Charming Lobby).
     const n = handCount(state, s.id);
-    const missed = whileReadyBonus(s);
-    if (n > size + missed || (n < size - missed && s.library.length > 0)) {
+    if (n > size || (n < size - annexShortfall(s) && s.library.length > 0)) {
       return `${s.id} holds ${n} cards with a hand size of ${size}`;
     }
   }

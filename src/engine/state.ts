@@ -2595,6 +2595,8 @@ export interface ContestedCard {
    *  bearer loses the title while the card is out of play (p. 17,
    *  "out of play"), and a contest can be won turns later. */
   title?: VampireTitle;
+  /** That title's city, which is what its next contest is about (p. 39). */
+  city?: string;
   /** "This card contests the chosen location AS IF IT WERE THE SAME CARD"
    *  (Political Seizure): the location, by card and by name. It's never a
    *  copy of the location itself, so it can't come into play as one
@@ -3130,8 +3132,12 @@ export type GameEvent =
   | { type: "SetAsideReturned"; seat: SeatId }
   /** A successful action would call a referendum chosen as it was announced,
    *  and can't: the card can't be paid for or isn't allowed any more.
-   *  docs/laibon-design.md §5 question 20 */
-  | { type: "ReferendumNotCalled"; actionId: ActionId; seat: SeatId }
+   *  docs/laibon-design.md §5 question 20
+   *
+   *  `notReady`: there was a referendum to call, but this acting minion wasn't
+   *  ready after Yawp Court's combat, so the action ended without one
+   *  [LSJ 20060902]. docs/engine-bugs-stage-1-design.md §2 */
+  | { type: "ReferendumNotCalled"; actionId: ActionId; seat: SeatId; notReady?: MinionId }
   | { type: "GameEnded"; winner: SeatId | null }
   /** A Methuselah announced their intent to withdraw (p. 38). */
   | { type: "WithdrawalAnnounced"; seat: SeatId }
@@ -3139,7 +3145,9 @@ export type GameEvent =
    *  entered combat. `why` is for the log, which is read in English. */
   | { type: "WithdrawalFailed"; seat: SeatId; why: string }
   /** …or it did. Worth 1 victory point, and the predator gets NOTHING —
-   *  neither a victory point nor pool, unlike an oust (p. 38). */
+   *  neither a victory point nor pool, unlike an oust (p. 38). Their cards
+   *  leave the game, as for an oust: the owner's house rule, 2026-12-31,
+   *  because p. 38 doesn't say. docs/engine-bugs-stage-1-design.md §4 */
   | { type: "Withdrew"; seat: SeatId; half?: true }
   /** Time was called on a tournament table (VEKN 3.1.1): the game ends at
    *  the end of the current minion action, or of this phase outside the
@@ -3188,9 +3196,10 @@ export type GameEvent =
       name: string;
       minion?: MinionId;
       bearer?: MinionId;
-      /** The title the card was granting, carried so the event alone can
-       *  rebuild the state on replay. */
+      /** The title the card was granting, and its city, carried so the event
+       *  alone can rebuild the state on replay. */
       title?: VampireTitle;
+      city?: string;
       /** The location that this card contests, for a card that was never in
        *  play (Political Seizure). */
       contests?: { id: CardInstanceId; name: string };
@@ -4337,6 +4346,11 @@ export interface ActionFrame {
   /** `endAction` ended it: the action reached resolution, and no modifier or
    *  reaction can be played ahead of its damage [RTR 20180719]. */
   endedEarly?: true;
+  /** The acting minion went to torpor or left play in the window before the
+   *  referendum (Yawp Court's combat), so none is called [LSJ 20060902]. A
+   *  mark, because they can be out of torpor again by the end of the combat
+   *  (Warsaw Station [LSJ 20090325-1]). docs/engine-bugs-stage-1-design.md §2 */
+  lostBeforeReferendum?: true;
   /** A block of this action succeeded, whatever happened since. Unlike
    *  `blockedBy`, continuing the action doesn't clear it: a canceled action
    *  can be taken again "but not if it was blocked then continued before"

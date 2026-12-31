@@ -201,6 +201,78 @@ describe("Malkavian Dementia (101150) — a ready Malkavian, a whole turn longer
   });
 });
 
+/**
+ * "The stolen minion is removed from the game when he should return to a
+ * Methuselah who has been ousted" [ANK 20181110], and one who withdrew counts
+ * as out too (owner, 2026-12-31). docs/engine-bugs-stage-1-design.md §4a
+ */
+describe("a loan from a Methuselah who has left the game", () => {
+  const ash = (state: GameState, who: string): string[] => (seatOf(state, who).ashHeap ?? []).map((c) => c.id);
+  const oust = (a: ReturnType<typeof game>, who: string): void => {
+    a.engine.emit({ type: "PoolBurned", seat: who, amount: seatOf(a.state, who).pool });
+    a.engine.decision();
+    expect(seatOf(a.state, who).ousted).toBe(true);
+  };
+  const removed = (state: GameState): string[] =>
+    state.eventLog.flatMap((e) => (e.type === "MinionRemovedFromGame" ? [e.minion] : []));
+
+  it("The Art of Love: the ally stays until the end of the turn, and then leaves the game", () => {
+    const a = game("The Art of Love");
+    playOn(a.engine, "The Art of Love", "AL");
+    oust(a, "Bob");
+    expect(controllerOf(a.state, "AL")).toBe("Alice");
+    expect(removed(a.state)).toEqual([]);
+    walkToTurnOf(a.engine, a.state, "Carol");
+    expect(controllerOf(a.state, "AL")).toBeUndefined();
+    expect(removed(a.state)).toEqual(["AL"]);
+    for (const who of ["Alice", "Bob", "Carol"]) expect(ash(a.state, who)).not.toContain("AL");
+  });
+
+  it("Malkavian Dementia: the vampire leaves in the borrower's next unlock phase, and the cards on them burn", () => {
+    const a = game("Malkavian Dementia");
+    playOn(a.engine, "Malkavian Dementia", "MK");
+    const on = (id: string, name: string, who: string) => ({
+      card: { id, name }, controller: who, owner: who, locked: false, usedThisPhase: false, statics: {}, tags: [],
+    });
+    find(a.state, "MK")!.attached.push(on("haven", "Haven Uncovered", "Carol"), on("fangs", "Pulled Fangs", "Alice"));
+    oust(a, "Bob");
+    walkToTurnOf(a.engine, a.state, "Carol");
+    expect(controllerOf(a.state, "MK")).toBe("Alice");
+    walkToTurnOf(a.engine, a.state, "Alice");
+    expect(controllerOf(a.state, "MK")).toBeUndefined();
+    expect(removed(a.state)).toEqual(["MK"]);
+    expect(ash(a.state, "Carol")).toContain("haven");
+    expect(ash(a.state, "Alice")).toContain("fangs");
+  });
+
+  it("the same when the Methuselah withdrew (the owner's house rule)", () => {
+    const a = game("Malkavian Dementia");
+    playOn(a.engine, "Malkavian Dementia", "MK");
+    seatOf(a.state, "Bob").withdrawing = true;
+    walkToTurnOf(a.engine, a.state, "Carol");
+    expect(a.state.eventLog.some((e) => e.type === "Withdrew" && e.seat === "Bob")).toBe(true);
+    expect(controllerOf(a.state, "MK")).toBe("Alice");
+    walkToTurnOf(a.engine, a.state, "Alice");
+    expect(removed(a.state)).toEqual(["MK"]);
+  });
+
+  it("ALREADY RIGHT: with the borrower ousted, the vampire leaves at once [LSJ 20081105]", () => {
+    const a = game("Malkavian Dementia");
+    playOn(a.engine, "Malkavian Dementia", "MK");
+    oust(a, "Alice");
+    expect(controllerOf(a.state, "MK")).toBeUndefined();
+  });
+
+  it("NEGATIVE: somebody else's oust changes nothing", () => {
+    const a = game("The Art of Love");
+    playOn(a.engine, "The Art of Love", "AL");
+    oust(a, "Carol");
+    walkToTurnOf(a.engine, a.state, "Bob");
+    expect(controllerOf(a.state, "AL")).toBe("Bob");
+    expect(removed(a.state)).toEqual([]);
+  });
+});
+
 describe("From a Sinking Ship (100793) — a theft, from a Methuselah who is sinking", () => {
   it("offers only minions of a Methuselah on 3 or fewer pool", () => {
     const a = game("From a Sinking Ship");

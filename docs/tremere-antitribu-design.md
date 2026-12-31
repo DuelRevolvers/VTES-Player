@@ -946,11 +946,10 @@ unlock phase, `returnBorrowedMinions` turns `borrowerNextTurnEnd` into
 `endOfTurn`, and the existing end-of-turn sweep then returns the vampire
 at the end of that turn. Per your ruling (§5), a vampire in torpor is a
 legal target. The target must be controlled by another Methuselah (Ⓓ,
-and `borrowed-minions-design.md` §3). Two behaviours come from the tree
-as they are:
+and `borrowed-minions-design.md` §3). Two behaviours come from the tree:
 
-- If the owner is ousted during the loan, the vampire stays with the
-  borrower.
+- If the owner is ousted during the loan, the vampire leaves the game when
+  the loan ends [ANK 20181110].
 - If the borrower is ousted, the vampire is removed from the game with
   the rest of the borrower's cards (p. 43).
 

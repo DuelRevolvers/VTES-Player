@@ -529,8 +529,8 @@ describe("the bearer leaves play", () => {
   });
 });
 
-/** The two ways that a Methuselah leaves the game. Withdrawn, their cards stay
- *  in the state, where nothing may find them. */
+/** The two ways that a Methuselah leaves the game. Either way, their cards
+ *  leave it too (docs/engine-bugs-stage-1-design.md §4). */
 const LEAVING = [
   ["ousted", (s: GameState, who: string): VtesEngine => {
     seat(s, who).pool = 0;

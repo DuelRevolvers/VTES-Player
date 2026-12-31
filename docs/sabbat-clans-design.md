@@ -126,7 +126,7 @@ Every wave touches `cards.ts`, `config/supported.json`, the generated files, and
 - Miller pays 1 less for a card played at [cel]. He pays full price for the same card's other Discipline and for a pool cost, and so does another vampire. A cost never goes below 0.
 - Jessica has the stealth on a political action and none on a bleed. Merged, she's Archbishop of Brussels and contests Lucubratio. Unmerged, she's a bishop.
 - Lachlan contests Archbishop of Chicago with Antón de Concepción.
-- Christanius gives nothing in torpor. Hands don't adjust at that moment, which is the known gap in `docs/held-hand-size-design.md` §9. Don't fix it here.
+- Christanius gives nothing in torpor. Hands adjust at that moment (fixed December 31, 2026: `docs/engine-bugs-stage-1-design.md` §1).
 
 ### Wave I2: data library cards (5)
 
@@ -616,9 +616,9 @@ All are from reading the code. None was confirmed by running it.
 - **Tests:** `tests/cards/sabbat-clans-bishops-wave.test.ts`, with cases added to `diablerie` and `newgame`. `hand-play-tools` uses Framing an Ancient Grudge as its unbuilt title card now.
 - **Fuzz table:** `SABBAT_CLANS`, with seeds 13, 15, 20, 40, and 47. Two changes to the harness came with it:
   - It deals an extra card to a Methuselah whose vampire starts ready with a hand size bonus (Christanius).
-  - Its hand check allows for the gap in `docs/held-hand-size-design.md` §9, for a "while ready" vampire in play only.
+  - Its hand check allowed for the "while ready" gap. Since December 31, 2026, it allows only for Storage Annex (`docs/held-hand-size-design.md` §9).
 - **Found, not fixed:**
-  - A ready vampire with a hand size bonus burns, and its controller doesn't discard down (Christanius, Carmelita Neillson). `MinionBurned` isn't in `HAND_SIZE_EVENTS`. Seed 28 fails for this reason.
+  - A ready vampire with a hand size bonus burned, and its controller didn't discard down (Christanius, Carmelita Neillson). Fixed December 31, 2026 (`docs/engine-bugs-stage-1-design.md` §1), and seed 28 runs.
   - A slave with no ready member of its clan is still offered directed action cards. `announcesBarredDirected` stops at the card's as-played window, before the action is announced. This happens whatever the opponents hold.
   - AK-47's additional strike ignores the limit (p. 30). It's added after Blur's, and each strike with the gun gives another one, so a round can go on without end.
   - `TurnFrame.nonMandatoryActions` counts Elen Kamjian's mandatory bleed, and doesn't count action cards or granted actions. Uncontrolled Impulse reads it.

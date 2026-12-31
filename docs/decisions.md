@@ -33,6 +33,8 @@ All of these are from 2026-12-24.
 - **Secure Haven also protects against an action that chooses a minion as it resolves,** such as The Platinum Protocol. Its ruling says that choosing is targeting. If every minion is protected, that part of the card does nothing, and the card stays playable (`docs/secure-haven-design.md`).
 - **Secure Haven doesn't protect against a referendum's terms** [ANK 20221019-3]. This replaces an answer from earlier the same day.
 - **Secure Haven doesn't protect against an action modifier that chooses a minion,** such as Seduction, because the card and its ruling both say "actions".
+- **After Yawp Court ends an action, players can still use "after the action" cards** (2026-12-31), because such cards can be used even after a failed action [LSJ 20041022] [ANK 20220118]. The rulings that forbid it are about cards that end the action themselves [RTR 20180719] (`docs/engine-bugs-stage-1-design.md` §7).
+- **When a Methuselah withdraws, their cards leave the game, as for an oust** (2026-12-31). This is a house rule: page 38 says only that you "end your participation in the game", and no ruling was found. It replaces the note in `docs/victory-points-design.md` §4 that the cards stay.
 
 ## Card pool
 
@@ -69,6 +71,9 @@ All of these are from 2026-12-24.
 - **The lobby's Choose a deck window uses tabs and a list of sets** (approved 2026-12-25), in place of the collapsed sections the owner asked for earlier. One click still picks a deck.
 - **The Library matches the lobby** (approved 2026-12-27). **Start from scratch** and **Paste a deck** are in the bottom bar, not at the top as the owner asked on 2026-11-28, because the bar is always visible. The builder's deck column has tabs, so the card list starts near the top. **My decks** uses the small picture, and **Half deck** is under **Details** (`docs/deck-builder-design.md` §24).
 - **Settings, Load a game, Leaderboard, and How to Play match the other screens** (approved 2026-12-27; `docs/status/ui-refresh.md`, part 6). Outside a game, **How to Play** is a full screen, so its section list stays in view. At the table, it and **Settings** stay as pop-ups. **Delete profile** asks first, because it's in the same bar as **Save**. In **Controls**, each group of keys is one column (the owner's layout).
+- **Every finished game counts in the profile's play stats, without asking** (approved 2026-12-31), because stats that depend on a click miss games. The leaderboard stays optional. A game that you quit is counted separately, not as a loss, so that closing a test game doesn't lower a win rate.
+- **Cards on the table don't move unless something happened to them** (approved 2026-12-31). The owner accepts slightly wider spacing, and a crowded table that scrolls sooner, in return.
+- **A choice that combines players, minions, or cards is one row for each, with a selector and one Confirm button** (approved 2026-12-31), instead of a button for each combination. Empires Fall is the model.
 
 ## AI
 
@@ -79,6 +84,7 @@ All of these are from 2026-12-24.
 - **Bots in hosted games follow the host's bot settings** (2026-12-23), because the host's browser runs them. A bot that takes over a player's seat is Normal, with the deck's style.
 - **The Hard bot plays on the fitted weights** (approved 2026-12-23). `fitted: 0` in `src/ai/search.ts` turns them off. It's a code switch, not a player setting. The owner reviews any new fit before it ships (§9.4).
 - **Bots price an action card by the action it takes** (approved 2026-12-24): bleed cards first, then votes, then rushes, with a bench after each (`docs/ai-action-prices-design.md`). The Bruiser rushes, and can give up at most 0.13 victory points per seat to do it. Other styles rush only when nothing better is on offer.
+- **Bots keep a blocker back when a bleed could oust them** (approved 2026-12-31). The life-or-death rule is the same for every playstyle and difficulty; below that, styles can differ. The design needs the owner's review before code.
 - **Bots don't read ash heaps or guess hands,** and permanents keep their price in the policy (2026-12-22, §7).
 
 ## Licenses and permissions
