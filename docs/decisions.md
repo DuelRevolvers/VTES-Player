@@ -74,6 +74,7 @@ All of these are from 2026-12-24.
 - **Every finished game counts in the profile's play stats, without asking** (approved 2026-12-31), because stats that depend on a click miss games. The leaderboard stays optional. A game that you quit is counted separately, not as a loss, so that closing a test game doesn't lower a win rate. Leaving after you're ousted is a loss only if you have no victory points, a game counts only once, and deleting the profile deletes its play stats (`docs/play-stats-design.md`).
 - **Cards on the table don't move unless something happened to them** (approved 2026-12-31). The owner accepts wider spacing, smaller cards on a normal table, and a full playfield that scrolls by itself, in return (`docs/still-table-design.md`).
 - **A choice that combines players, minions, or cards is one row for each, with a selector and one Confirm button** (approved 2026-12-31), instead of a button for each combination. Empires Fall is the model.
+- **The Judge tab is now Rulings, a lookup that never claims to answer a question** (approved 2027-01-01), because people who type a question expect an answer. It doesn't use AI: that needs a server, a key, or a large download, and can give wrong rulings that sound certain (`docs/meialua-ideas-design.md`, section 8.2).
 
 ## AI
 

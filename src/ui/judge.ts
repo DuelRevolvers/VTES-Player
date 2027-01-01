@@ -1,9 +1,13 @@
 /**
- * The Judge tab: a search with no AI (docs/meialua-ideas-design.md §8.2).
+ * The Rulings tab: a lookup with no AI (docs/meialua-ideas-design.md §8.2).
+ * Players saw it as "Judge" until 2027-01-01, and the code still says so.
+ * Its words must never promise an answer: it shows rulings, and the
+ * player draws the conclusion.
  *
- * You type a question; it finds the card names in it and answers with
- * each card's text and KRCG's rulings. During a game, a card in your hand
- * also says whether you can play it now, with the §4.6 reason if not.
+ * You type card names; it shows each card's text and KRCG's rulings. Any
+ * other words you type move the rulings that use them to the top. During
+ * a game, a card in your hand also says whether you can play it now, with
+ * the §4.6 reason if not.
  *
  * It never quotes the rulebook, which is Paradox's: it links to it.
  * Everything here but `loadJudgeData` is pure, so it is tested without a
@@ -100,8 +104,31 @@ export function buildNameIndex(cards: readonly CatalogCard[]): NameIndex {
  * names Blood Doll, not a card called "Blood".
  */
 export function findCards(question: string, index: NameIndex): number[] {
+  return scanQuestion(question, index).ids;
+}
+
+/** Words that say nothing about which ruling is meant. "Card" and "play"
+ *  are here because nearly every ruling uses them. */
+const COMMON_WORDS = new Set(
+  (
+    "a about after all also am an and any are as at be because been before being but by can cannot could " +
+    "did do does doing don done each either else ever every few for from get gets got had has have having " +
+    "how if in into is it its just like many may me might more most much must my no not now of off on once " +
+    "one only or other our out over own same shall she should so some still such than that the their them " +
+    "then there these they this those through to too two under until up upon us very want was we were what " +
+    "when where whether which while who whom whose why will with without would yes you your during " +
+    "aren couldn didn doesn hadn hasn haven isn shouldn wasn weren won wouldn " +
+    "card cards play played playing plays use used uses using work works working " +
+    "rule rules ruling rulings question happen happens"
+  ).split(" "),
+);
+
+/** The cards a question names, and its other words that could pick out a
+ *  ruling: no common words, and none under 3 letters. */
+export function scanQuestion(question: string, index: NameIndex): { ids: number[]; words: string[] } {
   const words = normalizeName(question).split(" ").filter((w) => w !== "");
   const found: number[] = [];
+  const rest = new Set<string>();
   let i = 0;
   while (i < words.length) {
     let took = 0;
@@ -113,9 +140,56 @@ export function findCards(question: string, index: NameIndex): number[] {
         break;
       }
     }
+    const word = words[i]!;
+    if (took === 0 && word.length >= 3 && !COMMON_WORDS.has(word)) rest.add(word);
     i += took > 0 ? took : 1;
   }
-  return found;
+  return { ids: found, words: [...rest] };
+}
+
+/**
+ * A pattern per word that also finds its other endings: "blocked" finds
+ * "blocks" and "blocker", "allies" finds "ally". A word of 3 letters
+ * matches whole, so "act" doesn't find "action".
+ */
+export function wordPatterns(words: readonly string[]): RegExp[] {
+  const source = (w: string): string => {
+    if (w.length <= 3) return `${w}s?`;
+    const y = /^(.+[^aeiou])(?:y|ies|ied)$/.exec(w);
+    if (y) return `${y[1]}(?:y|ies|ied|ying)`;
+    let stem = w;
+    // Not "bleed", whose "ed" is part of the word.
+    const verb = /^(.*[aeiouy].*)(?:ing|(?<!e)ed)$/.exec(w);
+    if (verb && verb[1]!.length >= 3) {
+      stem = verb[1]!;
+      // "cancelled" → "cancel", but "pressing" stays "press".
+      if (stem.length > 3) stem = stem.replace(/([^aeious])\1$/, "$1");
+    } else if (/(?:ss|sh|ch|x)es$/.test(w)) {
+      stem = w.slice(0, -2);
+    } else if (/[^s]s$/.test(w)) {
+      stem = w.slice(0, -1);
+    }
+    return `${stem}[a-z0-9]*`;
+  };
+  return words.map((w) => new RegExp(`\\b${source(w)}\\b`, "i"));
+}
+
+/** Accents removed WITHOUT changing the length, so a position found here
+ *  is the same position in the original text. */
+const foldAccents = (s: string): string => s.replace(/[^\x00-\x7f]/g, (c) => c.normalize("NFD").charAt(0));
+
+/** Escaped text, with every word the patterns find in a `<mark>`. */
+export function markWords(text: string, patterns: readonly RegExp[]): string {
+  if (patterns.length === 0) return esc(text);
+  const any = new RegExp(patterns.map((p) => p.source).join("|"), "gi");
+  let out = "";
+  let at = 0;
+  for (const m of foldAccents(text).matchAll(any)) {
+    const end = m.index + m[0].length;
+    out += `${esc(text.slice(at, m.index))}<mark>${esc(text.slice(m.index, end))}</mark>`;
+    at = end;
+  }
+  return out + esc(text.slice(at));
 }
 
 /** Whether a ruling names a card, by id or, failing that, by name. */
@@ -127,22 +201,38 @@ function mentions(r: Ruling, card: CatalogCard): boolean {
 
 /**
  * A card's rulings, with the ones that also name another card from the
- * question first (§8.2). The order is otherwise KRCG's.
+ * question first (§8.2), then the ones that use the most of its other
+ * words. The order is otherwise KRCG's.
  */
-export function orderRulings(rulings: readonly Ruling[], others: readonly CatalogCard[]): Ruling[] {
-  if (others.length === 0) return [...rulings];
-  const both = rulings.filter((r) => others.some((o) => mentions(r, o)));
-  return [...both, ...rulings.filter((r) => !both.includes(r))];
+export function orderRulings(
+  rulings: readonly Ruling[],
+  others: readonly CatalogCard[],
+  patterns: readonly RegExp[] = [],
+): Ruling[] {
+  const ranked = rulings.map((r) => {
+    // A citation isn't part of what the ruling says.
+    const text = foldAccents(rulingParts(r).map((p) => (p.kind === "ref" ? "" : p.text)).join(""));
+    return {
+      r,
+      both: others.some((o) => mentions(r, o)) ? 1 : 0,
+      words: patterns.filter((p) => p.test(text)).length,
+    };
+  });
+  return ranked.sort((a, b) => b.both - a.both || b.words - a.words).map((x) => x.r);
 }
 
 /**
  * One ruling as markup. `link` draws a card the ruling names; citations
- * open their source in a new tab.
+ * open their source in a new tab. `patterns` are the words to highlight.
  */
-export function rulingMarkup(r: Ruling, link: (id: number, label: string) => string): string {
+export function rulingMarkup(
+  r: Ruling,
+  link: (id: number, label: string) => string,
+  patterns: readonly RegExp[] = [],
+): string {
   return rulingParts(r)
     .map((p) => {
-      if (p.kind === "text") return esc(p.text);
+      if (p.kind === "text") return markWords(p.text, patterns);
       if (p.kind === "card") return link(p.id, p.text);
       return safeUrl(p.url)
         ? `<a class="ruleref" href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">${esc(p.text)}</a>`
@@ -184,16 +274,17 @@ export function judgeDataNow(): JudgeData | null {
 /**
  * The table zoom's line (§8.1): how many rulings the card has and where
  * to read them. The zoom follows the pointer and can't be clicked, so
- * the rulings themselves are read in the Judge tab.
+ * the rulings themselves are read in the Rulings tab.
  */
 export function zoomRulingsLine(name: string, file: RulingsFile | null): string {
   if (!file) return "";
   const id = file.names[name];
   const n = id === undefined ? 0 : rulingsFor(file, id).length;
-  return n > 0 ? `Rulings (${n}): read them in How to Play → Judge.` : "";
+  return n > 0 ? `Rulings (${n}): read them in How to Play → Rulings.` : "";
 }
 
-/** The How to Play panel's tabs: the rules summary, and the Judge. */
+/** The How to Play panel's tabs: the rules summary, and the Rulings tab,
+ *  whose id is still "judge". */
 export type HelpTab = "rules" | "judge";
 
 /** The Judge's view state, kept by whoever draws the panel. */
@@ -259,25 +350,26 @@ export function wireHelpTabs(root: HTMLElement, st: JudgeState, paint: () => voi
 /** At most this many cards are answered, so a long question stays readable. */
 export const MAX_CARDS = 6;
 
-/** A link to another card inside an answer: clicking it asks about it. */
-function judgeLink(id: number, label: string, data: JudgeData): string {
+/** A link to another card inside a ruling: clicking it looks that card up. */
+function judgeLink(id: number, label: string, data: JudgeData, patterns: readonly RegExp[]): string {
   const card = data.byId.get(id);
-  if (!card) return esc(label);
-  return `<button type="button" class="judgelink" data-judge="${esc(card.name)}">${esc(label)}</button>`;
+  const text = markWords(label, patterns);
+  if (!card) return text;
+  return `<button type="button" class="judgelink" data-judge="${esc(card.name)}">${text}</button>`;
 }
 
 // The words and the answer both How to Play screens draw.
 
-export const JUDGE_INTRO = `Ask about cards by name, for example <i>Can Deflection redirect a
-      Govern the Unaligned?</i> The Judge finds the cards in your question
-      and shows their text and rulings. It doesn't quote the rulebook: read
-      it at <a href="${RULEBOOK_URL}" target="_blank" rel="noopener noreferrer">vekn.net</a>,
-      or in the <b>Rules</b> tab.`;
+export const JUDGE_INTRO = `Look up a card's text and official rulings. Name two cards to see the
+      rulings that mention both first. Add a word, such as <i>combat</i>, to
+      move the rulings that use it to the top. For the rules of the game, use
+      the <b>Rules</b> tab, or read the rulebook at
+      <a href="${RULEBOOK_URL}" target="_blank" rel="noopener noreferrer">vekn.net</a>.`;
 
-export const JUDGE_PLACEHOLDER = "Ask about a card — e.g. Can I play Majesty in combat?";
+export const JUDGE_PLACEHOLDER = "Type one or more card names, such as Deflection, Govern the Unaligned";
 export const JUDGE_LOADING = "Loading the cards and rulings…";
 
-export const moreCards = (more: number): string => `${more} more card(s) named; ask about fewer at a time.`;
+export const moreCards = (more: number): string => `${more} more card(s) named; look up fewer at a time.`;
 
 export type JudgeAnswer =
   | { kind: "empty" }
@@ -294,15 +386,16 @@ export function judgeAnswer(
   if (q === "") return { kind: "empty" };
   if (!data) return { kind: "loading" };
 
-  const ids = findCards(q, data.index);
+  const { ids, words } = scanQuestion(q, data.index);
   if (ids.length === 0) return { kind: "none" };
+  const patterns = wordPatterns(words);
   const cards = ids.map((id) => data.byId.get(id)).filter((c): c is CatalogCard => !!c);
   const shown = cards.slice(0, MAX_CARDS);
   const more = cards.length - shown.length;
 
   const section = (c: CatalogCard): string => {
     const others = shown.filter((o) => o.id !== c.id);
-    const rulings = orderRulings(rulingsFor(data.rulings, c.id), others);
+    const rulings = orderRulings(rulingsFor(data.rulings, c.id), others, patterns);
     const play = hand.get(c.name);
     return `
       <article class="judgecard">
@@ -314,7 +407,7 @@ export function judgeAnswer(
             ? `<p class="setnote">No rulings for this card.</p>`
             : `<h5>Rulings (${rulings.length})</h5>
                <ul class="rulings">${rulings
-                 .map((r) => `<li>${rulingMarkup(r, (id, label) => judgeLink(id, label, data))}</li>`)
+                 .map((r) => `<li>${rulingMarkup(r, (id, label) => judgeLink(id, label, data, patterns), patterns)}</li>`)
                  .join("")}</ul>`
         }
       </article>`;
@@ -323,7 +416,7 @@ export function judgeAnswer(
 }
 
 /**
- * The in-game dialog's Judge tab.
+ * The in-game dialog's Rulings tab.
  *
  * `hand` is, during a game, a sentence per card name in the viewer's
  * hand: "You can play it now." or the §4.6 reason.

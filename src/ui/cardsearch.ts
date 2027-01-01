@@ -1228,7 +1228,7 @@ export function searchPanelMarkup(
       <input id="cs-q" class="csq" type="search" value="${esc(q.text)}"
              placeholder="Search every card — name or text…" aria-label="Search cards" />
       <div class="seg">${one("grid", "Grid")}${one("list", "List")}</div>
-      <button id="cs-judge" class="csview" title="Ask about cards and read their rulings">⚖ Judge</button>
+      <button id="cs-judge" class="csview" title="Look up cards and read their rulings">⚖ Rulings</button>
     </div>
     ${filtersMarkup(q, f, advancedOpen, base, sorts, extra)}`;
 }

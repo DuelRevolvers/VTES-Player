@@ -2986,8 +2986,8 @@ export class Shell {
       </div>`;
   }
 
-  /** How to Play, with its Judge tab (§8.2). Opened from the menu, and from
-   *  the Library, whose ⚖ Judge button opens it on the Judge tab. */
+  /** How to Play, with its Rulings tab (§8.2). Opened from the menu, and from
+   *  the Library, whose ⚖ Rulings button opens it on the Rulings tab. */
   private helpScreen(): string {
     return helpScreenMarkup({
       tab: this.judge.tab,

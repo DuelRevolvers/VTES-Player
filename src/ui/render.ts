@@ -3452,7 +3452,7 @@ export function howToPlayPanel(
   helpQuery: string,
   openSections: readonly string[],
   tab: HelpTab = "rules",
-  /** The Judge tab's body, from `judgeMarkup`; read only on that tab. */
+  /** The Rulings tab's body, from `judgeMarkup`; read only on that tab. */
   judgeBody = "",
 ): string {
   const tabs = `
@@ -3461,7 +3461,7 @@ export function howToPlayPanel(
           .map(
             (t) =>
               `<button class="dbtab helptab${tab === t ? " on" : ""}" role="tab"
-                       aria-selected="${tab === t}" data-helptab="${t}">${t === "rules" ? "Rules" : "Judge"}</button>`,
+                       aria-selected="${tab === t}" data-helptab="${t}">${t === "rules" ? "Rules" : "Rulings"}</button>`,
           )
           .join("")}
       </div>`;

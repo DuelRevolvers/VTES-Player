@@ -1,5 +1,5 @@
 /**
- * The Rulings panel and the Judge tab (docs/meialua-ideas-design.md
+ * The Rulings panel and the Rulings tab (docs/meialua-ideas-design.md
  * §8.1, §8.2).
  */
 import { describe, expect, it } from "vitest";
@@ -10,12 +10,18 @@ import { rulingParts, rulingsFor, type Ruling, type RulingsFile } from "../../sr
 import {
   buildNameIndex,
   findCards,
+  JUDGE_INTRO,
+  JUDGE_PLACEHOLDER,
   judgeMarkup,
+  markWords,
   MAX_CARDS,
+  moreCards,
   namesOf,
   normalizeName,
   orderRulings,
   rulingMarkup,
+  scanQuestion,
+  wordPatterns,
   zoomRulingsLine,
   type JudgeData,
 } from "../../src/ui/judge.ts";
@@ -117,6 +123,57 @@ describe("orderRulings", () => {
   });
 });
 
+describe("matching words", () => {
+  const first = (html: string): string => /<ul class="rulings"><li>([\s\S]*?)<\/li>/.exec(html)![1]!;
+
+  it("keeps the words that could pick out a ruling, without card names or common words", () => {
+    expect(scanQuestion("Can I play Majesty in combat?", index).words).toEqual(["combat"]);
+    expect(scanQuestion("Majesty", index).words).toEqual([]);
+  });
+
+  it("finds a word's other endings, but not a different word", () => {
+    const finds = (word: string, text: string): boolean => wordPatterns([word])[0]!.test(text);
+    expect(finds("blocked", "a blocker")).toBe(true);
+    expect(finds("cancelled", "to cancel it")).toBe(true);
+    expect(finds("allies", "an ally")).toBe(true);
+    expect(finds("bleed", "is bleeding")).toBe(true);
+    expect(finds("passes", "to pass")).toBe(true);
+    expect(finds("act", "an action")).toBe(false);
+    expect(finds("pressing", "a presence")).toBe(false);
+    expect(finds("lock", "to unlock")).toBe(false);
+  });
+
+  it("moves the rulings that use the word to the top, and highlights it", () => {
+    const list = rulingsFor(rulings, named("Deflection").id);
+    expect(list[0]!.t).not.toMatch(/resolution/);
+    const html = judgeMarkup("Deflection resolution", data);
+    expect(first(html)).toContain("<mark>resolution</mark>");
+    expect(html.match(/<li>/g)).toHaveLength(list.length);
+    // Negative space: a card name alone highlights nothing and keeps the order.
+    const plain = judgeMarkup("Deflection", data);
+    expect(plain).not.toContain("<mark>");
+    expect(first(plain)).not.toContain("resolution");
+  });
+
+  it("keeps a ruling that names both cards ahead of one that only uses the word", () => {
+    const aura = named("Aura Reading");
+    const word: Ruling = { t: "About combat." };
+    const both: Ruling = { t: "About {Aura Reading}.", c: [["{Aura Reading}", aura.id]] };
+    const neither: Ruling = { t: "Other." };
+    expect(orderRulings([neither, word, both], [aura], wordPatterns(["combat"]))).toEqual([both, word, neither]);
+  });
+
+  it("escapes the text around a highlight, and matches without accents", () => {
+    expect(markWords("<b> Élan & élan", wordPatterns(["elan"]))).toBe("&lt;b&gt; <mark>Élan</mark> &amp; <mark>élan</mark>");
+  });
+
+  it("doesn't count a word that's only in a citation", () => {
+    const cited: Ruling = { t: "Text. [ANK combat]", r: [["[ANK combat]", "https://example.org"]] };
+    const said: Ruling = { t: "In combat." };
+    expect(orderRulings([cited, said], [], wordPatterns(["combat"]))).toEqual([said, cited]);
+  });
+});
+
 describe("judgeMarkup", () => {
   it("answers with each card's text and rulings, and links named cards", () => {
     const html = judgeMarkup("agaitas and aura reading", data);
@@ -153,6 +210,12 @@ describe("judgeMarkup", () => {
 
   it("links to the rulebook rather than quoting it", () => {
     expect(judgeMarkup("", data)).toContain("vekn.net");
+  });
+
+  it("offers a lookup, and never invites a question it can't answer (owner, 2027-01-01)", () => {
+    for (const words of [JUDGE_INTRO, JUDGE_PLACEHOLDER, moreCards(2)]) {
+      expect(words).not.toMatch(/\bask\b|\?|\bjudge\b/i);
+    }
   });
 });
 
@@ -216,9 +279,9 @@ describe("the table zoom and the How to Play tabs", () => {
     expect(zoomRulingsLine(name, null)).toBe("");
   });
 
-  it("draws Rules and Judge tabs, and the Judge body only on its tab", () => {
+  it("draws Rules and Rulings tabs, and the Rulings body only on its tab", () => {
     const rules = howToPlayPanel("", [], "rules", "JUDGE-BODY");
-    expect(rules).toContain('data-helptab="judge"');
+    expect(rules).toMatch(/data-helptab="judge">Rulings</);
     expect(rules).toContain('id="help-search"');
     expect(rules).not.toContain("JUDGE-BODY");
     const judge = howToPlayPanel("", [], "judge", "JUDGE-BODY");

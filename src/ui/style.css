@@ -291,7 +291,7 @@ button.opt.declareBlock.wouldfail { border-color: var(--line); color: var(--dim)
   padding: 6px 9px; font-size: 13px; font-family: inherit;
 }
 .helpsearch:focus { outline: none; border-color: var(--accent); }
-.rulebody mark {
+.rulebody mark, .rulings mark {
   background: var(--gold); color: var(--on-mark); border-radius: 2px; padding: 0 1px;
 }
 

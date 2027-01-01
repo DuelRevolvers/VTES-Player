@@ -119,10 +119,10 @@ credit line pointed at a panel the menu could not open.
 a full screen (`helpScreenMarkup` in `menuview.ts`), with the sections
 listed beside the one being read. At the table it's still a pop-up
 (`howToPlayPanel` in `render.ts`). Both read the rules, the search, the
-credits, and the Judge's answers from `rules.ts` and `judge.ts`, asserted
+credits, and the Rulings tab's results from `rules.ts` and `judge.ts`, asserted
 by a test, so neither can fall behind when a rule section is added.
 
-It opens from the main menu and from the Library's **⚖ Judge** button,
+It opens from the main menu and from the Library's **⚖ Rulings** button,
 over whichever screen that was: `screen` doesn't change, so the back
 button returns to it. The Library comes back with its open deck, search,
 and scroll position. Going to any other screen closes it.

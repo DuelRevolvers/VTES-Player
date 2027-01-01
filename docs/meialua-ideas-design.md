@@ -2396,11 +2396,26 @@ and `CREDITS` (src/ui/rules.ts) now names "card rulings".
   chain. Opening a card from the results or a deck list clears the chain.
 - **Changed while building: the table zoom shows only the count.** The
   zoom follows the pointer and can't be clicked, so it says
-  "Rulings (N): read them in ❔ How to Play → Judge." The first hover
+  "Rulings (N): read them in How to Play → Rulings." The first hover
   starts the download, so that card shows its count from the next hover.
 - Tests: `tests/ui/judge.test.ts`.
 
-### 8.2 Judge tab
+### 8.2 Rulings tab (was the Judge tab)
+
+**Changed (owner, January 1, 2027):** the tab is a rulings lookup, not
+something that answers questions, so its name, button, and words no
+longer invite a question. The code still says `judge`.
+
+- **Matching words:** the words in the search that aren't card names or
+  common words (`COMMON_WORDS`) move the rulings that use them to the
+  top, and are highlighted. Rulings that mention two named cards still
+  come first. Other endings count, so "blocked" finds "blocks".
+- **No AI, on purpose:** a hosted service needs a server and a paid key,
+  few players have their own key, and a model in the browser is a large
+  download and unreliable on rules. Any of them can give a wrong ruling
+  that sounds certain.
+
+The rest of this section is the original design.
 
 **From:** comparison §6.7. **Cost:** medium. **Needs:** 8.1, and 4.6 for
 its last part.
@@ -2420,11 +2435,11 @@ names in it and answers with each card's text and rulings.
 
 **Built in 0.12.69** (`src/ui/judge.ts`).
 
-- **Where:** a **Judge** tab beside **Rules** in How to Play: a pop-up at
-  the table and a full screen outside a game, with one source for the
-  answers (`judgeAnswer`). In the Deck Builder, **⚖ Judge** beside the
-  search box opens that screen on the Judge tab, asking about the open
-  card if there is no question yet.
+- **Where:** a **Rulings** tab beside **Rules** in How to Play: a pop-up
+  at the table and a full screen outside a game, with one source for the
+  answers (`judgeAnswer`). In the Library, **⚖ Rulings** beside the
+  search box opens that screen on the Rulings tab, showing the open card
+  if nothing has been looked up yet.
 - **Names a question can use:** the full name, the printed name, the
   name without a crypt group or "(ADV)", "The X" for "X, The", and the
   part before a comma ("Agaitas" for "Agaitas, The Scholar of

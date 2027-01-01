@@ -62,7 +62,7 @@ export const LOAD_TABS: Array<{ id: LoadTab; label: string }> = [
 
 const HELP_TABS = [
   { id: "rules", label: "Rules" },
-  { id: "judge", label: "Judge" },
+  { id: "judge", label: "Rulings" },
 ];
 
 // --- the parts every screen uses ------------------------------------------------
