@@ -55,7 +55,7 @@ import { dealtDecks } from "./deckcopy.ts";
 import type { GameLog } from "./gamelog.ts";
 import type { SavedGame } from "./history.ts";
 import { difficultyOf, playstyleOf } from "./botagent.ts";
-import { decisionsIn, eventsKept, freshEngine, replay, toSave, undo, undoToActionStart } from "./history.ts";
+import { decisionsIn, eventsKept, freshEngine, gameIdOf, replay, toSave, undo, undoToActionStart } from "./history.ts";
 import type { GameResult } from "./results.ts";
 import { resultFrom } from "./results.ts";
 
@@ -466,7 +466,11 @@ export class LocalTransport implements GameTransport {
     /** Time already used on a tournament table's clock, from a save
      *  (docs/meialua-ideas-design.md §9.4.4). Default 0. */
     timeUsedMs?: number;
+    /** This game's id, for the play stats. It goes in every save and to
+     *  every guest (docs/play-stats-design.md §3). */
+    gameId?: string;
   }) {
+    this.gameIdNow = opts.gameId ?? null;
     this.timeClock = new TimeLimitClock(opts.timeUsedMs ?? 0);
     this.deckLabels = opts.deckLabels ?? {};
     this.setup = opts.setup;
@@ -500,6 +504,14 @@ export class LocalTransport implements GameTransport {
    * so the log, a replay and a save all say when.
    */
   private timeClock: TimeLimitClock;
+  /** Undo and restart keep it: they take back the same game. Load changes it. */
+  private gameIdNow: string | null;
+
+  /** The id of the game on the table, or null if nobody gave it one. */
+  gameId(): string | null {
+    return this.gameIdNow;
+  }
+
   private timeTimer: ReturnType<typeof setTimeout> | null = null;
   private closed = false;
 
@@ -1152,10 +1164,12 @@ export class LocalTransport implements GameTransport {
       ),
       // Where the time limit's clock was (§9.4.4); only with a limit.
       ...(this.timeLeft() ? { timeUsedMs: Math.round(this.timeClock.used()) } : {}),
+      ...(this.gameIdNow ? { gameId: this.gameIdNow } : {}),
     }),
     load: async (save: SavedGame) => {
       this.setup = save.setup;
       this.engine = replay(save.setup, save.commands);
+      this.gameIdNow = gameIdOf(save);
       this.timeClock = new TimeLimitClock(save.timeUsedMs ?? 0);
       this.recorded = false;
       this.dropReasonsAfter(-1);

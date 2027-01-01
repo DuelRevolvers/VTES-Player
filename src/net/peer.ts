@@ -26,6 +26,7 @@ import { CONNECT_AFTER_MS, LOST_PENDING } from "../ui/connection.ts";
 import { cleanDecks } from "../ui/deckcopy.ts";
 import type { DeckToCopy } from "../ui/deckcopy.ts";
 import type { DropView } from "../ui/dropseat.ts";
+import { isGameId } from "../ui/history.ts";
 import type { NudgeView } from "../ui/nudge.ts";
 import type { Ping, PingTarget } from "../ui/ping.ts";
 import { PING_GAP_MS } from "../ui/ping.ts";
@@ -347,6 +348,13 @@ export class PeerTransport implements GameTransport {
     return this.hintsHeard;
   }
 
+  private gameIdHeard: string | null = null;
+
+  /** The host's id for this game, or null from an older host. */
+  gameId(): string | null {
+    return this.gameIdHeard;
+  }
+
   offerDraw(): void {
     if (this.canOfferDraw() && this.channel.open) this.channel.send({ type: "drawOffer" });
   }
@@ -642,6 +650,7 @@ export class PeerTransport implements GameTransport {
           ? msg.mayConcedeTo.filter((s): s is SeatId => typeof s === "string")
           : [];
         this.hintsHeard = msg.hints === true;
+        this.gameIdHeard = isGameId(msg.gameId) ? msg.gameId : null;
         this.drops = msg.drops ?? [];
         this.decks = cleanDecks(msg.decks);
         this.dropsHeardAt = this.passHeardAt;

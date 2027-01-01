@@ -148,6 +148,22 @@ describe("time is called (VEKN 3.1.1)", () => {
   });
 });
 
+describe("the turn cap", () => {
+  it("is a draw in an ordinary game, whoever leads, and still names a tournament's game win", () => {
+    const capped = (tournament: boolean) => {
+      const state = aliceIn("discard", tournament);
+      state.seats[1]!.victoryPoints = 2;
+      state.maxTurns = 1;
+      const engine = new VtesEngine(state, testRegistry);
+      quietly(engine);
+      const end = ended(engine);
+      return end?.type === "GameEnded" ? end.winner : undefined;
+    };
+    expect(capped(false)).toBeNull();
+    expect(capped(true)).toBe("Bob");
+  });
+});
+
 describe("a draw by agreement (VEKN 3.6)", () => {
   it("ends at once, scored as a time-out", () => {
     const engine = new VtesEngine(aliceIn("master"), testRegistry);

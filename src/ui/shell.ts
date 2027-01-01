@@ -344,7 +344,17 @@ import {
 } from "./savedgames.ts";
 import { esc } from "./saverows.ts";
 import type { SavedGame } from "./history.ts";
-import { readSaveFile } from "./history.ts";
+import { gameIdOf, newGameId, readSaveFile } from "./history.ts";
+import {
+  DEFAULT_SORT,
+  TUTORIAL_GAME,
+  TableStats,
+  clearPlayStats,
+  loadPlayStats,
+  nextSort,
+  type DeckSort,
+  type DeckSortKey,
+} from "./playstats.ts";
 import type { OpenedReport } from "./report.ts";
 import { guestStateOf, readReportFile } from "./report.ts";
 import { ReplayTransport } from "./replay.ts";
@@ -665,6 +675,8 @@ export class Shell {
     // these listeners sit on the ROOT, which survives every paint — so
     // binding them there would stack another copy per repaint.
     this.wireZoom();
+    // Closing the tab is leaving the game (docs/play-stats-design.md §2).
+    window.addEventListener("pagehide", () => this.playStats?.leave());
     // A chat line can arrive at any moment from the network, and the
     // screen is a pure function of state, so it only has to be told.
     onChat(() => {
@@ -690,7 +702,11 @@ export class Shell {
     // Leaving the Profile screen abandons whatever was half-typed on it;
     // coming back should show what is SAVED. `paint` re-reads the draft
     // from the live form, so this has to come first.
-    if (screen !== "profile") this.profileDraft = null;
+    if (screen !== "profile") {
+      this.profileDraft = null;
+      this.deckSort = DEFAULT_SORT;
+      this.allDecks = false;
+    }
     this.botDraft = null;
     this.screen = screen;
     // The catalogue is 3MB and nothing else on any screen wants it, so it
@@ -924,6 +940,10 @@ export class Shell {
    */
   private profileDraft: { name: string; color: string; avatar: string | null } | null = null;
 
+  /** How the play stats list your decks, until you leave the screen. */
+  private deckSort: DeckSort = DEFAULT_SORT;
+  private allDecks = false;
+
   private keepProfileDraft(): void {
     if (this.screen !== "profile") return;
     const name = this.root.querySelector<HTMLInputElement>("#pname");
@@ -1065,6 +1085,7 @@ export class Shell {
           color: draft?.color ?? p.chatColor ?? DEFAULT_CHAT_COLOR,
           problem: this.error || this.cardDbError,
           cards: cardDatabase(),
+          play: { stats: loadPlayStats(), sort: this.deckSort, all: this.allDecks },
         });
       }
     }
@@ -4804,12 +4825,24 @@ export class Shell {
     this.on("#pclear", async () => {
       if (!(await askConfirm(DELETE_PROFILE_ASK))) return;
       clearProfile();
+      clearPlayStats();
       this.profile = null;
       // The draft is the deleted profile's name — `go("profile")` does not
       // clear it, because it is not leaving the screen. Keeping it would
       // put the name straight back in the box of a profile just deleted.
       this.profileDraft = null;
       this.go("profile");
+    });
+
+    // `paint` keeps the half-typed form, the scroll, and the keyboard's place:
+    // each of these buttons has an id for `savedFocus`.
+    this.on("[data-decksort]", (el) => {
+      this.deckSort = nextSort(this.deckSort, el.dataset["decksort"] as DeckSortKey);
+      this.paint();
+    });
+    this.on("#ps-all", () => {
+      this.allDecks = !this.allDecks;
+      this.paint();
     });
 
     this.wireSavedGames();
@@ -5092,6 +5125,7 @@ export class Shell {
     const transport = new LocalTransport({
       setup: game.setup,
       commands: game.commands,
+      gameId: gameIdOf(game),
       ...(game.timeUsedMs !== undefined ? { timeUsedMs: game.timeUsedMs } : {}),
       log: new GameLog(new DevServerSink(), game.setup),
       onResult: (r) => {
@@ -5382,6 +5416,7 @@ export class Shell {
     }
     const transport = new LocalTransport({
       setup: build.setup,
+      gameId: newGameId(),
       log: new GameLog(new DevServerSink(), build.setup),
       // HELD, NOT RECORDED. The row is computed here because this is the
       // only side that sees a game bots finish; whether it counts is the
@@ -5441,6 +5476,7 @@ export class Shell {
     };
     const transport = new LocalTransport({
       setup,
+      gameId: TUTORIAL_GAME,
       log: new GameLog(new DevServerSink(), setup),
       onResult: (r) => {
         this.pendingResult = r;
@@ -5661,6 +5697,14 @@ export class Shell {
     this.rejoiner?.cancel();
     const rejoiner = transport instanceof PeerTransport ? this.makeRejoiner(transport) : null;
     this.rejoiner = rejoiner;
+    const stats = this.statsFor(transport);
+    this.playStats = stats;
+    // Before the table subscribes, so a result is stored before the end
+    // screen that names it is drawn.
+    stats.look();
+    transport.onChanged(() => {
+      if (this.playStats === stats) stats.look();
+    });
     new DebugApp(this.root, transport, {
       // A FUNCTION, not a snapshot: a kicked player's seat gains its
       // "Bot" label mid-game, and a value read once when the table opened
@@ -5686,6 +5730,14 @@ export class Shell {
       // THE END OF THE GAME. Both answers leave; the difference is only
       // whether it goes on this device's leaderboard (owner request).
       onFinished: (save: boolean) => this.finishGame(transport, save),
+      playStats: {
+        ending: () => stats.endLine(),
+        leaving: () => stats.leaveLine(),
+        // Another save of this same game is a rewind, not leaving it.
+        loading: (save: SavedGame) => {
+          if (transport instanceof LocalTransport && gameIdOf(save) !== transport.gameId()) stats.leave();
+        },
+      },
       // COPY A DECK (§9.3). Who may copy what is decided at the source:
       // the host's session holds the lobby's share answers, a guest has
       // only what the host's sync sent, and a private table is all yours
@@ -5999,6 +6051,35 @@ export class Shell {
     this.leaveTable();
   }
 
+  /** The play stats of the game on the table, or null with no table open
+   *  (docs/play-stats-design.md). */
+  private playStats: TableStats | null = null;
+
+  private statsFor(transport: LocalTransport | PeerTransport): TableStats {
+    // An older host sends no id, so this visit to the table gets its own.
+    const own = newGameId();
+    const id = (): string => transport.gameId() ?? own;
+    const opened = id();
+    const labels = transport instanceof PeerTransport ? { ...this.guestDecks } : this.deckLabels();
+    return new TableStats({
+      id,
+      state: () => transport.view(),
+      idle: () => transport.decision() === null,
+      seat: (state) => {
+        if (id() === TUTORIAL_GAME) return null; // it never counts
+        const me = this.mySeat();
+        if (me === null || state.seats.some((s) => s.id === me)) return me;
+        // A game loaded at the table can have other seats than the one the
+        // table opened with: yours is the one that no bot plays.
+        if (transport instanceof PeerTransport) return null;
+        return state.seats.find((s) => !transport.agentSeats[s.id])?.id ?? null;
+      },
+      // The labels are for the game that the table opened with.
+      deck: (seat, game) => (game === opened ? (labels[seat] ?? null) : null),
+      kept: transport instanceof LocalTransport,
+    });
+  }
+
   /** The finished game the host's transport computed, held until the
    *  player says whether to keep it. */
   private pendingResult: GameResult | null = null;
@@ -6142,6 +6223,9 @@ export class Shell {
    * doing it leaves a room code on the broker that dials into nothing.
    */
   private leaveTable(): void {
+    // First, while the table can still say whether you were out of the game.
+    this.playStats?.leave();
+    this.playStats = null;
     this.lobbyHost?.close();
     this.lobbyHost = null;
     this.room?.close();

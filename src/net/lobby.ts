@@ -22,6 +22,7 @@ import { addChat } from "../ui/chat.ts";
 import { sharesDeck } from "../ui/deckcopy.ts";
 import { dropWaitOf } from "../ui/dropseat.ts";
 import { DevServerSink, GameLog } from "../ui/gamelog.ts";
+import { newGameId } from "../ui/history.ts";
 import type { SeatConfig, TableConfig } from "../ui/newgame.ts";
 import { buildTable, deckLabel, MAX_SEATS, seatDeckHash } from "../ui/newgame.ts";
 import { LOST_SENTENCE } from "../ui/connection.ts";
@@ -482,6 +483,7 @@ export class LobbyHost {
 
     const transport = new LocalTransport({
       setup: build.setup,
+      gameId: newGameId(),
       log: new GameLog(new DevServerSink(), build.setup),
       // The HOST computes the result: it is the only side that sees the
       // game end, since a peer is simply told the final state. What is

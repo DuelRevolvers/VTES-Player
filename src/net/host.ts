@@ -1370,6 +1370,11 @@ export class HostSession {
     });
   }
 
+  private gameIdField(): { gameId?: string } {
+    const gameId = this.transport.gameId();
+    return gameId === null ? {} : { gameId };
+  }
+
   private dropsField(): { drops?: WireDrop[] } {
     return this.drops.size > 0 ? { drops: this.wireDrops() } : {};
   }
@@ -1410,6 +1415,7 @@ export class HostSession {
       ...(this.drawAsksFor(seat) ? { mayOfferDraw: true as const } : {}),
       ...this.concedeField(seat),
       ...(this.hints ? { hints: true as const } : {}),
+      ...this.gameIdField(),
     });
   }
 

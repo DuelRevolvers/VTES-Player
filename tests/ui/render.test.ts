@@ -937,6 +937,20 @@ describe("the end-of-game prompt", () => {
     expect(html).toContain("Alice wins");
   });
 
+  it("says what the play stats counted, and nothing when the game doesn't count", () => {
+    const html = screen({
+      finished: { ...finished, playStats: { lead: "Counted in your play stats:", text: "a win with <b>X</b>." } },
+    });
+    expect(html).toContain("<b>Counted in your play stats:</b> a win with &lt;b&gt;X&lt;/b&gt;.");
+    expect(html).toContain("Add this game to your leaderboard too?");
+    for (const without of [finished, { ...finished, playStats: null }]) {
+      const plain = screen({ finished: without });
+      expect(plain).not.toContain("play stats");
+      expect(plain).toContain("Add this game to your leaderboard?");
+      expect(plain).toContain('id="over-save"');
+    }
+  });
+
   it("says A DRAW rather than naming nobody as the winner", () => {
     // The turn cap is an engine safeguard, not a rule, and it produces a
     // real draw — which must not render as "  wins".

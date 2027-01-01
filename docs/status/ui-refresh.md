@@ -54,5 +54,5 @@ The owner approves a mockup before each part is coded, and sees each part before
 - **Cards that don't move** (mockup approved 2026-12-31). Built, in `src/ui/places.ts` and `src/ui/playfields.ts` (`docs/still-table-design.md`):
   - Measured in a browser on a normal and a crowded five-player table, at every card size, at 1366 × 768 and 1920 × 1080: locking, bleeding, counters, badges, equipping, unlocking, and planning transfers moved no other card.
   - Also checked there: card menus in a scrolled playfield, dragging, the tutorial, **Undo action**, and all four looks. **Not tested in a browser:** merged vampires, replays, and multiplayer.
-- **Next** (plan approved 2026-12-31, in this order; each needs a mockup first unless it says otherwise):
-  1. Play stats for the profile: games, wins, losses, draws, and each deck's record. The profile has no id, so results follow the name today.
+- **Play stats in the profile** (mockup approved 2026-12-31). Built, in `src/ui/playstats.ts` (`docs/play-stats-design.md`):
+  - Checked in a browser: the panel at 1024 × 700, 1366 × 768, and 1920 × 1080 and in all four looks, sorting, the leave question, the end screen, loading a finished save again, a closed tab, the tutorial, and deleting the profile. **Not tested in a browser:** tournament games and multiplayer.

@@ -19,6 +19,7 @@ import {
   type BackupView,
   type HelpView,
 } from "../../src/ui/menuview.ts";
+import { DEFAULT_SORT } from "../../src/ui/playstats.ts";
 import { CREDITS } from "../../src/ui/rules.ts";
 import { loadSettings } from "../../src/ui/settings.ts";
 
@@ -33,7 +34,14 @@ function section(from: string, to: string): string {
   return shell.slice(start, end);
 }
 
-const profile = profileScreenMarkup({ name: "Alice", avatar: null, color: "#ffffff", problem: "", cards: { kind: "krcg" } });
+const profile = profileScreenMarkup({
+  name: "Alice",
+  avatar: null,
+  color: "#ffffff",
+  problem: "",
+  cards: { kind: "krcg" },
+  play: { stats: { games: [], leaderboardAdded: true }, sort: DEFAULT_SORT, all: false },
+});
 const bots = botsScreenMarkup({ names: [], styles: [], levels: [], explain: true, problem: "" });
 const controls = controlsScreenMarkup(DEFAULT_KEYBINDS, null, false);
 
@@ -78,8 +86,9 @@ describe("Delete profile", () => {
   });
 
   it("says what goes and what stays, which is what clearProfile does", () => {
-    expect(DELETE_PROFILE_ASK.body).toContain("name, picture, and chat name color");
-    expect(DELETE_PROFILE_ASK.body).toContain("saved decks, saved games, results, settings, and card folder stay");
+    expect(DELETE_PROFILE_ASK.body).toContain("name, picture, chat name color, and play stats");
+    expect(DELETE_PROFILE_ASK.body).toContain("saved decks, saved games, leaderboard, settings, and card folder stay");
+    expect(profile).toContain("Your play stats go too. Decks and saves stay");
     expect(DELETE_PROFILE_ASK.danger).toBe(true);
     const source = readFileSync(join(import.meta.dirname, "..", "..", "src", "ui", "profile.ts"), "utf8");
     const clear = source.slice(source.indexOf("export function clearProfile"));

@@ -220,6 +220,7 @@ import {
   TIME_UP,
   TITLE_VOTES,
   gameWinner,
+  mostVictoryPoints,
   burnedAtCombatEnd,
   dodgesOnly,
   isHandStrike,
@@ -4286,7 +4287,7 @@ export class VtesEngine implements EngineOps {
     for (const s of this.state.seats) {
       if (!s.ousted && s.pool > 0) this.gainVictoryPoint(s.id, true);
     }
-    this.endGame(gameWinner(this.state.seats));
+    this.endGame();
   }
 
   /**
@@ -4315,7 +4316,7 @@ export class VtesEngine implements EngineOps {
     }
     this.gainVictoryPoint(winner);
     this.beingOusted = [];
-    this.endGame(winner);
+    this.endGame();
   }
 
   /** The seats leaving in the oust being processed — "until you are BEING
@@ -4900,12 +4901,12 @@ export class VtesEngine implements EngineOps {
     }
     const standing = standingSeats(this.state);
     if (standing.length <= 1 && this.state.frames.length > 0) {
-      const winner = standing[0]?.id ?? null;
-      if (winner !== null) {
+      const last = standing[0]?.id;
+      if (last !== undefined) {
         // "…and for being the last Methuselah in the game" (p. 44).
-        this.gainVictoryPoint(winner);
+        this.gainVictoryPoint(last);
       }
-      this.endGame(winner);
+      this.endGame();
       changed = true;
     }
     return changed;
@@ -4964,15 +4965,18 @@ export class VtesEngine implements EngineOps {
   }
 
   /** The game is over: "at the end of the game" cards answer (Gambit
-   *  Accepted), then it ends — whichever way it ended. */
-  private endGame(winner: SeatId | null): void {
+   *  Accepted), then it ends — whichever way it ended. `capped`: by the
+   *  turn cap, which is no rule, so an ordinary game has no winner. */
+  private endGame(capped = false): void {
     for (const { entry, owner } of this.activeEntries()) {
       this.registry[entry.card.name]?.onGameEnd?.(entry, owner, this);
     }
-    // Under tournament scoring the winner is the game win (VEKN 3.7.1),
-    // however the game ended: the last seat standing with fewer than 2 VP,
-    // or tied, has none. Read after the cards above, which can move VPs.
-    if (this.state.tournament) winner = gameWinner(this.state.seats);
+    // The most victory points wins, which needn't be the last Methuselah
+    // left (p. 37). Under tournament scoring the winner is the game win
+    // (VEKN 3.7.1), however the game ended. Read after the cards above,
+    // which can move VPs.
+    const { seats, tournament } = this.state;
+    const winner = tournament ? gameWinner(seats) : capped ? null : mostVictoryPoints(seats);
     this.emit({ type: "GameEnded", winner });
     this.state.frames.length = 0;
   }
@@ -5022,7 +5026,7 @@ export class VtesEngine implements EngineOps {
     const turnNumber = tf.turnNumber + 1;
     if (this.state.maxTurns !== null && turnNumber > this.state.maxTurns) {
       // Engine safeguard, not a game rule: stop with no winner.
-      this.endGame(null);
+      this.endGame(true);
       return;
     }
     // Pulse of the Canaille's look ends with this frame: the cards drawn

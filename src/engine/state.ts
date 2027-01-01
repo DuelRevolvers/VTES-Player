@@ -7908,8 +7908,16 @@ export function handPlayBuiltOn(state: GameState): boolean {
  * is the winner, whatever ended the game.
  */
 export function gameWinner(seats: readonly SeatState[]): SeatId | null {
+  return Math.max(...seats.map((s) => s.victoryPoints)) < 2 ? null : mostVictoryPoints(seats);
+}
+
+/**
+ * The winner of an ordinary game: "the Methuselah with the most victory
+ * points, even if they have been ousted. In the case of a tie there is no
+ * winner of the game" (p. 37).
+ */
+export function mostVictoryPoints(seats: readonly SeatState[]): SeatId | null {
   const best = Math.max(...seats.map((s) => s.victoryPoints));
-  if (best < 2) return null;
   const top = seats.filter((s) => s.victoryPoints === best);
   return top.length === 1 ? top[0]!.id : null;
 }

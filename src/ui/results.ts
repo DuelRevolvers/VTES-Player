@@ -55,9 +55,9 @@ export interface GameResult {
  * Turn a FINISHED game into a result row, or null if it is not over.
  *
  * Reads `GameEnded` rather than inferring an ending from the board: the
- * engine emits it at both endings it has — the last Methuselah standing,
- * and the turn cap, which is a safeguard rather than a rule and correctly
- * produces a draw.
+ * engine emits it at both endings it has: one Methuselah left, where the
+ * most victory points wins and a tie is a draw (p. 37), and the turn cap,
+ * which is a safeguard rather than a rule and always a draw.
  */
 export function resultFrom(
   state: GameState,

@@ -82,6 +82,7 @@ import { refusalText, versionRefusalText } from "./refusal.ts";
 import { versionOf, type Refusal } from "../engine/refusals.ts";
 import { judgeDataNow, judgeMarkup, type HelpTab } from "./judge.ts";
 import { groupByOwner, optionTargets, tableCardName, tableOwner } from "./pointers.ts";
+import type { StatsLine } from "./playstats.ts";
 import type { SeatStats } from "./stats.ts";
 import { lengthText } from "./stats.ts";
 import type { DrawView, TimeLeft, TournamentEnding } from "./tournament.ts";
@@ -4360,11 +4361,14 @@ export interface FinishedView {
   playedMs: number;
   /** The seats whose deck this client may copy to My decks (§9.3). */
   copyable: string[];
+  /** What your play stats hold for this game (docs/play-stats-design.md §1),
+   *  or null when it doesn't count. */
+  playStats?: StatsLine | null;
   /**
    * Under tournament scoring (§9.4.6): whether time ran out or a draw was
    * agreed, and each seat's tournament points at a four- or five-player
    * table (null at any other size). Absent on every other game, whose
-   * `winner` is the last seat standing; here it is the game win.
+   * `winner` has the most victory points (p. 37); here it is the game win.
    */
   tournament?: { ending: TournamentEnding; points: Record<string, number> | null; concededTo?: string };
 }
@@ -4409,7 +4413,8 @@ function gameOverDialog(input: RenderInput): string {
   const copyable = new Set(f.copyable);
   const points = f.tournament?.points ?? null;
   // Under tournament scoring the winner is the game win (VEKN 3.7.1), and
-  // a game can end with none; otherwise no winner is the engine's cap.
+  // a game can end with none; otherwise no winner is a tie (p. 37) or the
+  // engine's cap.
   const ending =
     f.tournament?.ending === "time"
       ? "Time ran out. "
@@ -4481,10 +4486,10 @@ function gameOverDialog(input: RenderInput): string {
         <div class="row overshare">
           <button id="over-image" title="Download this result as a 1200 × 630 picture, to share">Save image</button>
         </div>
+        ${f.playStats ? `<p class="overcounted"><b>${esc(f.playStats.lead)}</b> ${esc(f.playStats.text)}</p>` : ""}
         <p class="note">
-          Add this game to your leaderboard? It is kept
-          <b>in this browser only</b> — there is no server to share it
-          with. Either way, this takes you back to the main menu.
+          Add this game to your leaderboard${f.playStats ? " too" : ""}? It is kept
+          <b>in this browser only</b>. Either way, this takes you back to the main menu.
         </p>
         <div class="row">
           <button id="over-save" class="primary">Save to my leaderboard</button>

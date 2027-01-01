@@ -124,6 +124,24 @@ describe("Ousting at the same time (p. 46) — the defect the wave found", () =>
     expect(state.eventLog.some((ev) => ev.type === "GameEnded" && ev.winner === "Bob")).toBe(true);
   });
 
+  it("the most victory points wins, even for an ousted Methuselah, and a tie has no winner (p. 37)", () => {
+    // The same double oust: Carol gets 1 and Bob gets 2, and Bob is the last
+    // one left. Only what Carol had before differs.
+    const winnerWhen = (carolHad: number): string | null | undefined => {
+      const state = threeSeatGame();
+      seat(state, "Alice").pool = 0;
+      seat(state, "Carol").pool = 0;
+      seat(state, "Carol").victoryPoints = carolHad;
+      at(state, "Bob", "minion").decision();
+      expect(seat(state, "Bob").ousted).toBe(false);
+      const end = state.eventLog.find((ev) => ev.type === "GameEnded");
+      return end?.type === "GameEnded" ? end.winner : undefined;
+    };
+    expect(winnerWhen(0)).toBe("Bob");
+    expect(winnerWhen(1)).toBeNull();
+    expect(winnerWhen(2)).toBe("Carol");
+  });
+
   it("each victim's point goes to its predator BEFORE the ring closes up", () => {
     // Bob and Carol out on Alice's turn: Bob's predator is Alice, Carol's is
     // Bob. One at a time, Alice scored both and Bob nothing.

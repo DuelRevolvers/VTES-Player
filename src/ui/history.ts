@@ -79,6 +79,34 @@ export interface SavedGame {
    * state: when time was CALLED is in `commands`. Absent with no limit.
    */
   timeUsedMs?: number;
+  /**
+   * Which game this is, so the play stats count it once however many times
+   * it is saved and loaded (docs/play-stats-design.md §3). Not replay state.
+   * Absent in an older save: `gameIdOf` works one out.
+   */
+  gameId?: string;
+}
+
+/** Is this a game's id? It can come from a file or from another player. */
+export const isGameId = (v: unknown): v is string => typeof v === "string" && v.length > 0 && v.length <= 64;
+
+/** A random id for a new game. `randomUUID` needs HTTPS or localhost, so this
+ *  doesn't use it. */
+export function newGameId(): string {
+  return [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** A save's id, or the one worked out from its setup when it has none. Every
+ *  save of one game has the same setup, so they all get the same id. */
+export function gameIdOf(save: SavedGame): string {
+  if (save.gameId !== undefined) return save.gameId;
+  const text = JSON.stringify(save.setup);
+  const hash = (start: number): string => {
+    let h = start;
+    for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
+    return (h >>> 0).toString(16).padStart(8, "0");
+  };
+  return `old-${hash(0x811c9dc5)}${hash(text.length)}`;
 }
 
 /** Built once: each undo builds an engine, and the by-hand versions are
@@ -265,6 +293,7 @@ export function isSavedGame(value: unknown): value is SavedGame {
   if (s.timeUsedMs !== undefined) {
     if (typeof s.timeUsedMs !== "number" || !Number.isFinite(s.timeUsedMs) || s.timeUsedMs < 0) return false;
   }
+  if (s.gameId !== undefined && !isGameId(s.gameId)) return false;
   return true;
 }
 

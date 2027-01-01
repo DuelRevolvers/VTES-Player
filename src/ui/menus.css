@@ -31,6 +31,33 @@
 .moved4 p { flex: 1; margin: 0; }
 .moved4 p b { display: block; font-size: 14px; line-height: 19px; font-weight: 600; }
 .moved4 p small { font-size: 12.5px; color: var(--ink-soft); }
+/* Profile: the play stats beside the other panels. The last row takes the
+   extra height, so a long deck list doesn't push those panels apart. */
+.prof4 { grid-template-columns: minmax(0, 492fr) minmax(0, 612fr); grid-template-rows: auto 1fr; }
+.prof4:has(> .err4) { grid-template-rows: auto auto 1fr; }
+.prof4 > * { grid-column: 1; }
+.prof4 > .ps4 { grid-column: 2; grid-row: span 2; }
+.pstiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.pstiles > div { padding: 10px 12px; background: var(--panel2); border-radius: 6px; }
+.pstiles b { display: block; font-size: 26px; line-height: 32px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+.pstiles span { font-size: 13px; color: var(--ink-soft); white-space: nowrap; }
+.pstiles > div:last-child b { color: var(--heading-gold); }
+.ps4 .pstiles + .t4 { margin-top: 10px; }
+.shell .ps4 h3 { margin: 18px 0 4px; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--heading-gold); }
+.ps4 table { width: 100%; table-layout: fixed; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.ps4 :is(th, td) { padding: 7px 0; text-align: right; font-size: 14px; line-height: 20px; color: var(--ink); border-bottom: 1px solid var(--rule-faint); }
+.ps4 tbody tr:last-child > * { border-bottom: 0; }
+.ps4 tbody th { padding-right: 10px; text-align: left; font-weight: 400; overflow-wrap: anywhere; }
+.ps4 tbody td:last-child { font-weight: 600; }
+.ps4 thead th { width: 12%; padding: 0; border-bottom-color: var(--line-strong); }
+.ps4 thead th:first-child { width: 38%; }
+.ps4 thead th:last-child { width: 14%; }
+.shell.g4 .fbody .ps4 button.linkish { width: 100%; min-height: 34px; padding: 0; text-align: right; text-decoration: none; background: none; border: 0; font-size: 12.5px; font-weight: 600; color: var(--ink-soft); }
+.shell.g4 .fbody .ps4 th:first-child button.linkish { text-align: left; }
+.shell.g4 .fbody .ps4 :is(button.linkish:hover, [aria-sort$="ending"] button.linkish) { color: var(--ink); }
+.psnone { padding: 34px 40px 38px; text-align: center; }
+.psnone > b { font-size: 18px; line-height: 26px; font-weight: 600; }
+.psnone p { margin: 6px 0 0; font-size: 14px; line-height: 21px; color: var(--ink-soft); }
 .big4 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .shell.g4 .fbody .big4 button { display: flex; flex-direction: column; justify-content: flex-start; min-height: 74px; padding: 10px 13px; text-align: left; white-space: normal; background: var(--tile); color: var(--option-ink); border-color: var(--tile-line); border-radius: 6px; }
 .shell.g4 .fbody .big4 button:hover { border-color: var(--gold); }
@@ -148,6 +175,9 @@
 /* --- window sizes --- */
 @media (max-width: 1100px) {
   .two4 { gap: 12px; }
+  /* One column, with the play stats right under the profile. */
+  .prof4, .prof4:has(> .err4) { grid-template: none / minmax(0, 1fr); }
+  .prof4 > .ps4 { grid-column: 1; grid-row: auto; }
   .g4 .lscroll .kcol h3 { margin: 11px 0 6px; }
   .g4 .lscroll .kcol h3:first-child { margin-top: 0; }
   .fbody.lib.board4 { grid-template-columns: 300px minmax(0, 1fr); }

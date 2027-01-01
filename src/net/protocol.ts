@@ -416,6 +416,10 @@ export interface SyncMsg {
    *  (docs/meialua-ideas-design.md §7.3). Absent means no, as from an
    *  older host. */
   hints?: true;
+  /** The game's id, for the guest's own play stats, so that leaving and
+   *  rejoining is one game (docs/play-stats-design.md §3). Absent from an
+   *  older host, and an older guest ignores it. */
+  gameId?: string;
 }
 
 /** An open draw offer, as `SyncMsg.draw` carries it. */

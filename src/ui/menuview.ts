@@ -19,6 +19,16 @@ import {
 import { KEY_LABELS, MISCLICK_NOTE, keyButton, type KeyAction } from "./keybinds.ts";
 import { barMarkup, capital } from "./lobbyview.ts";
 import { COLOR_HELP, LOOKS, colorRows, fontNote, fontOptions, lookTiles, resetAllButton, type LookSettings } from "./looks.ts";
+import {
+  deckRows,
+  rateText,
+  sortRows,
+  totals,
+  unfinishedLine,
+  type DeckSort,
+  type DeckSortKey,
+  type PlayStats,
+} from "./playstats.ts";
 import { MAX_NAME_LENGTH } from "./profile.ts";
 import { playedOn, type GameResult, type Standing } from "./results.ts";
 import { CREDITS, RULES_INTRO, RULE_SECTIONS, highlight, searchRules, type RuleSection } from "./rules.ts";
@@ -110,6 +120,8 @@ export interface ProfileView {
   /** Why the last Save, picture, or folder didn't work, or "". */
   problem: string;
   cards: CardSource;
+  /** The play stats, and how the deck table shows them. */
+  play: { stats: PlayStats; sort: DeckSort; all: boolean };
 }
 
 function cardPanel(db: CardSource): string {
@@ -140,10 +152,63 @@ function cardPanel(db: CardSource): string {
 const moved = (id: string, what: string, where: string): string =>
   `<div><p><b>${what}</b><small>${where}</small></p><button id="${id}">Open it</button></div>`;
 
+/** How many decks the play stats list before "Show all". */
+const FEW_DECKS = 6;
+
+const DECK_COLUMNS: Array<[DeckSortKey, string]> = [
+  ["deck", "Deck"],
+  ["games", "Games"],
+  ["wins", "Wins"],
+  ["losses", "Losses"],
+  ["draws", "Draws"],
+  ["rate", "Win rate"],
+];
+
+/** Settings → Profile's right side (docs/play-stats-design.md §1). */
+export function playStatsPanel(v: ProfileView["play"]): string {
+  const all = totals(v.stats);
+  const left = unfinishedLine(all.unfinished, all.games > 0);
+  const unfinished = left ? `<p class="t4"><b>${left.lead}</b> ${left.text}</p>` : "";
+  const panel = (body: string): string =>
+    `<section class="fpanel ps4"><h2>Your play stats</h2>${body}
+        <p class="t4 line4">Every game you finish on this device counts, with bots or people. The tutorial doesn't.</p></section>`;
+  if (all.games === 0) {
+    return panel(
+      `<div class="psnone"><b>No finished games yet</b><p>Your results and each deck's record show here after you finish a game.</p>${unfinished}</div>`,
+    );
+  }
+  const tile = (n: number | string, label: string): string => `<div><b>${n}</b><span>${label}</span></div>`;
+  const heads = DECK_COLUMNS.map(([key, label]) => {
+    const on = key === v.sort.key;
+    const mark = on ? `<span aria-hidden="true">${v.sort.down ? "▾" : "▴"}</span>` : "";
+    const order = on ? (v.sort.down ? "descending" : "ascending") : "none";
+    // The mark is on the inside, so the words stay lined up with the numbers.
+    const text = key === "deck" ? `${label} ${mark}` : `${mark} ${label}`;
+    return `<th scope="col" aria-sort="${order}"><button type="button" id="ps-by-${key}" class="linkish" data-decksort="${key}">${text.trim()}</button></th>`;
+  }).join("");
+  const rows = sortRows(deckRows(v.stats), v.sort);
+  const shown = (v.all ? rows : rows.slice(0, FEW_DECKS))
+    .map(
+      (r) =>
+        `<tr><th scope="row">${esc(r.deck)}</th><td>${r.games}</td><td>${r.wins}</td><td>${r.losses}</td><td>${r.draws}</td><td>${rateText(r)}</td></tr>`,
+    )
+    .join("");
+  const more =
+    rows.length > FEW_DECKS
+      ? `<div class="btns4"><button type="button" id="ps-all" aria-expanded="${v.all}">${
+          v.all ? `Show ${FEW_DECKS} decks` : `Show all ${rows.length} decks`
+        }</button></div>`
+      : "";
+  return panel(`<div class="pstiles">${tile(all.games, "Games")}${tile(all.wins, "Wins")}${tile(all.losses, "Losses")}${tile(all.draws, "Draws")}${tile(rateText(all), "Win rate")}</div>
+        ${unfinished}
+        <h3>Your decks</h3>
+        <table><thead><tr>${heads}</tr></thead><tbody>${shown}</tbody></table>${more}`);
+}
+
 export function profileScreenMarkup(v: ProfileView): string {
   const face = v.avatar ? `<img src="${esc(v.avatar)}" alt="" />` : esc((v.name.trim()[0] ?? "?").toUpperCase());
   return `${settingsHead("profile")}
-    <main class="fbody"><div class="two4">${problemBox(v.problem)}
+    <main class="fbody"><div class="two4 prof4">${problemBox(v.problem)}
       <section class="fpanel"><h2>Your profile</h2>
         <label class="field"><span>Name</span><input id="pname" type="text" maxlength="${MAX_NAME_LENGTH}" value="${esc(v.name)}" placeholder="Methuselah" />
           <small>How other players see you at a table. It needs to be unique in a room, not in the world.</small></label>
@@ -151,6 +216,7 @@ export function profileScreenMarkup(v: ProfileView): string {
           <small>Pictures are shrunk to 128 × 128 before they are stored.</small></div>
         <label class="field"><span>Chat name color</span><span class="pickrow"><input id="pcolor" type="color" value="${esc(v.color)}" /><small>The color your name is written in when you talk at a table.</small></span></label>
         <p class="t4 line4">Your profile lives <b>in this browser only</b>. There is no account and no server.</p></section>
+      ${playStatsPanel(v.play)}
       <div class="stack4">${cardPanel(v.cards)}
         <section class="fpanel moved4"><h2>Looking for something else?</h2>
           ${moved("p-decks", "Saved decks and the deck importer", "In the Library")}
@@ -158,17 +224,17 @@ export function profileScreenMarkup(v: ProfileView): string {
     </div></main>
     ${barMarkup(
       { who: "Settings", q: "Your profile", why: "Save keeps your changes and goes back to the main menu.", yours: false },
-      cell("pclear", "Delete profile", "Your decks and saved games stay", " del"),
+      cell("pclear", "Delete profile", "Your play stats go too. Decks and saves stay", " del"),
       go("psave", "Save"),
     )}`;
 }
 
-/** Asked before a profile is deleted. `clearProfile` removes the profile and nothing else. */
+/** Asked before a profile is deleted. `clearProfile` and `clearPlayStats` remove these and nothing else. */
 export const DELETE_PROFILE_ASK = {
   title: "Delete your profile?",
   body:
-    "This deletes your name, picture, and chat name color from this browser. " +
-    "Your saved decks, saved games, results, settings, and card folder stay.\n\nThis cannot be undone.",
+    "This deletes your name, picture, chat name color, and play stats from this browser. " +
+    "Your saved decks, saved games, leaderboard, settings, and card folder stay.\n\nThis cannot be undone.",
   ok: "Delete",
   danger: true,
 };

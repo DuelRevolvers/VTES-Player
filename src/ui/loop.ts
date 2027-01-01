@@ -55,6 +55,7 @@ import {
 } from "./motion.ts";
 import { askConfirm, askText, tell } from "./dialog.ts";
 import { DEFAULT_CHAT_COLOR } from "./profile.ts";
+import type { StatsLine } from "./playstats.ts";
 import type { FinishedView, ModerationView, SeatFace } from "./render.ts";
 import { DEFAULT_EMOJI_CATEGORY } from "./render.ts";
 import { wireHelpTabs, zoomRulingsLine, type JudgeState } from "./judge.ts";
@@ -263,6 +264,16 @@ export interface TableIdentity {
    * where there is nowhere to go and nothing to record.
    */
   onFinished?: (save: boolean) => void;
+  /** Your play stats for this game (docs/play-stats-design.md). Both lines
+   *  are null when it doesn't count. Absent for a replay. */
+  playStats?: {
+    /** The end screen's line, or null for none. */
+    ending(): StatsLine | null;
+    /** What "Leave this game?" says about them, or null for nothing. */
+    leaving(): string | null;
+    /** This save is about to take the table's place. */
+    loading(save: SavedGame): void;
+  };
   /**
    * The decks this client may copy to My decks, by seat (§9.3). The
    * shell decides who may see what; the end screen only draws a button
@@ -730,6 +741,7 @@ export class DebugApp {
       turns: turnsPlayed(state.eventLog),
       playedMs: this.clock.ms(),
       copyable: Object.keys(this.table.decksToCopy?.() ?? {}),
+      playStats: this.table.playStats?.ending() ?? null,
       ...(state.tournament ? { tournament: tournamentEnding(state) } : {}),
     };
   }
@@ -2723,6 +2735,7 @@ export class DebugApp {
         // Another game, so no gaps are left over from this one.
         this.places.clear();
         this.playfieldTops.clear();
+        this.table.playStats?.loading(save);
         try {
           void history.load(save);
           // A different game, so its own clock (§9.2).
@@ -2902,14 +2915,16 @@ export class DebugApp {
       // now frighten a player out of a door that is safe to use.
       const kept = this.table.autosave === true && this.transport.history !== null;
       const rewindable = this.transport.history !== null;
+      const cost = kept
+        ? "It is kept under Load a game on the main menu — you can pick " +
+          "it up from the start of this turn."
+        : rewindable
+          ? "Anything since your last save is lost."
+          : "This game will not be kept.";
+      const stats = this.table.playStats?.leaving();
       const sure = await askConfirm({
         title: "Leave this game?",
-        body: kept
-          ? "It is kept under Load a game on the main menu — you can pick " +
-            "it up from the start of this turn."
-          : rewindable
-            ? "Anything since your last save is lost."
-            : "This game will not be kept.",
+        body: stats ? `${cost}\n\n${stats}` : cost,
         ok: "Leave",
       });
       if (!sure) return;
