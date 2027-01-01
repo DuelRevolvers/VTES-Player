@@ -27,10 +27,11 @@ import {
   reasonFor,
   type Factor,
 } from "../../src/ai/reasons.ts";
-import { preyOf } from "../../src/ai/seats.ts";
+import { predatorOf, preyOf } from "../../src/ai/seats.ts";
 import { buildHandlerRegistry } from "../../src/cards/effects/cards.ts";
 import type { Agent, PlayerView } from "../../src/engine/agent.ts";
-import { PassAgent, viewFor } from "../../src/engine/agent.ts";
+import { PassAgent, redactFor, viewFor } from "../../src/engine/agent.ts";
+import { predatorBleedsAt } from "../../src/engine/derived.ts";
 import { VtesEngine } from "../../src/engine/engine.ts";
 import type { DecisionPoint, LegalOption } from "../../src/engine/options.ts";
 import { newCycle, resolvePerSeat } from "../../src/engine/state.ts";
@@ -483,10 +484,18 @@ describe("over whole games", () => {
 
   it("`publicOf` is exactly the spectator's view", () => {
     let compared = 0;
+    let listed = 0;
     for (const t of TABLES) {
       let n = 0;
-      play(t.decks, 4, ({ state, view }) => {
+      play(t.decks, 4, ({ state, dp, view }) => {
         if (n++ % 25 !== 0) return;
+        // The bleeds this seat's predator could make are listed for this seat
+        // alone, and anybody could work them out.
+        if (view.predatorBleeds) {
+          const seen = redactFor(state, "\u0000nobody");
+          expect(view.predatorBleeds).toEqual(predatorBleedsAt(seen, dp.seat));
+          listed += 1;
+        }
         const mine = structuredClone(publicOf(view)) as unknown as Record<string, unknown>;
         const theirs = structuredClone(spectator(state)) as unknown as Record<string, unknown>;
         // Which seat is looking, and what follows from only that: whose
@@ -494,6 +503,7 @@ describe("over whole games", () => {
         // combat is "yours". All three are face-up facts.
         for (const v of [mine, theirs]) {
           delete v["you"];
+          delete v["predatorBleeds"];
           delete (v["action"] as Record<string, unknown> | undefined)?.["intercept"];
           delete (v["combat"] as Record<string, unknown> | undefined)?.["side"];
           delete (v["combat"] as Record<string, unknown> | undefined)?.["opponent"];
@@ -503,6 +513,7 @@ describe("over whole games", () => {
       });
     }
     expect(compared).toBeGreaterThan(50);
+    expect(listed).toBeGreaterThan(10);
   });
 
   it("every reason is true, and names only what every seat can see", () => {
@@ -513,11 +524,18 @@ describe("over whole games", () => {
           const reason = agent.explain();
           if (reason === null) return;
           // Never for these, whatever the scores.
-          expect(["takeAction", "declareBlock", "castVote", "chooseTerms"]).toContain(chosen.kind);
+          expect(["takeAction", "declareBlock", "castVote", "chooseTerms", "endMinionPhase"]).toContain(chosen.kind);
           // FACTS READ OFF THE SPECTATOR'S VIEW, never the bot's.
           const table = spectator(state);
           const pool = (seat: string): number => table.seats.find((s) => s.id === seat)!.pool;
-          if (chosen.kind === "takeAction") {
+          if (chosen.kind === "endMinionPhase") {
+            const m = /^Keeps a blocker back: (.+), its predator, could take (.+)'s last pool\.$/.exec(reason)!;
+            expect(m, reason).not.toBeNull();
+            expect(m[1]).toBe(predatorOf(table, dp.seat));
+            expect(m[2]).toBe(dp.seat);
+            const bleeds = predatorBleedsAt(redactFor(state, "\u0000nobody"), dp.seat);
+            expect(bleeds.reduce((n, b) => n + b.amount, 0)).toBeGreaterThanOrEqual(pool(dp.seat));
+          } else if (chosen.kind === "takeAction") {
             const m = /^Bleeds (.+), its prey, for (\d+)(: enough to take their last pool)?\.$/.exec(reason)!;
             expect(m, reason).not.toBeNull();
             expect(m[1]).toBe(preyOf(table, dp.seat));
@@ -559,7 +577,7 @@ describe("over whole games", () => {
       }
     }
     // Not vacuous: each kind of choice was explained by some game.
-    expect([...seen].sort()).toEqual(["Bleeds", "Sets", "Tries", "Votes"]);
+    expect([...seen].sort()).toEqual(["Bleeds", "Keeps", "Sets", "Tries", "Votes"]);
   });
 
   /** The same table with every hidden card changed: hands and libraries

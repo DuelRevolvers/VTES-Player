@@ -271,7 +271,8 @@ describe("skipping the script while a bot's move is on the timer", () => {
 
   it("draws the decision the game has moved on to, not the bot's old one", async () => {
     const landedOn = new Set<string | undefined>();
-    for (let nth = 1; nth <= 12; nth++) {
+    // The bots' first round: the 13th pause is Bot 2's last before your turn.
+    for (let nth = 1; nth <= 13; nth++) {
       const { t, r } = await atPause(nth);
       const old = t.decision()!;
       expect(TUTORIAL_BOTS, `pause ${nth}`).toContain(old.seat);

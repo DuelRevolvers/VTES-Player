@@ -23,12 +23,15 @@
  *
  * A bot that looks ahead has a second kind of reason: what the move gained
  * on the table it led to. `lookaheadReasonFor` holds it to both promises.
+ * `guardReasonFor` does the same for a minion phase that ended early to keep
+ * a blocker back.
  */
 
 import type { PlayerView } from "../engine/agent.ts";
 import type { DecisionPoint, LegalOption } from "../engine/options.ts";
 import type { PermanentInPlay, SeatId } from "../engine/state.ts";
-import { relationTo } from "./seats.ts";
+import { breaksGuard } from "./guard.ts";
+import { predatorOf, relationTo } from "./seats.ts";
 
 /** How far ahead the choice must be, as a share of the larger score. */
 export const REASON_MARGIN = 0.25;
@@ -322,6 +325,46 @@ export function lookaheadReasonFor(
   for (const [factor, w] of gained) parts.push({ factor, worth: w });
   const factor = decidingFactor(parts);
   return factor ? sentence(factor, pick, seen) : null;
+}
+
+/**
+ * The reason for ending the minion phase to keep a blocker back, or null
+ * when that isn't why (docs/ai-keep-blocker-design.md §6).
+ *
+ * It's why when a basic action that the guard refuses beats ending the phase
+ * by the bot's own formula: `ordinary`, the policy's score without the guard,
+ * plus `look` for a bot that looks ahead, which must play on a copy that
+ * shows only public facts. An action card, or an action that a card in play
+ * grants, is never the refused action here, so a bot that holds back only a
+ * card says nothing: a line would tell the table what is in its hand.
+ */
+export function guardReasonFor(
+  chosen: LegalOption,
+  dp: DecisionPoint,
+  options: LegalOption[],
+  view: PlayerView,
+  ordinary: (o: LegalOption, dp: DecisionPoint, view: PlayerView) => number,
+  look: (o: LegalOption) => number | null = () => 0,
+): string | null {
+  if (chosen.kind !== "endMinionPhase" || view.predatorBleeds === undefined) return null;
+  const field = publicOptions(options);
+  const seen = publicOf(view);
+  const asked: DecisionPoint = { seq: dp.seq, seat: dp.seat, window: dp.window, options: field };
+  const refused = field
+    .filter((o) => breaksGuard(o, asked, seen))
+    .map((o) => ({ o, policy: ordinary(o, asked, seen) }))
+    .sort((a, b) => b.policy - a.policy)
+    .slice(0, RIVAL_ANSWERS);
+  const predator = predatorOf(view, view.you);
+  if (refused.length === 0 || predator === null) return null;
+  const ended = look(chosen);
+  if (ended === null) return null;
+  const end = ordinary(chosen, asked, seen) + ended;
+  const wanted = refused.some(({ o, policy }) => {
+    const after = look(o);
+    return after !== null && policy + after > end;
+  });
+  return wanted ? `Keeps a blocker back: ${who(view, predator)}, could take ${view.you}'s last pool.` : null;
 }
 
 /** Is this part of a position's worth what the fact is about? */

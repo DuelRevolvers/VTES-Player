@@ -84,7 +84,8 @@ All of these are from 2026-12-24.
 - **Bots in hosted games follow the host's bot settings** (2026-12-23), because the host's browser runs them. A bot that takes over a player's seat is Normal, with the deck's style.
 - **The Hard bot plays on the fitted weights** (approved 2026-12-23). `fitted: 0` in `src/ai/search.ts` turns them off. It's a code switch, not a player setting. The owner reviews any new fit before it ships (§9.4).
 - **Bots price an action card by the action it takes** (approved 2026-12-24): bleed cards first, then votes, then rushes, with a bench after each (`docs/ai-action-prices-design.md`). The Bruiser rushes, and can give up at most 0.13 victory points per seat to do it. Other styles rush only when nothing better is on offer.
-- **Bots keep a blocker back when a bleed could oust them** (approved 2026-12-31). The life-or-death rule is the same for every playstyle and difficulty; below that, styles can differ. The design needs the owner's review before code.
+- **Bots keep a blocker back when a bleed could oust them** (approved 2026-12-31). The rule is the same for every playstyle and difficulty, covers transfers, and is off when only two players are left, because otherwise the endgame can stall. No style gets extra caution for now: it cost strength in trials (`docs/ai-keep-blocker-design.md`).
+- **Bots discard one card from a hand that hasn't changed since their last discard phase** (approved 2026-12-31). Otherwise a dead hand stays forever, and games between bots can get stuck.
 - **Bots don't read ash heaps or guess hands,** and permanents keep their price in the policy (2026-12-22, §7).
 
 ## Licenses and permissions

@@ -8,6 +8,7 @@
 import type { DecisionPoint, LegalOption } from "./options.ts";
 import type { ActionKind, CardInstance, CombatStep, GameState, MinionId, MinionState, PermanentInPlay, Range, SeatId, SecretFrame, Strike } from "./state.ts";
 import {
+  blockEligibleSeats,
   blockWouldSucceed,
   entersCombat,
   castsIn,
@@ -16,6 +17,7 @@ import {
   currentStealth,
   handCards,
   openHandsFor,
+  predatorBleedsAt,
   referendumTally,
 } from "./derived.ts";
 import { CALLS, CALLS_ASIDE, HIDDEN_PICK, resolvePerSeat } from "./state.ts";
@@ -29,6 +31,17 @@ export interface PlayerView {
   /** The next referendum that any vampire calls passes automatically
    *  (Charming Lobby). Absent when none is waiting to. */
   nextReferendumAutoPasses?: true;
+  /**
+   * Each of your predator's minions that will be able to bleed you, and for
+   * how much (`predatorBleedsAt`): on their next turn, or on their own turn,
+   * the bleeds still to come. All of it is face up.
+   *
+   * Present only where it can matter, because a view is made for every
+   * decision: in your own minion and influence phases, and during an action
+   * that you may block. Absent says nothing about the threat.
+   * docs/ai-keep-blocker-design.md §6
+   */
+  predatorBleeds?: Array<{ minion: MinionId; amount: number }>;
   seats: Array<{
     id: SeatId;
     pool: number;
@@ -555,6 +568,14 @@ function maskStore(p: PermanentInPlay, mine: boolean): PermanentInPlay {
  *  (p. 33), or a "combat ends", which resolves first (p. 33)? */
 const strikeStops = (s: Strike | null): boolean => s !== null && (s.dodge || s.combatEnds);
 
+/** Is this a moment when `seat` weighs its predator's bleeds? See
+ *  `PlayerView.predatorBleeds`. */
+function weighsBleeds(state: GameState, seat: SeatId): boolean {
+  const top = state.frames[state.frames.length - 1];
+  if (top?.kind === "turn") return top.seat === seat && (top.phase === "minion" || top.phase === "influence");
+  return top?.kind === "action" && top.actingSeat !== seat && blockEligibleSeats(state, top).includes(seat);
+}
+
 /**
  * The Agent-facing projection. Defined in terms of `redactFor` so there is
  * exactly ONE set of masking rules to get right — a second implementation
@@ -693,6 +714,8 @@ export function viewFor(state: GameState, seat: SeatId): PlayerView {
     edge: redacted.edge,
     ...(redacted.nextOustPool !== undefined ? { nextOustPool: redacted.nextOustPool } : {}),
     ...(redacted.nextReferendumAutoPasses ? { nextReferendumAutoPasses: true as const } : {}),
+    // Read off the MASKED copy, so a hidden card can't reach it.
+    ...(weighsBleeds(redacted, seat) ? { predatorBleeds: predatorBleedsAt(redacted, seat) } : {}),
     seats: redacted.seats.map((s) => ({
       id: s.id,
       pool: s.pool,

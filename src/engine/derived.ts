@@ -47,6 +47,7 @@ import {
   PRISCI_BLOCK_VOTES,
   TITLE_BALLOTS,
   TITLE_VOTES,
+  canAct,
   findMinion,
   getSeat,
   isReady,
@@ -3578,6 +3579,66 @@ export function unlockSuppressed(state: GameState, minion: MinionId): boolean {
     }
   }
   return false;
+}
+
+/** The blood a vampire must burn to unlock, summed over every seat's cards
+ *  in play, attached ones too (Whispers of the Nictuku). */
+export function unlockSurchargeFor(state: GameState, m: MinionState): number {
+  if (m.kind !== "vampire") return 0;
+  let n = 0;
+  const add = (p: PermanentInPlay): void => {
+    const s = p.statics.clanUnlockSurcharge;
+    if (s && m.clan === s.clan) n += s.blood;
+  };
+  for (const seat of state.seats) {
+    seat.permanents.forEach(add);
+    for (const x of seat.minions) x.attached.forEach(add);
+  }
+  return n;
+}
+
+/** Will this minion be unlocked after its controller's next unlock phase, as
+ *  the table stands? The unlock sweep's own tests, asked ahead of time. */
+export function willBeUnlocked(state: GameState, m: MinionState): boolean {
+  if (!m.locked) return true;
+  if ((m.counters?.["stun"] ?? 0) > 0 || m.skipNextUnlock === true) return false;
+  if (unlockSuppressed(state, m.id)) return false;
+  // "Burns 1 counter from this card instead of unlocking" (Touch of Oblivion).
+  if (m.attached.some((p) => p.counterSink?.instead === "unlock" && (p.counters ?? 0) > 0)) return false;
+  return unlockSurchargeFor(state, m) <= m.blood;
+}
+
+/**
+ * The predator's minions that will be able to bleed `seat`, and for how much.
+ * During the predator's own turn, up to the end of its minion phase: those
+ * that still can this turn. At any other time: those that can on its next
+ * turn. Face-up facts only. docs/ai-keep-blocker-design.md §6
+ */
+export function predatorBleedsAt(state: GameState, seat: SeatId): Array<{ minion: MinionId; amount: number }> {
+  const predator = predatorOf(state, seat);
+  if (predator === seat) return [];
+  const tf = state.frames[0];
+  const thisTurn =
+    tf?.kind === "turn" && tf.seat === predator && tf.phase !== "influence" && tf.phase !== "discard";
+  // One bleed per minion per turn (p. 20).
+  const canThisTurn = (m: MinionState): boolean =>
+    canAct(m) && !m.bledThisTurn && !mustHunt(m) && canRepeatAction(state, m, "bleed");
+  // A borrowed minion goes home first, unless its loan runs through that turn.
+  // A vampire that must hunt can't bleed instead (p. 21).
+  const canNextTurn = (m: MinionState): boolean =>
+    isReady(m) &&
+    (m.controlRevertsTo === undefined || m.controlRevertsAt === "borrowerNextTurnEnd") &&
+    !mustHunt({ ...m, huntedThisPhase: false }) &&
+    willBeUnlocked(state, m);
+  const able = getSeat(state, predator).minions.filter(thisTurn ? canThisTurn : canNextTurn);
+  if (able.length === 0) return [];
+  const auras = aurasInPlay(state);
+  return able.flatMap((m) => {
+    // A bleed it can't announce, or can't pay for (Minor Boon, Tainted Vitae).
+    if (m.blood < bleedGateBlood(state, m, seat, auras)) return [];
+    const amount = prospectiveBleed(state, m, seat, auras);
+    return amount > 0 ? [{ minion: m.id, amount }] : [];
+  });
 }
 
 /** "Vampires do not get the normal +1 stealth when hunting" (Strained

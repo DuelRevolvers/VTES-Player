@@ -111,6 +111,7 @@ import {
   forcesTitleYield,
   bearerBarsCard,
   unlockSuppressed,
+  unlockSurchargeFor,
   cardRequiresDiscipline,
   defaultHuntStealthRemoved,
   methuselahsInGame,
@@ -4699,7 +4700,7 @@ export class VtesEngine implements EngineOps {
           // an unlocked vampire is not unlocking and pays nothing.
           // docs/transfer-currency-design.md §4
           const surcharge =
-            m.locked && !suppressed && !paidFor ? this.unlockSurchargeFor(m) : 0;
+            m.locked && !suppressed && !paidFor ? unlockSurchargeFor(this.state, m) : 0;
           if (m.locked && !suppressed && !paidFor && surcharge > m.blood) {
             // Cannot pay: it stays locked, and nothing is burned.
           } else if (m.locked && !suppressed && !paidFor) {
@@ -11516,20 +11517,6 @@ export class VtesEngine implements EngineOps {
     this.reconcileHandSizeDown(seat, cardName, cardId);
   }
 
-  /** The blood a vampire must burn to unlock, summed over every seat's
-   *  cards in play — the card is not necessarily in the vampire's
-   *  controller's play area. `allEntries`, because a clause like this one
-   *  is exactly as true of an attached card as of a location. */
-  private unlockSurchargeFor(m: MinionState): number {
-    if (m.kind !== "vampire") return 0;
-    let n = 0;
-    for (const { entry } of this.allEntries()) {
-      const s = entry.statics.clanUnlockSurcharge;
-      if (s && m.clan === s.clan) n += s.blood;
-    }
-    return n;
-  }
-
   /** "Move a card from your hand to the bottom of your library" (Heart of
    *  Nizchetus) — not a discard: no ash heap, no replacement draw. */
   buryInLibrary(seatId: SeatId, cardId: CardInstanceId): void {
@@ -16770,7 +16757,16 @@ export class VtesEngine implements EngineOps {
           ...this.abilityOptionsFor(tf.seat, "turn.master"),
         ]);
       case "minion":
-        return this.dp(tf.seat, "turn.minion", this.minionPhaseOptions(tf));
+        // Said here, once, for every path out of the phase's enumerator.
+        return this.dp(
+          tf.seat,
+          "turn.minion",
+          this.minionPhaseOptions(tf).map((o) =>
+            o.kind === "playCard" && this.registry[o.name]?.isActionCard === true
+              ? { ...o, announces: true as const }
+              : o,
+          ),
+        );
       case "influence":
         return this.dp(tf.seat, "turn.influence", [
           ...this.influenceOptions(tf),

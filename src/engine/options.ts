@@ -307,6 +307,10 @@ export type LegalOption =
       /** What a directed action costs its vampire on top of all that, as
        *  `takeAction.surcharge` says. */
       surcharge?: number;
+      /** An action card: the play announces an action, so its minion locks
+       *  (p. 25). Absent on every other play in the minion phase.
+       *  docs/ai-keep-blocker-design.md §6 */
+      announces?: true;
       /** An ACTION CARD THAT BLEEDS: the whole bleed it announces, as the
        *  built-in bleed's `bleed` is, up to the card's own cap on the pool
        *  burned. The `bleed` tag in `effects` is only what the card adds,

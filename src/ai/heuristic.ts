@@ -29,8 +29,10 @@ import type { MinionState, SeatId } from "../engine/state.ts";
 import { OUST_POOL } from "../engine/state.ts";
 import { isRedList, RED_LIST_TAG } from "../engine/redlist.ts";
 import { effectiveTitle } from "../engine/titles.ts";
-import { type Factor, type Trace, reasonFor } from "./reasons.ts";
+import { breaksGuard, guardedOptions, stopsOustingBleeds } from "./guard.ts";
+import { type Factor, type Trace, guardReasonFor, reasonFor } from "./reasons.ts";
 import { predatorOf, preyOf, relationTo, swappedRing } from "./seats.ts";
+import { StaleHand } from "./stale-hand.ts";
 
 /**
  * Every weight the policy uses, in one place so it can be read, argued
@@ -739,6 +741,12 @@ function controlsCard(view: PlayerView, me: SeatId, cardId: string): boolean {
   );
 }
 
+/** What an option that breaks the guard scores, give or take what it would
+ *  score without the rule: below every ordinary option, and above ousting
+ *  itself. Not a weight, so no style can change it.
+ *  docs/ai-keep-blocker-design.md §6 */
+const GUARD_BROKEN = -500;
+
 /** The least bleed worth a vampire in torpor (Force of Will). */
 const BLEED_WORTH_TORPOR = 4;
 
@@ -811,6 +819,7 @@ export interface HeuristicOptions {
 export class HeuristicAgent implements Agent {
   private readonly w: Weights;
   private readonly rng: Rng;
+  private readonly staleHand = new StaleHand();
 
   constructor(opts: HeuristicOptions = {}) {
     this.w = { ...DEFAULT_WEIGHTS, ...(opts.weights ?? {}) };
@@ -822,10 +831,13 @@ export class HeuristicAgent implements Agent {
 
   decide(dp: DecisionPoint, options: LegalOption[], view: PlayerView): string {
     if (options.length === 0) throw new Error("no options offered");
-    let best: LegalOption = options[0]!;
+    // Out before the scan, not only scored low: a tie between two of them
+    // would draw from the random stream, and the search drops them as well.
+    const open = guardedOptions(options, dp, view);
+    let best: LegalOption = open[0]!;
     let bestScore = -Infinity;
     let ties = 0;
-    for (const o of options) {
+    for (const o of open) {
       const s = this.score(o, dp, view);
       if (s > bestScore) {
         best = o;
@@ -838,6 +850,8 @@ export class HeuristicAgent implements Agent {
         if (nextInt(this.rng, ties) === 0) best = o;
       }
     }
+    const stale = this.staleHand.discard(options, dp, view);
+    if (stale && best.kind === "pass") best = stale;
     this.last = { chosen: best, dp, options, view };
     return best.id;
   }
@@ -862,8 +876,9 @@ export class HeuristicAgent implements Agent {
   explain(): string | null {
     const l = this.last;
     if (!l) return null;
-    return reasonFor(l.chosen, l.dp, l.options, l.view, (o, dp, view, trace) =>
-      this.score(o, dp, view, trace),
+    return (
+      reasonFor(l.chosen, l.dp, l.options, l.view, (o, dp, view, trace) => this.score(o, dp, view, trace)) ??
+      guardReasonFor(l.chosen, l.dp, l.options, l.view, (o, dp, view) => this.ordinaryScore(o, dp, view))
     );
   }
 
@@ -875,6 +890,14 @@ export class HeuristicAgent implements Agent {
    *  `trace` is told the parts of the score as they are added, for
    *  `explain`. It is only ever told: no number depends on it. */
   score(o: LegalOption, dp: DecisionPoint, view: PlayerView, trace?: Trace): number {
+    const s = this.ordinaryScore(o, dp, view, trace);
+    if (s <= this.w.selfOustGuard || !breaksGuard(o, dp, view)) return s;
+    return GUARD_BROKEN + Math.max(-100, Math.min(100, s));
+  }
+
+  /** The score without the guard (src/ai/guard.ts), which `explain` compares
+   *  with to say that the guard is why. */
+  ordinaryScore(o: LegalOption, dp: DecisionPoint, view: PlayerView, trace?: Trace): number {
     const w = this.w;
     const me = view.you;
     const prey = preyOf(view, me);
@@ -2668,8 +2691,11 @@ export class HeuristicAgent implements Agent {
 
     // A bleed that would oust us must be stopped almost regardless of
     // what the combat costs.
+    // So must one that ousts us together with the bleeds still to come this
+    // turn (docs/ai-keep-blocker-design.md §2, place 3).
     const myPool = seatOf(view, me)?.pool ?? 0;
-    if (bleedAtMe >= myPool) score += 50;
+    const cliff = bleedAtMe >= myPool || (bleedAtMe > 0 && stopsOustingBleeds(view, o.minion)) ? 50 : 0;
+    score += cliff;
     // Below that cliff there is NO gradient, and that was measured rather
     // than overlooked: a term scaling with "this bleed as a fraction of
     // the pool I have left" flips 0 of 7361 decisions even at 5x
@@ -2684,8 +2710,8 @@ export class HeuristicAgent implements Agent {
     // A nearly-empty blocker cannot pay tolls or mend damage (p. 31).
     if (blocker.kind === "vampire" && blocker.blood <= 1) score += w.blockOutmatched / 2;
     if (trace) {
+      // `last` is about this bleed alone, because the sentence is.
       const last = bleedAtMe > 0 && bleedAtMe >= myPool;
-      const cliff = last ? 50 : 0;
       const why: Factor =
         bleedAtMe > 0
           ? { kind: "stopBleed", amount: bleedAtMe, last }

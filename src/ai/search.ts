@@ -43,7 +43,8 @@ import { CALLS, CALLS_ASIDE, HIDDEN_PICK } from "../engine/state.ts";
 import fit from "../../config/search-weights.json" with { type: "json" };
 import { features, type FeatureName } from "./features.ts";
 import { HeuristicAgent, type Weights } from "./heuristic.ts";
-import { lookaheadReasonFor, reasonFor, type Scorer, type ValueTerm } from "./reasons.ts";
+import { guardedOptions } from "./guard.ts";
+import { guardReasonFor, lookaheadReasonFor, reasonFor, type Scorer, type ValueTerm } from "./reasons.ts";
 import { predatorOf, preyOf } from "./seats.ts";
 
 /** How a position is judged. Every term is something a player can see. */
@@ -397,19 +398,36 @@ export class SearchAgent implements Agent {
     if (!l) return null;
     const score: Scorer = (o, dp, view, trace) => this.policy.score(o, dp, view, trace);
     const own = reasonFor(l.chosen, l.dp, l.options, l.view, score);
-    // Fitted weights price facts that have no words here.
-    if (own !== null || !l.masked || this.w.fitted !== 0) return own;
+    if (own !== null || !l.masked) return own;
     const masked = l.masked;
     let world: GameState | null = null;
+    /** The table after one option, on a copy that shows only public facts. */
+    const after = (o: LegalOption): GameState | null => {
+      if (!this.step()) return null;
+      world ??= spectatorCopy(masked, l.dp.seq);
+      const end = this.play(world, l.dp, o);
+      return typeof end === "string" ? null : end.state;
+    };
     this.explaining = true;
     this.steps = 0;
     this.stepCap = EXPLAIN_STEPS;
     try {
+      const held = guardReasonFor(
+        l.chosen,
+        l.dp,
+        l.options,
+        l.view,
+        (o, dp, view) => this.policy.ordinaryScore(o, dp, view),
+        (o) => {
+          const state = after(o);
+          return state && this.w.lookahead * this.evaluate(state, l.dp.seat);
+        },
+      );
+      // Fitted weights price facts that have no words here.
+      if (held !== null || this.w.fitted !== 0) return held;
       return lookaheadReasonFor(l.chosen, l.dp, l.options, l.view, score, (o) => {
-        if (!this.step()) return null;
-        world ??= spectatorCopy(masked, l.dp.seq);
-        const end = this.play(world, l.dp, o);
-        return typeof end === "string" ? null : this.valueParts(end.state, l.dp.seat);
+        const state = after(o);
+        return state && this.valueParts(state, l.dp.seat);
       });
     } catch {
       return null;
@@ -420,13 +438,21 @@ export class SearchAgent implements Agent {
 
   private search(
     dp: DecisionPoint,
-    options: LegalOption[],
+    offered: LegalOption[],
     view: PlayerView,
     masked?: GameState,
   ): string {
+    // An option that breaks the guard is out before the policy or the search
+    // sees it. The lookahead stops when the action resolves, so it can't see
+    // the predator's turn. docs/ai-keep-blocker-design.md §6
+    const options = guardedOptions(offered, dp, view);
     const fallback = this.policy.decide(dp, options, view);
     // No state to search, or nothing to choose between.
     if (!masked || options.length < 2) return fallback;
+    // A card that the policy discards from a hand that hasn't changed: the
+    // lookahead can't see why, because its worth is in later turns.
+    // docs/ai-keep-blocker-design.md §4
+    if (dp.window === "turn.discard" && options.some((o) => o.id === fallback && o.kind === "discard")) return fallback;
     // A SECRET pick is answered by policy, never by search: the masked
     // world holds another seat's pick only as "?", so a lookahead would be
     // simulating against an answer it cannot see. docs/malkavian-design.md §15.2
